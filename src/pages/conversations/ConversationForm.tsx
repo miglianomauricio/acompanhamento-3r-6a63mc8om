@@ -104,14 +104,12 @@ export default function ConversationForm() {
       }
 
       if (isNew && participantId) {
-        await pb
-          .collection('conversations')
-          .create({
-            ...payload,
-            participant_id: participantId,
-            is_draft: false,
-            is_authorized: true,
-          })
+        await pb.collection('conversations').create({
+          ...payload,
+          participant_id: participantId,
+          is_draft: false,
+          is_authorized: true,
+        })
         navigate(`/participants/${participantId}`)
       } else if (convId) {
         await pb.collection('conversations').update(convId, payload)

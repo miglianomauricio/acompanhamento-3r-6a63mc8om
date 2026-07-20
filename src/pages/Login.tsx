@@ -4,7 +4,7 @@ import { useAuth } from '@/hooks/use-auth'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Leaf } from 'lucide-react'
+import { cn } from '@/lib/utils'
 
 export default function Login() {
   const [email, setEmail] = useState('')
@@ -31,9 +31,8 @@ export default function Login() {
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-stone-50 p-4">
       <div className="mb-8 text-center">
-        <Leaf className="w-12 h-12 text-primary mx-auto mb-4" />
-        <h1 className="text-3xl font-serif text-primary">Jornada de Realizações</h1>
-        <p className="text-muted-foreground mt-2">Acompanhe e inspire jornadas humanas</p>
+        <h1 className="text-4xl font-serif lowercase tracking-tight text-primary mb-4">metanoia</h1>
+        <p className="text-lg text-muted-foreground mt-2">Acompanhamento 3R</p>
       </div>
 
       <Card className="w-full max-w-md shadow-elevation">

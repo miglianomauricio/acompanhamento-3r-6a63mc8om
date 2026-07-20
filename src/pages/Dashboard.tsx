@@ -49,7 +49,7 @@ export default function Dashboard() {
       <div>
         <h1 className="text-3xl font-serif font-bold text-primary mb-2">Olá, {user?.name}</h1>
         <p className="text-muted-foreground">
-          Aqui está o resumo da jornada dos seus participantes.
+          Aqui está o resumo do Acompanhamento 3R dos seus participantes.
         </p>
       </div>
 

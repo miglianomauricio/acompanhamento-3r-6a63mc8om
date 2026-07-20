@@ -11,15 +11,7 @@ import {
   SidebarTrigger,
   SidebarFooter,
 } from '@/components/ui/sidebar'
-import {
-  LayoutDashboard,
-  Users,
-  MessageCircle,
-  CheckSquare,
-  BookOpen,
-  LogOut,
-  Leaf,
-} from 'lucide-react'
+import { LayoutDashboard, Users, MessageCircle, CheckSquare, BookOpen, LogOut } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 export default function Layout() {
@@ -51,10 +43,9 @@ export default function Layout() {
       <div className="flex h-screen bg-stone-50 w-full overflow-hidden">
         <Sidebar>
           <SidebarHeader className="p-4 border-b">
-            <Link to="/" className="flex items-center gap-2">
-              <Leaf className="w-6 h-6 text-primary" />
-              <span className="font-serif font-semibold text-lg text-primary truncate">
-                Metanoia
+            <Link to="/" className="flex items-center">
+              <span className="font-serif text-2xl lowercase tracking-tight text-primary">
+                metanoia
               </span>
             </Link>
           </SidebarHeader>
@@ -101,7 +92,7 @@ export default function Layout() {
         <main className="flex-1 flex flex-col overflow-hidden">
           <header className="h-14 border-b bg-white flex items-center px-4 shrink-0 md:hidden">
             <SidebarTrigger />
-            <span className="ml-4 font-serif font-medium text-primary">Jornada de Realizações</span>
+            <span className="ml-4 font-serif font-medium text-primary">Acompanhamento 3R</span>
           </header>
           <div className="flex-1 overflow-auto p-4 md:p-8">
             <Outlet />
