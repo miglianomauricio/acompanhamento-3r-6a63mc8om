@@ -33,6 +33,7 @@ interface ParticipantData {
   stage: string
   educador: string
   conversations: Array<{ date: string; self_perception_index: number }>
+  latestImpacto: string
 }
 
 export default function History() {
@@ -62,6 +63,7 @@ export default function History() {
             filter: `participant_id = "${p.id}"`,
             sort: 'date',
           })
+          const latestWithText = [...convs].reverse().find((c) => c.impacto || c.synthesis)
           return {
             id: p.id,
             name: p.name,
@@ -74,6 +76,7 @@ export default function History() {
                 date: c.date || '',
                 self_perception_index: c.self_perception_index ?? 0,
               })),
+            latestImpacto: latestWithText?.impacto || latestWithText?.synthesis || '',
           }
         }),
       )
@@ -164,6 +167,14 @@ export default function History() {
                     </Badge>
                   </div>
                   <div className="flex-1">
+                    {p.latestImpacto && (
+                      <div className="mb-3 p-3 bg-amber-50 rounded-lg border-l-2 border-amber-400 text-sm text-stone-700">
+                        <p className="font-semibold text-xs text-amber-700 mb-1">
+                          Último Impacto / Síntese
+                        </p>
+                        <p className="italic">{p.latestImpacto}</p>
+                      </div>
+                    )}
                     <ParticipantProgressChart conversations={p.conversations} />
                   </div>
                 </div>

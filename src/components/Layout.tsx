@@ -52,7 +52,7 @@ export default function Layout() {
   const navItems = [
     { label: 'Início', path: '/', icon: LayoutDashboard },
     { label: 'Participantes', path: '/participants', icon: Users },
-    ...(user?.role === 'admin' || user?.role === 'lider'
+    ...(user?.role === 'admin'
       ? [{ label: 'Educadores', path: '/educators', icon: GraduationCap }]
       : []),
     { label: 'Conversas', path: '/conversations', icon: MessageCircle },
@@ -116,15 +116,26 @@ export default function Layout() {
             )}
           </SidebarContent>
           <SidebarFooter className="p-4 border-t">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold">
-                {user?.name?.charAt(0) || 'U'}
+            <Link
+              to="/settings"
+              className="flex items-center gap-3 mb-4 hover:bg-stone-100 rounded-lg p-2 -m-2 transition-colors"
+            >
+              <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold overflow-hidden">
+                {user?.avatar ? (
+                  <img
+                    src={pb.files.getUrl(user, user.avatar)}
+                    alt=""
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  user?.name?.charAt(0) || 'U'
+                )}
               </div>
-              <div className="flex-1 truncate">
+              <div className="flex-1 truncate text-left">
                 <p className="text-sm font-medium">{user?.name}</p>
                 <p className="text-xs text-muted-foreground capitalize">{user?.role}</p>
               </div>
-            </div>
+            </Link>
             <button
               onClick={handleLogout}
               className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground w-full px-2 py-1.5"

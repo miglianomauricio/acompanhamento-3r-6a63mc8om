@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-07-20T16:59:31.009Z",
+  "generatedAt": "2026-07-20T17:18:03.050Z",
   "collections": [
     {
       "name": "users",
@@ -9,7 +9,7 @@
         "view": "@request.auth.role = 'admin' || @request.auth.role = 'lider' || id = @request.auth.id",
         "create": "@request.auth.role = 'admin' || @request.auth.role = 'lider'",
         "update": "id = @request.auth.id || @request.auth.role = 'admin' || @request.auth.role = 'lider'",
-        "delete": "id = @request.auth.id"
+        "delete": "id = @request.auth.id || @request.auth.role = 'admin'"
       },
       "fields": [
         {
@@ -47,6 +47,12 @@
         },
         {
           "name": "company_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "celular",
           "type": "text",
           "required": false,
           "system": false

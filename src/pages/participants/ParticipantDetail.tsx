@@ -255,6 +255,32 @@ export default function ParticipantDetail() {
                             </div>
                           )}
                         </div>
+                        {conv.self_perception_index != null && (
+                          <div className="pt-3 border-t">
+                            <div className="flex items-center justify-between mb-1.5">
+                              <span className="text-xs font-medium text-muted-foreground">
+                                Índice de Percepção de Progresso
+                              </span>
+                              <span className="text-sm font-bold text-primary">
+                                {conv.self_perception_index}/10
+                              </span>
+                            </div>
+                            <div className="w-full bg-stone-200 rounded-full h-2.5 overflow-hidden">
+                              <div
+                                className={`h-full rounded-full transition-all duration-500 ${
+                                  conv.self_perception_index <= 3
+                                    ? 'bg-red-500'
+                                    : conv.self_perception_index <= 6
+                                      ? 'bg-amber-500'
+                                      : 'bg-green-500'
+                                }`}
+                                style={{
+                                  width: `${(conv.self_perception_index / 10) * 100}%`,
+                                }}
+                              />
+                            </div>
+                          </div>
+                        )}
                       </CardContent>
                     </Card>
                   </div>
