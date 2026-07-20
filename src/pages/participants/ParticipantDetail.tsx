@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Plus, Calendar, Clock, MapPin, CheckCircle, Trash2, Loader2 } from 'lucide-react'
 import { format } from 'date-fns'
+import { CalendarExport } from '@/components/CalendarExport'
 
 export default function ParticipantDetail() {
   const { id } = useParams()
@@ -30,16 +31,20 @@ export default function ParticipantDetail() {
   const [commitments, setCommitments] = useState<any[]>([])
   const [deleting, setDeleting] = useState(false)
 
-  const handleDelete = async () => {
+  const handleDelete = async (e: React.MouseEvent) => {
+    e.preventDefault()
     if (!id) return
     setDeleting(true)
     try {
       await pb.collection('participants').delete(id)
       toast({ description: 'Participante excluído com sucesso.' })
       navigate('/participants')
-    } catch (e) {
-      console.error(e)
-      toast({ description: 'Erro ao excluir participante.', variant: 'destructive' })
+    } catch (err) {
+      console.error(err)
+      toast({
+        description: 'Erro ao excluir participante. Verifique suas permissões.',
+        variant: 'destructive',
+      })
     } finally {
       setDeleting(false)
     }
@@ -267,7 +272,7 @@ export default function ParticipantDetail() {
                   <CheckCircle
                     className={`w-5 h-5 shrink-0 ${c.status === 'realizado' ? 'text-green-500' : 'text-stone-300'}`}
                   />
-                  <div>
+                  <div className="flex-1">
                     <p
                       className={`font-medium ${c.status === 'realizado' ? 'line-through text-stone-500' : ''}`}
                     >
@@ -276,8 +281,17 @@ export default function ParticipantDetail() {
                     {c.deadline && (
                       <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
                         <Calendar className="w-3 h-3" />{' '}
-                        {format(new Date(c.deadline), 'dd/MM/yyyy')}
+                        {format(new Date(c.deadline), 'dd/MM/yyyy HH:mm')}
                       </p>
+                    )}
+                    {c.deadline && (
+                      <div className="mt-2">
+                        <CalendarExport
+                          title={`${c.description} — ${participant.name}`}
+                          description={`Reunião com ${participant.name}: ${c.description}`}
+                          startDate={new Date(c.deadline)}
+                        />
+                      </div>
                     )}
                   </div>
                 </CardContent>
