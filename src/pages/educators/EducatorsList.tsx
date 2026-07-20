@@ -5,11 +5,13 @@ import { useRealtime } from '@/hooks/use-realtime'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { Plus, Mail, GraduationCap, Loader2 } from 'lucide-react'
+import { Plus, Mail, GraduationCap, Loader2, KeyRound } from 'lucide-react'
+import { ChangePasswordDialog } from '@/components/ChangePasswordDialog'
 
 export default function EducatorsList() {
   const [educators, setEducators] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+  const [passwordTarget, setPasswordTarget] = useState<{ id: string; name: string } | null>(null)
 
   const loadEducators = async () => {
     try {
@@ -70,9 +72,18 @@ export default function EducatorsList() {
                 </p>
               </div>
             </div>
-            <Badge variant="secondary" className="bg-amber-100 text-amber-700">
-              <GraduationCap className="w-3 h-3 mr-1" /> Educador
-            </Badge>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setPasswordTarget({ id: edu.id, name: edu.name || 'Educador' })}
+              >
+                <KeyRound className="w-3.5 h-3.5 mr-1" /> Alterar Senha
+              </Button>
+              <Badge variant="secondary" className="bg-amber-100 text-amber-700">
+                <GraduationCap className="w-3 h-3 mr-1" /> Educador
+              </Badge>
+            </div>
           </Card>
         ))}
         {educators.length === 0 && (
@@ -81,6 +92,17 @@ export default function EducatorsList() {
           </div>
         )}
       </div>
+
+      {passwordTarget && (
+        <ChangePasswordDialog
+          educatorId={passwordTarget.id}
+          educatorName={passwordTarget.name}
+          open={!!passwordTarget}
+          onOpenChange={(open) => {
+            if (!open) setPasswordTarget(null)
+          }}
+        />
+      )}
     </div>
   )
 }

@@ -52,12 +52,12 @@ export default function Layout() {
   const navItems = [
     { label: 'Início', path: '/', icon: LayoutDashboard },
     { label: 'Participantes', path: '/participants', icon: Users },
-    { label: 'Conversas', path: '/conversations', icon: MessageCircle },
-    { label: 'Compromissos', path: '/commitments', icon: CheckSquare },
     ...(user?.role === 'admin' || user?.role === 'lider'
       ? [{ label: 'Educadores', path: '/educators', icon: GraduationCap }]
       : []),
-    { label: 'Histórias', path: '/stories', icon: BookOpen },
+    { label: 'Conversas', path: '/conversations', icon: MessageCircle },
+    { label: 'Compromissos', path: '/commitments', icon: CheckSquare },
+    { label: 'História', path: '/historia', icon: BookOpen },
   ]
 
   const activeProgramParam = new URLSearchParams(location.search).get('program')

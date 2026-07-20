@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-07-20T16:45:00.794Z",
+  "generatedAt": "2026-07-20T16:59:31.009Z",
   "collections": [
     {
       "name": "users",
@@ -8,7 +8,7 @@
         "list": "@request.auth.role = 'admin' || @request.auth.role = 'lider' || id = @request.auth.id",
         "view": "@request.auth.role = 'admin' || @request.auth.role = 'lider' || id = @request.auth.id",
         "create": "@request.auth.role = 'admin' || @request.auth.role = 'lider'",
-        "update": "id = @request.auth.id",
+        "update": "id = @request.auth.id || @request.auth.role = 'admin' || @request.auth.role = 'lider'",
         "delete": "id = @request.auth.id"
       },
       "fields": [
@@ -210,7 +210,7 @@
           "autodateTriggers": ["onCreate", "onUpdate"]
         }
       ],
-      "indexes": []
+      "indexes": ["CREATE INDEX `idx_participants_program` ON `participants` (program_id)"]
     },
     {
       "name": "conversations",
@@ -332,7 +332,9 @@
           "system": false
         }
       ],
-      "indexes": []
+      "indexes": [
+        "CREATE INDEX `idx_conversations_participant_date` ON `conversations` (participant_id,date)"
+      ]
     },
     {
       "name": "commitments",
