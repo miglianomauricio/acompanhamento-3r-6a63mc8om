@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import pb from '@/lib/pocketbase/client'
 import { useRealtime } from '@/hooks/use-realtime'
 import { useAuth } from '@/hooks/use-auth'
@@ -8,16 +8,42 @@ import { Input } from '@/components/ui/input'
 import { Card } from '@/components/ui/card'
 import { Plus, Search, ChevronRight } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import { getPrograms } from '@/services/programs'
+
+const stageColors: Record<string, string> = {
+  sem_aplicacao: 'bg-stone-100 text-stone-600',
+  consciencia: 'bg-blue-100 text-blue-700',
+  escolha: 'bg-indigo-100 text-indigo-700',
+  experimentacao: 'bg-violet-100 text-violet-700',
+  realizacao: 'bg-amber-100 text-amber-700',
+  impacto: 'bg-orange-100 text-orange-700',
+  evidencia: 'bg-teal-100 text-teal-700',
+  expansao: 'bg-green-100 text-green-700',
+}
 
 export default function ParticipantsList() {
   const { user } = useAuth()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [participants, setParticipants] = useState<any[]>([])
+  const [programs, setPrograms] = useState<any[]>([])
   const [search, setSearch] = useState('')
+  const activeProgram = searchParams.get('program') || 'all'
+
+  useEffect(() => {
+    getPrograms()
+      .then(setPrograms)
+      .catch(() => {})
+  }, [])
 
   const loadParticipants = async () => {
     try {
       let filter = ''
       if (user?.role === 'educador') filter = `educador_id = "${user.id}"`
+      if (activeProgram !== 'all') {
+        filter = filter
+          ? `${filter} && program_id = "${activeProgram}"`
+          : `program_id = "${activeProgram}"`
+      }
       if (search) {
         filter = filter ? `${filter} && name ~ "${search}"` : `name ~ "${search}"`
       }
@@ -35,22 +61,14 @@ export default function ParticipantsList() {
   useEffect(() => {
     const timer = setTimeout(loadParticipants, 300)
     return () => clearTimeout(timer)
-  }, [user?.id, search])
+  }, [user?.id, search, activeProgram])
 
   useRealtime('participants', () => loadParticipants())
 
-  const getStageColor = (stage: string) => {
-    const colors: Record<string, string> = {
-      sem_aplicacao: 'bg-stone-100 text-stone-600',
-      consciencia: 'bg-blue-100 text-blue-700',
-      escolha: 'bg-indigo-100 text-indigo-700',
-      experimentacao: 'bg-violet-100 text-violet-700',
-      realizacao: 'bg-amber-100 text-amber-700',
-      impacto: 'bg-orange-100 text-orange-700',
-      evidencia: 'bg-teal-100 text-teal-700',
-      expansao: 'bg-green-100 text-green-700',
-    }
-    return colors[stage] || colors.sem_aplicacao
+  const handleProgramChange = (value: string) => {
+    if (value === 'all') searchParams.delete('program')
+    else searchParams.set('program', value)
+    setSearchParams(searchParams)
   }
 
   return (
@@ -60,15 +78,37 @@ export default function ParticipantsList() {
           <h1 className="text-3xl font-serif font-bold text-primary">Participantes</h1>
           <p className="text-muted-foreground">Gerencie as jornadas de desenvolvimento</p>
         </div>
-        <Button>
-          <Plus className="w-4 h-4 mr-2" /> Novo Participante
+        <Button asChild>
+          <Link to="/participants/new">
+            <Plus className="w-4 h-4 mr-2" /> Novo Participante
+          </Link>
         </Button>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant={activeProgram === 'all' ? 'default' : 'outline'}
+          size="sm"
+          onClick={() => handleProgramChange('all')}
+        >
+          Todos
+        </Button>
+        {programs.map((p) => (
+          <Button
+            key={p.id}
+            variant={activeProgram === p.id ? 'default' : 'outline'}
+            size="sm"
+            onClick={() => handleProgramChange(p.id)}
+          >
+            {p.name}
+          </Button>
+        ))}
       </div>
 
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4" />
         <Input
-          placeholder="Buscar por nome, empresa..."
+          placeholder="Buscar por nome..."
           className="pl-9 bg-white"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -87,16 +127,25 @@ export default function ParticipantsList() {
                   <h3 className="font-semibold text-lg group-hover:text-primary transition-colors">
                     {p.name}
                   </h3>
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1">
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1 flex-wrap">
                     <span>{p.role}</span>
                     <span>•</span>
                     <span>{p.company}</span>
+                    {p.expand?.program_id && (
+                      <>
+                        <span>•</span>
+                        <span className="text-primary">{p.expand.program_id.name}</span>
+                      </>
+                    )}
                   </div>
                 </div>
               </div>
               <div className="flex items-center gap-4">
-                <Badge variant="secondary" className={getStageColor(p.stage)}>
-                  {p.stage.replace('_', ' ').toUpperCase()}
+                <Badge
+                  variant="secondary"
+                  className={stageColors[p.stage] || stageColors.sem_aplicacao}
+                >
+                  {p.stage?.replace('_', ' ').toUpperCase()}
                 </Badge>
                 <ChevronRight className="w-5 h-5 text-muted-foreground group-hover:text-primary" />
               </div>

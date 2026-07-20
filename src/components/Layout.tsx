@@ -1,5 +1,7 @@
+import { useEffect, useState } from 'react'
 import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '@/hooks/use-auth'
+import pb from '@/lib/pocketbase/client'
 import {
   SidebarProvider,
   Sidebar,
@@ -12,12 +14,21 @@ import {
   SidebarFooter,
 } from '@/components/ui/sidebar'
 import { LayoutDashboard, Users, MessageCircle, CheckSquare, BookOpen, LogOut } from 'lucide-react'
-import { cn } from '@/lib/utils'
 
 export default function Layout() {
   const { isAuthenticated, loading, signOut, user } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
+  const [programs, setPrograms] = useState<any[]>([])
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      pb.collection('programs')
+        .getFullList({ sort: 'name' })
+        .then(setPrograms)
+        .catch(() => {})
+    }
+  }, [isAuthenticated])
 
   if (loading) return null
 
@@ -37,6 +48,8 @@ export default function Layout() {
     { label: 'Compromissos', path: '/commitments', icon: CheckSquare },
     { label: 'Histórias', path: '/stories', icon: BookOpen },
   ]
+
+  const activeProgramParam = new URLSearchParams(location.search).get('program')
 
   return (
     <SidebarProvider>
@@ -68,6 +81,28 @@ export default function Layout() {
                 </SidebarMenuItem>
               ))}
             </SidebarMenu>
+
+            {programs.length > 0 && (
+              <>
+                <div className="px-4 py-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  Programas
+                </div>
+                <SidebarMenu className="px-2 space-y-1">
+                  {programs.map((prog) => (
+                    <SidebarMenuItem key={prog.id}>
+                      <SidebarMenuButton asChild isActive={activeProgramParam === prog.id}>
+                        <Link
+                          to={`/participants?program=${prog.id}`}
+                          className="flex items-center gap-3 pl-6"
+                        >
+                          <span className="text-sm truncate">{prog.name}</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  ))}
+                </SidebarMenu>
+              </>
+            )}
           </SidebarContent>
           <SidebarFooter className="p-4 border-t">
             <div className="flex items-center gap-3 mb-4">

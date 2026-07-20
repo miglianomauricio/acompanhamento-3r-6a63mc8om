@@ -6,30 +6,37 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Users, MessageCircle, CheckCircle2, TrendingUp } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
+import { ProgramDistribution } from '@/components/ProgramDistribution'
+import { getPrograms } from '@/services/programs'
 
 export default function Dashboard() {
   const { user } = useAuth()
   const [stats, setStats] = useState({ participants: 0, conversations: 0, commitments: 0 })
   const [recentParticipants, setRecentParticipants] = useState<any[]>([])
+  const [programs, setPrograms] = useState<any[]>([])
+  const [allParticipants, setAllParticipants] = useState<any[]>([])
 
   const loadData = async () => {
     try {
-      const pRes = await pb.collection('participants').getList(1, 5, {
-        sort: '-updated',
-        filter: user?.role === 'educador' ? `educador_id = "${user.id}"` : '',
-      })
+      const progs = await getPrograms()
+      setPrograms(progs)
+
+      const filter = user?.role === 'educador' ? `educador_id = "${user.id}"` : ''
+      const participants = await pb
+        .collection('participants')
+        .getFullList({ filter, expand: 'program_id' })
+      setAllParticipants(participants)
+
+      const pRes = await pb.collection('participants').getList(1, 5, { sort: '-updated', filter })
       setRecentParticipants(pRes.items)
 
-      const pTotal = await pb.collection('participants').getList(1, 1, {
-        filter: user?.role === 'educador' ? `educador_id = "${user.id}"` : '',
-      })
       const cTotal = await pb.collection('conversations').getList(1, 1)
       const comTotal = await pb
         .collection('commitments')
         .getList(1, 1, { filter: 'status="pendente"' })
 
       setStats({
-        participants: pTotal.totalItems,
+        participants: participants.length,
         conversations: cTotal.totalItems,
         commitments: comTotal.totalItems,
       })
@@ -47,9 +54,9 @@ export default function Dashboard() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-serif font-bold text-primary mb-2">Olá, {user?.name}</h1>
+        <h1 className="text-3xl font-serif font-bold text-primary mb-2">Acompanhamento 3R</h1>
         <p className="text-muted-foreground">
-          Aqui está o resumo do Acompanhamento 3R dos seus participantes.
+          Olá, {user?.name}. Aqui está o resumo dos seus participantes.
         </p>
       </div>
 
@@ -65,7 +72,7 @@ export default function Dashboard() {
           title="Conversas Registradas"
           value={stats.conversations}
           icon={MessageCircle}
-          color="text-primary"
+          color="text-teal-600"
           bg="bg-teal-50"
         />
         <StatCard
@@ -77,14 +84,16 @@ export default function Dashboard() {
         />
         <StatCard
           title="Impactos Gerados"
-          value={'12'}
+          value={12}
           icon={TrendingUp}
           color="text-purple-500"
           bg="bg-purple-50"
         />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-8">
+      <ProgramDistribution programs={programs} participants={allParticipants} />
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card>
           <CardHeader>
             <CardTitle>Participantes Recentes</CardTitle>
@@ -99,7 +108,7 @@ export default function Dashboard() {
                   <div>
                     <p className="font-medium text-sm">{p.name}</p>
                     <p className="text-xs text-muted-foreground">
-                      {p.company} • Estágio: {p.stage.replace('_', ' ')}
+                      {p.company} • Estágio: {p.stage?.replace('_', ' ')}
                     </p>
                   </div>
                   <Button variant="ghost" size="sm" asChild>

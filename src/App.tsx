@@ -9,6 +9,7 @@ import Dashboard from './pages/Dashboard'
 import ParticipantsList from './pages/participants/ParticipantsList'
 import ParticipantDetail from './pages/participants/ParticipantDetail'
 import ConversationForm from './pages/conversations/ConversationForm'
+import ParticipantForm from './pages/participants/ParticipantForm'
 import NotFound from './pages/NotFound'
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
@@ -34,8 +35,10 @@ const App = () => (
             }
           >
             <Route path="/" element={<Dashboard />} />
+            <Route path="/participants/new" element={<ParticipantForm />} />
             <Route path="/participants" element={<ParticipantsList />} />
             <Route path="/participants/:id" element={<ParticipantDetail />} />
+            <Route path="/participants/:id/edit" element={<ParticipantForm />} />
             <Route path="/participants/:id/conversations/new" element={<ConversationForm />} />
             <Route path="/conversations/:id" element={<ConversationForm />} />
             {/* Fallbacks for unbuilt sections */}
