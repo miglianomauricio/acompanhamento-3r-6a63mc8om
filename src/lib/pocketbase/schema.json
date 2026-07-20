@@ -1,13 +1,13 @@
 {
-  "generatedAt": "2026-07-20T16:33:59.633Z",
+  "generatedAt": "2026-07-20T16:45:00.794Z",
   "collections": [
     {
       "name": "users",
       "type": "auth",
       "apiRules": {
-        "list": "id = @request.auth.id",
-        "view": "id = @request.auth.id",
-        "create": "",
+        "list": "@request.auth.role = 'admin' || @request.auth.role = 'lider' || id = @request.auth.id",
+        "view": "@request.auth.role = 'admin' || @request.auth.role = 'lider' || id = @request.auth.id",
+        "create": "@request.auth.role = 'admin' || @request.auth.role = 'lider'",
         "update": "id = @request.auth.id",
         "delete": "id = @request.auth.id"
       },

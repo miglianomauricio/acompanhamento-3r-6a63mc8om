@@ -13,7 +13,15 @@ import {
   SidebarTrigger,
   SidebarFooter,
 } from '@/components/ui/sidebar'
-import { LayoutDashboard, Users, MessageCircle, CheckSquare, BookOpen, LogOut } from 'lucide-react'
+import {
+  LayoutDashboard,
+  Users,
+  MessageCircle,
+  CheckSquare,
+  BookOpen,
+  LogOut,
+  GraduationCap,
+} from 'lucide-react'
 
 export default function Layout() {
   const { isAuthenticated, loading, signOut, user } = useAuth()
@@ -46,6 +54,9 @@ export default function Layout() {
     { label: 'Participantes', path: '/participants', icon: Users },
     { label: 'Conversas', path: '/conversations', icon: MessageCircle },
     { label: 'Compromissos', path: '/commitments', icon: CheckSquare },
+    ...(user?.role === 'admin' || user?.role === 'lider'
+      ? [{ label: 'Educadores', path: '/educators', icon: GraduationCap }]
+      : []),
     { label: 'Histórias', path: '/stories', icon: BookOpen },
   ]
 
