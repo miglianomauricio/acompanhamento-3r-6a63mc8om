@@ -1,18 +1,49 @@
 import { useEffect, useState } from 'react'
-import { useParams, Link } from 'react-router-dom'
+import { useParams, Link, useNavigate } from 'react-router-dom'
 import pb from '@/lib/pocketbase/client'
 import { useRealtime } from '@/hooks/use-realtime'
+import { useToast } from '@/hooks/use-toast'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Plus, Calendar, Clock, MapPin, CheckCircle } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog'
+import { Plus, Calendar, Clock, MapPin, CheckCircle, Trash2, Loader2 } from 'lucide-react'
 import { format } from 'date-fns'
 
 export default function ParticipantDetail() {
   const { id } = useParams()
+  const navigate = useNavigate()
+  const { toast } = useToast()
   const [participant, setParticipant] = useState<any>(null)
   const [conversations, setConversations] = useState<any[]>([])
   const [commitments, setCommitments] = useState<any[]>([])
+  const [deleting, setDeleting] = useState(false)
+
+  const handleDelete = async () => {
+    if (!id) return
+    setDeleting(true)
+    try {
+      await pb.collection('participants').delete(id)
+      toast({ description: 'Participante excluído com sucesso.' })
+      navigate('/participants')
+    } catch (e) {
+      console.error(e)
+      toast({ description: 'Erro ao excluir participante.', variant: 'destructive' })
+    } finally {
+      setDeleting(false)
+    }
+  }
 
   const loadData = async () => {
     if (!id) return
@@ -72,6 +103,32 @@ export default function ParticipantDetail() {
           </div>
         </div>
         <div className="flex gap-3">
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="outline" className="text-red-600 border-red-300 hover:bg-red-50">
+                <Trash2 className="w-4 h-4 mr-2" /> Excluir
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Excluir Participante</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Tem certeza que deseja excluir este participante? Esta ação não pode ser desfeita.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={handleDelete}
+                  disabled={deleting}
+                  className="bg-red-600 hover:bg-red-700"
+                >
+                  {deleting && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                  Excluir
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
           <Button variant="outline">Gerar Relatório</Button>
           <Button asChild>
             <Link to={`/participants/${id}/conversations/new`}>

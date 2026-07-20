@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-07-20T15:07:02.509Z",
+  "generatedAt": "2026-07-20T16:19:01.776Z",
   "collections": [
     {
       "name": "users",
@@ -324,6 +324,12 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "self_perception_index",
+          "type": "number",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": []

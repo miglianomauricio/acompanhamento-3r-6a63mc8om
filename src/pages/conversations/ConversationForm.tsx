@@ -16,6 +16,8 @@ import {
 } from '@/components/ui/select'
 import { Sparkles, Save, ArrowLeft, Loader2 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
+import { Slider } from '@/components/ui/slider'
+import { Badge } from '@/components/ui/badge'
 
 export default function ConversationForm() {
   const { id } = useParams() // either participant_id (if /new) or conversation_id
@@ -40,6 +42,7 @@ export default function ConversationForm() {
     impacto: '',
     continuidade: '',
     confidential_notes: '',
+    self_perception_index: 5,
   })
 
   useEffect(() => {
@@ -58,6 +61,7 @@ export default function ConversationForm() {
             impacto: data.impacto || '',
             continuidade: data.continuidade || '',
             confidential_notes: data.confidential_notes || '',
+            self_perception_index: data.self_perception_index ?? 5,
           })
         })
     }
@@ -230,6 +234,30 @@ export default function ConversationForm() {
                 value={formData.continuidade}
                 onChange={(e) => handleChange('continuidade', e.target.value)}
               />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">Índice de Percepção de Progresso</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <p className="text-sm text-muted-foreground">
+              Peça ao participante para avaliar seu próprio progresso de 0 a 10.
+            </p>
+            <div className="flex items-center gap-4">
+              <Slider
+                min={0}
+                max={10}
+                step={1}
+                value={[formData.self_perception_index]}
+                onValueChange={(v) => handleChange('self_perception_index', v[0])}
+                className="flex-1"
+              />
+              <Badge variant="secondary" className="text-lg font-bold min-w-[3rem] justify-center">
+                {formData.self_perception_index}
+              </Badge>
             </div>
           </CardContent>
         </Card>
