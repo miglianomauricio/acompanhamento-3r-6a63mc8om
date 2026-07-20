@@ -22,6 +22,7 @@ import {
   LogOut,
   GraduationCap,
 } from 'lucide-react'
+import { displayProgramName, isMetanoiaProgram } from '@/lib/program-utils'
 
 export default function Layout() {
   const { isAuthenticated, loading, signOut, user } = useAuth()
@@ -33,7 +34,7 @@ export default function Layout() {
     if (isAuthenticated) {
       pb.collection('programs')
         .getFullList({ sort: 'name' })
-        .then(setPrograms)
+        .then((progs) => setPrograms(progs.filter((p) => isMetanoiaProgram(p.name))))
         .catch(() => {})
     }
   }, [isAuthenticated])
@@ -106,7 +107,7 @@ export default function Layout() {
                           to={`/participants?program=${prog.id}`}
                           className="flex items-center gap-3 pl-6"
                         >
-                          <span className="text-sm truncate">{prog.name}</span>
+                          <span className="text-sm truncate">{displayProgramName(prog.name)}</span>
                         </Link>
                       </SidebarMenuButton>
                     </SidebarMenuItem>

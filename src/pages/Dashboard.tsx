@@ -3,7 +3,7 @@ import { useAuth } from '@/hooks/use-auth'
 import pb from '@/lib/pocketbase/client'
 import { useRealtime } from '@/hooks/use-realtime'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Users, MessageCircle, CheckCircle2, TrendingUp } from 'lucide-react'
+import { Users, MessageCircle, CheckCircle2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { ProgramDistribution } from '@/components/ProgramDistribution'
@@ -15,6 +15,7 @@ export default function Dashboard() {
   const [recentParticipants, setRecentParticipants] = useState<any[]>([])
   const [programs, setPrograms] = useState<any[]>([])
   const [allParticipants, setAllParticipants] = useState<any[]>([])
+  const [allConversations, setAllConversations] = useState<any[]>([])
 
   const loadData = async () => {
     try {
@@ -34,6 +35,9 @@ export default function Dashboard() {
       const comTotal = await pb
         .collection('commitments')
         .getList(1, 1, { filter: 'status="pendente"' })
+
+      const conversations = await pb.collection('conversations').getFullList()
+      setAllConversations(conversations)
 
       setStats({
         participants: participants.length,
@@ -60,7 +64,7 @@ export default function Dashboard() {
         </p>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         <StatCard
           title="Participantes Ativos"
           value={stats.participants}
@@ -82,16 +86,13 @@ export default function Dashboard() {
           color="text-amber-500"
           bg="bg-amber-50"
         />
-        <StatCard
-          title="Impactos Gerados"
-          value={12}
-          icon={TrendingUp}
-          color="text-purple-500"
-          bg="bg-purple-50"
-        />
       </div>
 
-      <ProgramDistribution programs={programs} participants={allParticipants} />
+      <ProgramDistribution
+        programs={programs}
+        participants={allParticipants}
+        conversations={allConversations}
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card>

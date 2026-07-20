@@ -9,6 +9,7 @@ import { Card } from '@/components/ui/card'
 import { Plus, Search, ChevronRight } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { getPrograms } from '@/services/programs'
+import { displayProgramName, isMetanoiaProgram } from '@/lib/program-utils'
 
 const stageColors: Record<string, string> = {
   sem_aplicacao: 'bg-stone-100 text-stone-600',
@@ -31,7 +32,7 @@ export default function ParticipantsList() {
 
   useEffect(() => {
     getPrograms()
-      .then(setPrograms)
+      .then((progs) => setPrograms(progs.filter((p) => isMetanoiaProgram(p.name))))
       .catch(() => {})
   }, [])
 
@@ -100,7 +101,7 @@ export default function ParticipantsList() {
             size="sm"
             onClick={() => handleProgramChange(p.id)}
           >
-            {p.name}
+            {displayProgramName(p.name)}
           </Button>
         ))}
       </div>

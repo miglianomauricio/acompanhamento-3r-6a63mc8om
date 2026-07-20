@@ -13,6 +13,7 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Loader2, BookOpen, GraduationCap } from 'lucide-react'
 import { getPrograms } from '@/services/programs'
+import { displayProgramName, isMetanoiaProgram } from '@/lib/program-utils'
 import { ParticipantProgressChart } from '@/components/ParticipantProgressChart'
 
 const stageColors: Record<string, string> = {
@@ -44,7 +45,7 @@ export default function History() {
 
   useEffect(() => {
     getPrograms()
-      .then(setPrograms)
+      .then((progs) => setPrograms(progs.filter((p) => isMetanoiaProgram(p.name))))
       .catch(() => {})
   }, [])
 
@@ -114,7 +115,7 @@ export default function History() {
               <SelectContent>
                 {programs.map((p) => (
                   <SelectItem key={p.id} value={p.id}>
-                    {p.name}
+                    {displayProgramName(p.name)}
                   </SelectItem>
                 ))}
               </SelectContent>

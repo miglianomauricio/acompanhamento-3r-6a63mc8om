@@ -17,6 +17,7 @@ import {
 import { Save, ArrowLeft, Loader2 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { getPrograms } from '@/services/programs'
+import { displayProgramName, isMetanoiaProgram } from '@/lib/program-utils'
 
 export default function ParticipantForm() {
   const { id } = useParams()
@@ -41,7 +42,7 @@ export default function ParticipantForm() {
 
   useEffect(() => {
     getPrograms()
-      .then(setPrograms)
+      .then((progs) => setPrograms(progs.filter((p) => isMetanoiaProgram(p.name))))
       .catch(() => {})
   }, [])
 
@@ -145,7 +146,7 @@ export default function ParticipantForm() {
               <SelectContent>
                 {programs.map((p) => (
                   <SelectItem key={p.id} value={p.id}>
-                    {p.name}
+                    {displayProgramName(p.name)}
                   </SelectItem>
                 ))}
               </SelectContent>

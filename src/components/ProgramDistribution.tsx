@@ -1,45 +1,50 @@
 import { Link } from 'react-router-dom'
 import { Card, CardContent } from '@/components/ui/card'
-import { Users } from 'lucide-react'
+import { ProgramGauge } from '@/components/ProgramGauge'
+import { displayProgramName, isMetanoiaProgram } from '@/lib/program-utils'
 
 interface ProgramDistributionProps {
   programs: any[]
   participants: any[]
+  conversations: any[]
 }
 
-export function ProgramDistribution({ programs, participants }: ProgramDistributionProps) {
-  const metanoiaPrograms = programs.filter((p) => p.name.startsWith('metanoia'))
+export function ProgramDistribution({
+  programs,
+  participants,
+  conversations,
+}: ProgramDistributionProps) {
+  const metanoiaPrograms = programs.filter((p) => isMetanoiaProgram(p.name))
 
   return (
     <div>
-      <h2 className="text-xl font-serif font-bold text-primary mb-4">Distribuição por Programa</h2>
+      <h2 className="text-xl font-serif font-bold text-primary mb-1">Distribuição por Programa</h2>
+      <p className="text-sm text-muted-foreground mb-4">
+        Média do Índice de Percepção do Progresso por programa
+      </p>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {metanoiaPrograms.map((prog) => {
           const progParticipants = participants.filter((p) => p.program_id === prog.id)
-          const stages = progParticipants.map((p) => p.stage).filter(Boolean)
-          const stageCounts: Record<string, number> = {}
-          stages.forEach((s) => {
-            stageCounts[s] = (stageCounts[s] || 0) + 1
-          })
-          const dominantStage = Object.entries(stageCounts).sort((a, b) => b[1] - a[1])[0]?.[0]
+          const participantIds = new Set(progParticipants.map((p) => p.id))
+          const progConversations = conversations.filter(
+            (c) => participantIds.has(c.participant_id) && c.self_perception_index != null,
+          )
+          const avgIndex =
+            progConversations.length > 0
+              ? progConversations.reduce((sum, c) => sum + (c.self_perception_index || 0), 0) /
+                progConversations.length
+              : 0
 
           return (
             <Link key={prog.id} to={`/participants?program=${prog.id}`}>
               <Card className="hover:border-primary/50 transition-colors cursor-pointer h-full">
-                <CardContent className="p-5">
-                  <p className="text-sm font-medium text-muted-foreground mb-2 truncate">
-                    {prog.name}
-                  </p>
-                  <div className="flex items-center gap-2">
-                    <Users className="w-5 h-5 text-primary" />
-                    <span className="text-2xl font-bold">{progParticipants.length}</span>
-                    <span className="text-xs text-muted-foreground">participantes</span>
-                  </div>
-                  {dominantStage && (
-                    <p className="text-xs text-muted-foreground mt-2 capitalize">
-                      Estágio predominante: {dominantStage.replace('_', ' ')}
-                    </p>
-                  )}
+                <CardContent className="p-5 flex flex-col items-center">
+                  <ProgramGauge
+                    value={avgIndex}
+                    max={10}
+                    label={displayProgramName(prog.name)}
+                    participantCount={progParticipants.length}
+                  />
                 </CardContent>
               </Card>
             </Link>
