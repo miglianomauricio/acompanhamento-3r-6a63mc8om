@@ -128,7 +128,9 @@ export default function ParticipantDetail() {
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
-          <Button variant="outline">Gerar Relatório</Button>
+          <Button variant="outline" asChild>
+            <Link to={`/participants/${id}/relatorio`}>Gerar Relatório</Link>
+          </Button>
           <Button asChild>
             <Link to={`/participants/${id}/conversations/new`}>
               <Plus className="w-4 h-4 mr-2" /> Nova Conversa

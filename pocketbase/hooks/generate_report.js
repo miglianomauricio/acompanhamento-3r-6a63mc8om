@@ -1,0 +1,153 @@
+routerAdd(
+  'GET',
+  '/backend/v1/participants/{id}/report',
+  (e) => {
+    const id = e.request.pathValue('id')
+    const userId = e.auth ? e.auth.id : ''
+    if (!userId) return e.unauthorizedError('auth required')
+
+    try {
+      const participant = $app.findRecordById('participants', id)
+      $app.expandRecord(participant, ['program_id', 'educador_id'])
+
+      const program = participant.expanded('program_id')
+      const educador = participant.expanded('educador_id')
+
+      const participantData = {
+        id: participant.id,
+        name: participant.getString('name'),
+        role: participant.getString('role'),
+        company: participant.getString('company'),
+        team: participant.getString('team'),
+        status: participant.getString('status'),
+        stage: participant.getString('stage'),
+        goals: participant.getString('goals'),
+        periodicity_days: participant.get('periodicity_days'),
+        next_date: participant.getString('next_date'),
+        program_name: program ? program.getString('name') : '',
+        educador_name: educador ? educador.getString('name') : '',
+      }
+
+      var conversations = $app.findRecordsByFilter(
+        'conversations',
+        'participant_id = "' + id + '"',
+        'date,created',
+        0,
+        0,
+      )
+
+      var convData = []
+      for (var i = 0; i < conversations.length; i++) {
+        var c = conversations[i]
+        convData.push({
+          id: c.id,
+          date: c.getString('date'),
+          duration: c.get('duration'),
+          format: c.getString('format'),
+          synthesis: c.getString('synthesis'),
+          consciencia: c.getString('consciencia'),
+          escolha: c.getString('escolha'),
+          realizacao: c.getString('realizacao'),
+          impacto: c.getString('impacto'),
+          continuidade: c.getString('continuidade'),
+          self_perception_index: c.get('self_perception_index'),
+          realizacoes: c.getString('realizacoes'),
+          resultados: c.getString('resultados'),
+          regiao_de_lucro: c.getString('regiao_de_lucro'),
+          is_draft: c.getBool('is_draft'),
+          is_authorized: c.getBool('is_authorized'),
+        })
+      }
+
+      var commitments = $app.findRecordsByFilter(
+        'commitments',
+        'participant_id = "' + id + '"',
+        'deadline',
+        0,
+        0,
+      )
+
+      var commData = []
+      for (var j = 0; j < commitments.length; j++) {
+        var cm = commitments[j]
+        commData.push({
+          id: cm.id,
+          description: cm.getString('description'),
+          deadline: cm.getString('deadline'),
+          status: cm.getString('status'),
+          result_expected: cm.getString('result_expected'),
+          completion_date: cm.getString('completion_date'),
+        })
+      }
+
+      var prompt = 'Analise a jornada do participante ' + participantData.name
+      prompt += ' (cargo: ' + participantData.role + ', empresa: ' + participantData.company
+      prompt +=
+        ', estagio: ' +
+        participantData.stage +
+        ', programa: ' +
+        participantData.program_name +
+        ').\n\n'
+
+      if (convData.length > 0) {
+        prompt += 'HISTORICO DE CONVERSAS (' + convData.length + ' no total):\n'
+        for (var k = 0; k < convData.length; k++) {
+          var cv = convData[k]
+          prompt += '\nConversa ' + (k + 1) + ' (' + cv.date + '):\n'
+          if (cv.synthesis) prompt += '- Sintese: ' + cv.synthesis + '\n'
+          if (cv.consciencia) prompt += '- Revelacao: ' + cv.consciencia + '\n'
+          if (cv.escolha) prompt += '- Significacao: ' + cv.escolha + '\n'
+          if (cv.realizacao) prompt += '- Experimentacao: ' + cv.realizacao + '\n'
+          if (cv.impacto) prompt += '- Incorporacao: ' + cv.impacto + '\n'
+          if (cv.realizacoes) prompt += '- Realizacoes: ' + cv.realizacoes + '\n'
+          if (cv.resultados) prompt += '- Resultados: ' + cv.resultados + '\n'
+          if (cv.regiao_de_lucro) prompt += '- Regiao de Lucro: ' + cv.regiao_de_lucro + '\n'
+          if (cv.self_perception_index)
+            prompt += '- Indice de Percepcao: ' + cv.self_perception_index + '/10\n'
+        }
+      } else {
+        prompt += 'Nenhuma conversa registrada.\n'
+      }
+
+      if (commData.length > 0) {
+        prompt += '\nCOMPROMISSOS (' + commData.length + ' no total):\n'
+        for (var l = 0; l < commData.length; l++) {
+          var co = commData[l]
+          prompt +=
+            '- ' + co.description + ' (status: ' + co.status + ', prazo: ' + co.deadline + ')\n'
+        }
+      }
+
+      prompt +=
+        '\nCom base nesses dados, identifique padroes de progresso, gargalos e proximos passos.'
+      prompt += ' Escreva uma sintese narrativa em portugues, em 3-4 paragrafos.'
+
+      var synthesis = ''
+      try {
+        var result = $ai.agent('jornada-assistente').chat({
+          user_id: userId,
+          message: prompt,
+        })
+        synthesis = result.content
+      } catch (aiErr) {
+        if (aiErr instanceof SkipAiConfigError) {
+          synthesis = 'Sintese com IA temporariamente indisponivel.'
+        } else if (aiErr instanceof SkipAiError) {
+          synthesis = 'Nao foi possivel gerar a sintese com IA no momento.'
+        } else {
+          synthesis = 'Nao foi possivel gerar a sintese com IA no momento.'
+        }
+      }
+
+      return e.json(200, {
+        participant: participantData,
+        conversations: convData,
+        commitments: commData,
+        synthesis: synthesis,
+      })
+    } catch (err) {
+      return e.json(500, { error: 'Falha ao gerar relatorio: ' + err.message })
+    }
+  },
+  $apis.requireAuth(),
+)
