@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-07-23T18:33:34.359Z",
+  "generatedAt": "2026-07-23T18:55:18.118Z",
   "collections": [
     {
       "name": "users",
@@ -334,6 +334,30 @@
         {
           "name": "self_perception_index",
           "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "realizacoes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "resultados",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "regiao_de_lucro",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "transcricao_file",
+          "type": "file",
           "required": false,
           "system": false
         }

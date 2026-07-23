@@ -10,15 +10,18 @@ routerAdd(
 
     const prompt = `Você é um assistente do Educador-Guia da Metanoia.
 Abaixo estão anotações brutas de uma conversa com um participante.
-Por favor, sintetize as anotações e preencha os 5 pilares da metodologia:
-- consciencia (O que o participante passou a perceber?)
-- escolha (Que decisão ou posicionamento surgiu?)
-- realizacao (O que foi feito de concreto?)
-- impacto (O que isso produziu no negócio/cultura?)
+Por favor, sintetize as anotações e preencha os campos da metodologia:
+- consciencia (Revelação: O que o participante passou a perceber?)
+- escolha (Significação: Que decisão ou posicionamento surgiu?)
+- realizacao (Experimentação: O que foi feito de concreto?)
+- impacto (Incorporação: O que isso produziu no negócio/cultura?)
 - continuidade (Qual o próximo passo?)
+- realizacoes (Realizações: O que foi realizado?)
+- resultados (Resultados: Quais os resultados obtidos?)
+- regiao_de_lucro (Região de Lucro: Qual a região de lucro identificada?)
 - stage (Escolha UM exatamente: sem_aplicacao, consciencia, escolha, experimentacao, realizacao, impacto, evidencia, expansao)
 
-Retorne APENAS um objeto JSON válido contendo as 6 chaves em minúsculo. Nada mais.
+Retorne APENAS um objeto JSON válido contendo as 9 chaves em minúsculo. Nada mais.
 Anotações:
 ${notes}
 `

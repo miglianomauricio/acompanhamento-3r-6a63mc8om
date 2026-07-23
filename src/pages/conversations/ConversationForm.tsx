@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import pb from '@/lib/pocketbase/client'
-import { useAuth } from '@/hooks/use-auth'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -14,22 +13,45 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Sparkles, Save, ArrowLeft, Loader2 } from 'lucide-react'
+import { Sparkles, Save, ArrowLeft, Loader2, FileText, X } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { Slider } from '@/components/ui/slider'
 import { Badge } from '@/components/ui/badge'
 
+const ACCEPTED_EXTS = ['.txt', '.pdf', '.docx']
+const MAX_FILE_SIZE = 10 * 1024 * 1024
+
+async function extractFileText(file: File): Promise<string> {
+  const ext = file.name.split('.').pop()?.toLowerCase()
+  if (ext === 'txt') return await file.text()
+  const raw = await file.text()
+  if (ext === 'pdf') {
+    const tjMatches = raw.match(/\(([^)]*)\)\s*Tj/g) || []
+    const tjText = tjMatches.map((m) => m.slice(1, m.lastIndexOf(')'))).join(' ')
+    if (tjText.length > 50) return tjText
+  }
+  return raw
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '')
+    .replace(/[^\S\r\n]{3,}/g, ' ')
+    .trim()
+}
+
 export default function ConversationForm() {
-  const { id } = useParams() // either participant_id (if /new) or conversation_id
+  const { id } = useParams()
   const isNew = window.location.pathname.includes('/new')
   const participantId = isNew ? id : null
   const convId = isNew ? null : id
   const navigate = useNavigate()
   const { toast } = useToast()
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   const [loading, setLoading] = useState(false)
   const [aiLoading, setAiLoading] = useState(false)
   const [rawNotes, setRawNotes] = useState('')
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [existingFile, setExistingFile] = useState('')
+  const [fileError, setFileError] = useState('')
+  const [processingTranscription, setProcessingTranscription] = useState(false)
 
   const [formData, setFormData] = useState({
     date: new Date().toISOString().split('T')[0],
@@ -43,6 +65,9 @@ export default function ConversationForm() {
     continuidade: '',
     confidential_notes: '',
     self_perception_index: 5,
+    realizacoes: '',
+    resultados: '',
+    regiao_de_lucro: '',
   })
 
   useEffect(() => {
@@ -62,13 +87,87 @@ export default function ConversationForm() {
             continuidade: data.continuidade || '',
             confidential_notes: data.confidential_notes || '',
             self_perception_index: data.self_perception_index ?? 5,
+            realizacoes: data.realizacoes || '',
+            resultados: data.resultados || '',
+            regiao_de_lucro: data.regiao_de_lucro || '',
           })
+          if (data.transcricao_file) setExistingFile(data.transcricao_file)
         })
     }
   }, [convId, isNew])
 
   const handleChange = (field: string, value: any) => {
     setFormData((prev) => ({ ...prev, [field]: value }))
+  }
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    setFileError('')
+    if (!file) {
+      setSelectedFile(null)
+      return
+    }
+    const ext = '.' + (file.name.split('.').pop() || '').toLowerCase()
+    if (!ACCEPTED_EXTS.includes(ext)) {
+      setFileError('Formato não suportado. Use .txt, .pdf ou .docx.')
+      setSelectedFile(null)
+      return
+    }
+    if (file.size > MAX_FILE_SIZE) {
+      setFileError('Arquivo muito grande. Máximo 10MB.')
+      setSelectedFile(null)
+      return
+    }
+    setSelectedFile(file)
+    setExistingFile('')
+  }
+
+  const clearFile = () => {
+    setSelectedFile(null)
+    setFileError('')
+    if (fileInputRef.current) fileInputRef.current.value = ''
+  }
+
+  const handleProcessTranscription = async () => {
+    if (!selectedFile) return
+    setProcessingTranscription(true)
+    setFileError('')
+    try {
+      const text = await extractFileText(selectedFile)
+      if (!text || text.trim().length < 10) {
+        setFileError('Não foi possível extrair texto do arquivo. Tente um arquivo .txt.')
+        return
+      }
+      const maxChars = 15000
+      const truncated = text.length > maxChars ? text.substring(0, maxChars) : text
+      const res = await pb.send('/backend/v1/process-transcription', {
+        method: 'POST',
+        body: JSON.stringify({ text: truncated, filename: selectedFile.name }),
+      })
+      if (
+        window.confirm(
+          'A IA gerou sugestões para os campos. Deseja aplicá-las? Isso substituirá o conteúdo atual.',
+        )
+      ) {
+        setFormData((prev) => ({
+          ...prev,
+          consciencia: res.consciencia || prev.consciencia,
+          escolha: res.escolha || prev.escolha,
+          realizacao: res.realizacao || prev.realizacao,
+          impacto: res.impacto || prev.impacto,
+          continuidade: res.continuidade || prev.continuidade,
+          realizacoes: res.realizacoes || prev.realizacoes,
+          resultados: res.resultados || prev.resultados,
+          regiao_de_lucro: res.regiao_de_lucro || prev.regiao_de_lucro,
+        }))
+        toast({ description: 'Sugestões aplicadas! Revise antes de salvar.' })
+      }
+    } catch (e) {
+      console.error(e)
+      setFileError('Erro ao processar transcrição. Tente novamente.')
+    } finally {
+      setProcessingTranscription(false)
+    }
   }
 
   const handleSynthesize = async () => {
@@ -80,7 +179,6 @@ export default function ConversationForm() {
         method: 'POST',
         body: JSON.stringify({ notes: rawNotes }),
       })
-      // Map AI response to form
       setFormData((prev) => ({
         ...prev,
         consciencia: res.consciencia || prev.consciencia,
@@ -88,7 +186,10 @@ export default function ConversationForm() {
         realizacao: res.realizacao || prev.realizacao,
         impacto: res.impacto || prev.impacto,
         continuidade: res.continuidade || prev.continuidade,
-        synthesis: res.synthesis || res.consciencia, // Fallback synthesis
+        realizacoes: res.realizacoes || prev.realizacoes,
+        resultados: res.resultados || prev.resultados,
+        regiao_de_lucro: res.regiao_de_lucro || prev.regiao_de_lucro,
+        synthesis: res.synthesis || res.consciencia,
       }))
       toast({ description: 'Síntese gerada com sucesso!' })
     } catch (e) {
@@ -102,11 +203,13 @@ export default function ConversationForm() {
   const handleSave = async () => {
     setLoading(true)
     try {
-      const payload = {
+      const payload: any = {
         ...formData,
         date: new Date(formData.date).toISOString(),
       }
-
+      if (selectedFile) {
+        payload.transcricao_file = selectedFile
+      }
       if (isNew && participantId) {
         await pb.collection('conversations').create({
           ...payload,
@@ -130,7 +233,6 @@ export default function ConversationForm() {
 
   return (
     <div className="max-w-6xl mx-auto flex flex-col lg:flex-row gap-6">
-      {/* Main Form */}
       <div className="flex-1 space-y-6">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-4">
@@ -187,12 +289,12 @@ export default function ConversationForm() {
 
         <Card>
           <CardHeader>
-            <CardTitle className="text-lg">Os 5 Pilares</CardTitle>
+            <CardTitle className="text-lg">Prosa</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
               <Label className="text-primary font-bold">
-                1. Revelação: O que o participante escutou e acolheu?
+                Revelação: O que o participante escutou e acolheu?
               </Label>
               <Textarea
                 placeholder="O que o participante passou a perceber?"
@@ -203,7 +305,7 @@ export default function ConversationForm() {
             </div>
             <div className="space-y-2">
               <Label className="text-primary font-bold">
-                2. Significado: O que passou a fazer sentido para ele?
+                Significação: O que passou a fazer sentido para ele?
               </Label>
               <Textarea
                 placeholder="Que decisão ou posicionamento surgiu?"
@@ -214,7 +316,7 @@ export default function ConversationForm() {
             </div>
             <div className="space-y-2">
               <Label className="text-amber-600 font-bold">
-                3. Experimentação: O que ele já tentou fazer?
+                Experimentação: O que ele já tentou fazer?
               </Label>
               <Textarea
                 placeholder="O que foi feito de concreto?"
@@ -225,7 +327,7 @@ export default function ConversationForm() {
             </div>
             <div className="space-y-2">
               <Label className="text-amber-600 font-bold">
-                4. Incorporação: O que se tornou natural?
+                Incorporação: O que se tornou natural?
               </Label>
               <Textarea
                 placeholder="O que isso produziu no negócio/cultura?"
@@ -234,13 +336,39 @@ export default function ConversationForm() {
                 onChange={(e) => handleChange('impacto', e.target.value)}
               />
             </div>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">3R</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
             <div className="space-y-2">
-              <Label className="text-primary font-bold">5. Continuidade</Label>
+              <Label className="font-bold">Realizações</Label>
               <Textarea
-                placeholder="Qual o próximo passo?"
+                placeholder="O que foi realizado?"
                 rows={3}
-                value={formData.continuidade}
-                onChange={(e) => handleChange('continuidade', e.target.value)}
+                value={formData.realizacoes}
+                onChange={(e) => handleChange('realizacoes', e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label className="font-bold">Resultados</Label>
+              <Textarea
+                placeholder="Quais os resultados obtidos?"
+                rows={3}
+                value={formData.resultados}
+                onChange={(e) => handleChange('resultados', e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label className="font-bold">Região de Lucro</Label>
+              <Textarea
+                placeholder="Qual a região de lucro identificada?"
+                rows={3}
+                value={formData.regiao_de_lucro}
+                onChange={(e) => handleChange('regiao_de_lucro', e.target.value)}
               />
             </div>
           </CardContent>
@@ -270,22 +398,81 @@ export default function ConversationForm() {
           </CardContent>
         </Card>
 
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-lg">Continuidade</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <Textarea
+              placeholder="Qual o próximo passo?"
+              rows={3}
+              value={formData.continuidade}
+              onChange={(e) => handleChange('continuidade', e.target.value)}
+            />
+          </CardContent>
+        </Card>
+
         <Card className="border-red-200 bg-red-50/30">
           <CardHeader>
             <CardTitle className="text-lg text-red-800">Anotações Confidenciais</CardTitle>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-4">
             <Textarea
               placeholder="Visível apenas para você. Não entra nos relatórios executivos."
               rows={4}
               value={formData.confidential_notes}
               onChange={(e) => handleChange('confidential_notes', e.target.value)}
             />
+            <div className="space-y-3 pt-4 border-t">
+              <Label className="font-medium">Enviar transcrição de reunião</Label>
+              <p className="text-xs text-muted-foreground">
+                Aceita .txt, .pdf ou .docx (máx. 10MB). A IA extrairá pontos-chave para preencher os
+                campos.
+              </p>
+              <Input
+                ref={fileInputRef}
+                type="file"
+                accept=".txt,.pdf,.docx"
+                onChange={handleFileChange}
+              />
+              {fileError && <p className="text-sm text-red-500">{fileError}</p>}
+              {existingFile && !selectedFile && (
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <FileText className="w-4 h-4 shrink-0" />
+                  <span className="truncate">Arquivo atual: {existingFile}</span>
+                </div>
+              )}
+              {selectedFile && (
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <FileText className="w-4 h-4 shrink-0 text-muted-foreground" />
+                    <span className="text-sm truncate">{selectedFile.name}</span>
+                  </div>
+                  <div className="flex gap-2 shrink-0">
+                    <Button variant="ghost" size="sm" onClick={clearFile}>
+                      <X className="w-4 h-4" />
+                    </Button>
+                    <Button
+                      onClick={handleProcessTranscription}
+                      disabled={processingTranscription}
+                      size="sm"
+                      className="bg-amber-500 hover:bg-amber-600 text-white"
+                    >
+                      {processingTranscription ? (
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      ) : (
+                        <Sparkles className="w-4 h-4 mr-2" />
+                      )}
+                      Processar Transcrição com IA
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </div>
           </CardContent>
         </Card>
       </div>
 
-      {/* AI Assistant Sidebar */}
       <div className="w-full lg:w-80 shrink-0">
         <div className="sticky top-6">
           <Card className="border-amber-200 shadow-lg">
@@ -298,7 +485,7 @@ export default function ConversationForm() {
             <CardContent className="pt-4 space-y-4">
               <p className="text-sm text-muted-foreground">
                 Cole aqui suas anotações brutas ou transcrição. O Assistente Metanoia irá preencher
-                os 5 Pilares automaticamente.
+                os campos automaticamente.
               </p>
               <Textarea
                 placeholder="Ex: Falamos sobre o problema da equipe de vendas. Ele percebeu que não tem dado feedback. Decidiu fazer reuniões semanais..."
@@ -317,7 +504,7 @@ export default function ConversationForm() {
                 ) : (
                   <Sparkles className="w-4 h-4 mr-2" />
                 )}
-                Estruturar Pilares
+                Estruturar Campos
               </Button>
             </CardContent>
           </Card>

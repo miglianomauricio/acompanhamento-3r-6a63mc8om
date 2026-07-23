@@ -195,7 +195,7 @@ export default function ParticipantDetail() {
                           )}
                           {conv.escolha && (
                             <div>
-                              <strong className="text-primary block mb-1">Significado:</strong>
+                              <strong className="text-primary block mb-1">Significação:</strong>
                               <p>{conv.escolha}</p>
                             </div>
                           )}
