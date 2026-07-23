@@ -7,20 +7,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card } from '@/components/ui/card'
 import { Plus, Search, ChevronRight } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
 import { getPrograms } from '@/services/programs'
 import { displayProgramName, isMetanoiaProgram } from '@/lib/program-utils'
-
-const stageColors: Record<string, string> = {
-  sem_aplicacao: 'bg-stone-100 text-stone-600',
-  consciencia: 'bg-blue-100 text-blue-700',
-  escolha: 'bg-indigo-100 text-indigo-700',
-  experimentacao: 'bg-violet-100 text-violet-700',
-  realizacao: 'bg-amber-100 text-amber-700',
-  impacto: 'bg-orange-100 text-orange-700',
-  evidencia: 'bg-teal-100 text-teal-700',
-  expansao: 'bg-green-100 text-green-700',
-}
 
 export default function ParticipantsList() {
   const { user } = useAuth()
@@ -141,15 +129,7 @@ export default function ParticipantsList() {
                   </div>
                 </div>
               </div>
-              <div className="flex items-center gap-4">
-                <Badge
-                  variant="secondary"
-                  className={stageColors[p.stage] || stageColors.sem_aplicacao}
-                >
-                  {p.stage?.replace('_', ' ').toUpperCase()}
-                </Badge>
-                <ChevronRight className="w-5 h-5 text-muted-foreground group-hover:text-primary" />
-              </div>
+              <ChevronRight className="w-5 h-5 text-muted-foreground group-hover:text-primary" />
             </Card>
           </Link>
         ))}

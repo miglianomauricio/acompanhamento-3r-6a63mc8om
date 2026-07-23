@@ -3,11 +3,21 @@ import { useAuth } from '@/hooks/use-auth'
 import pb from '@/lib/pocketbase/client'
 import { useRealtime } from '@/hooks/use-realtime'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Users, MessageCircle, CheckCircle2 } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Users, MessageCircle, CheckCircle2, Calendar, Clock } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
+import { format } from 'date-fns'
 import { ProgramDistribution } from '@/components/ProgramDistribution'
 import { getPrograms } from '@/services/programs'
+
+const statusConfig: Record<string, { label: string; color: string }> = {
+  pendente: { label: 'Pendente', color: 'bg-amber-100 text-amber-700' },
+  em_andamento: { label: 'Em andamento', color: 'bg-blue-100 text-blue-700' },
+  realizado: { label: 'Realizado', color: 'bg-green-100 text-green-700' },
+  adiado: { label: 'Adiado', color: 'bg-orange-100 text-orange-700' },
+  abandonado: { label: 'Abandonado', color: 'bg-stone-100 text-stone-500' },
+}
 
 export default function Dashboard() {
   const { user } = useAuth()
@@ -16,6 +26,7 @@ export default function Dashboard() {
   const [programs, setPrograms] = useState<any[]>([])
   const [allParticipants, setAllParticipants] = useState<any[]>([])
   const [allConversations, setAllConversations] = useState<any[]>([])
+  const [upcomingCommitments, setUpcomingCommitments] = useState<any[]>([])
 
   const loadData = async () => {
     try {
@@ -44,6 +55,21 @@ export default function Dashboard() {
         conversations: cTotal.totalItems,
         commitments: comTotal.totalItems,
       })
+
+      const participantIds = new Set(participants.map((p) => p.id))
+      const comms = await pb.collection('commitments').getFullList({
+        sort: 'deadline',
+        expand: 'participant_id',
+      })
+      setUpcomingCommitments(
+        comms
+          .filter((c) => participantIds.has(c.participant_id))
+          .sort((a, b) => {
+            if (!a.deadline) return 1
+            if (!b.deadline) return -1
+            return new Date(a.deadline).getTime() - new Date(b.deadline).getTime()
+          }),
+      )
     } catch (e) {
       console.error(e)
     }
@@ -54,6 +80,7 @@ export default function Dashboard() {
   }, [user?.id])
   useRealtime('participants', () => loadData())
   useRealtime('conversations', () => loadData())
+  useRealtime('commitments', () => loadData())
 
   return (
     <div className="space-y-6">
@@ -108,9 +135,7 @@ export default function Dashboard() {
                 >
                   <div>
                     <p className="font-medium text-sm">{p.name}</p>
-                    <p className="text-xs text-muted-foreground">
-                      {p.company} • Estágio: {p.stage?.replace('_', ' ')}
-                    </p>
+                    <p className="text-xs text-muted-foreground">{p.company}</p>
                   </div>
                   <Button variant="ghost" size="sm" asChild>
                     <Link to={`/participants/${p.id}`}>Ver Ficha</Link>
@@ -134,9 +159,52 @@ export default function Dashboard() {
             <CardTitle>Próximos Passos</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="flex flex-col items-center justify-center py-8 text-center text-muted-foreground border border-dashed rounded-lg bg-stone-50/50">
-              <CheckCircle2 className="w-10 h-10 mb-2 opacity-20" />
-              <p>Nenhum acompanhamento crítico para os próximos 7 dias.</p>
+            {upcomingCommitments.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-8 text-center text-muted-foreground border border-dashed rounded-lg bg-stone-50/50">
+                <CheckCircle2 className="w-10 h-10 mb-2 opacity-20" />
+                <p>Nenhum compromisso agendado.</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {upcomingCommitments.slice(0, 8).map((c) => {
+                  const deadline = c.deadline ? new Date(c.deadline) : null
+                  const participantName = c.expand?.participant_id?.name || 'Participante'
+                  const cfg = statusConfig[c.status] || statusConfig.pendente
+                  return (
+                    <div
+                      key={c.id}
+                      className="flex items-center justify-between p-3 border rounded-lg hover:bg-stone-50 transition-colors"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="font-medium text-sm truncate">{c.description}</p>
+                        <div className="flex items-center gap-3 text-xs text-muted-foreground mt-1 flex-wrap">
+                          <span>{participantName}</span>
+                          {deadline && (
+                            <>
+                              <span className="flex items-center gap-1">
+                                <Calendar className="w-3 h-3" />
+                                {format(deadline, 'dd/MM/yyyy')}
+                              </span>
+                              <span className="flex items-center gap-1">
+                                <Clock className="w-3 h-3" />
+                                {format(deadline, 'HH:mm')}
+                              </span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                      <Badge variant="secondary" className={cfg.color + ' ml-2 shrink-0'}>
+                        {cfg.label}
+                      </Badge>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+            <div className="mt-4">
+              <Button variant="outline" className="w-full" asChild>
+                <Link to="/commitments">Ver Todos</Link>
+              </Button>
             </div>
           </CardContent>
         </Card>

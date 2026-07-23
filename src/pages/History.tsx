@@ -10,28 +10,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Badge } from '@/components/ui/badge'
 import { Loader2, BookOpen, GraduationCap } from 'lucide-react'
 import { getPrograms } from '@/services/programs'
 import { displayProgramName, isMetanoiaProgram } from '@/lib/program-utils'
 import { ParticipantProgressChart } from '@/components/ParticipantProgressChart'
 
-const stageColors: Record<string, string> = {
-  sem_aplicacao: 'bg-stone-100 text-stone-600',
-  consciencia: 'bg-blue-100 text-blue-700',
-  escolha: 'bg-indigo-100 text-indigo-700',
-  experimentacao: 'bg-violet-100 text-violet-700',
-  realizacao: 'bg-amber-100 text-amber-700',
-  impacto: 'bg-orange-100 text-orange-700',
-  evidencia: 'bg-teal-100 text-teal-700',
-  expansao: 'bg-green-100 text-green-700',
-}
-
 interface ParticipantData {
   id: string
   name: string
   company: string
-  stage: string
   educador: string
   conversations: Array<{ date: string; self_perception_index: number }>
   latestImpacto: string
@@ -69,7 +56,6 @@ export default function History() {
             id: p.id,
             name: p.name,
             company: p.company || '',
-            stage: p.stage || 'sem_aplicacao',
             educador: p.expand?.educador_id?.name || 'Sem educador',
             conversations: convs
               .filter((c) => c.self_perception_index != null)
@@ -160,12 +146,6 @@ export default function History() {
                       <span>{p.educador}</span>
                     </div>
                     {p.company && <p className="text-xs text-muted-foreground mt-1">{p.company}</p>}
-                    <Badge
-                      variant="secondary"
-                      className={`mt-2 ${stageColors[p.stage] || stageColors.sem_aplicacao}`}
-                    >
-                      {p.stage.replace('_', ' ').toUpperCase()}
-                    </Badge>
                   </div>
                   <div className="flex-1">
                     {p.latestImpacto && (

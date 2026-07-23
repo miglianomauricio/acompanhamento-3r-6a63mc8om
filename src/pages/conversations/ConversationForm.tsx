@@ -191,7 +191,9 @@ export default function ConversationForm() {
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="space-y-2">
-              <Label className="text-primary font-bold">1. Consciência</Label>
+              <Label className="text-primary font-bold">
+                1. Revelação: O que o participante escutou e acolheu?
+              </Label>
               <Textarea
                 placeholder="O que o participante passou a perceber?"
                 rows={3}
@@ -200,7 +202,9 @@ export default function ConversationForm() {
               />
             </div>
             <div className="space-y-2">
-              <Label className="text-primary font-bold">2. Escolha</Label>
+              <Label className="text-primary font-bold">
+                2. Significado: O que passou a fazer sentido para ele?
+              </Label>
               <Textarea
                 placeholder="Que decisão ou posicionamento surgiu?"
                 rows={3}
@@ -209,7 +213,9 @@ export default function ConversationForm() {
               />
             </div>
             <div className="space-y-2">
-              <Label className="text-amber-600 font-bold">3. Realização</Label>
+              <Label className="text-amber-600 font-bold">
+                3. Experimentação: O que ele já tentou fazer?
+              </Label>
               <Textarea
                 placeholder="O que foi feito de concreto?"
                 rows={3}
@@ -218,7 +224,9 @@ export default function ConversationForm() {
               />
             </div>
             <div className="space-y-2">
-              <Label className="text-amber-600 font-bold">4. Impacto</Label>
+              <Label className="text-amber-600 font-bold">
+                4. Incorporação: O que se tornou natural?
+              </Label>
               <Textarea
                 placeholder="O que isso produziu no negócio/cultura?"
                 rows={3}

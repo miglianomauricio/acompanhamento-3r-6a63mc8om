@@ -34,7 +34,6 @@ export default function ParticipantForm() {
     program_id: '',
     team: '',
     status: 'ativo',
-    stage: 'sem_aplicacao',
     periodicity_days: 15,
     next_date: '',
     goals: '',
@@ -58,7 +57,6 @@ export default function ParticipantForm() {
             program_id: data.program_id || '',
             team: data.team || '',
             status: data.status || 'ativo',
-            stage: data.stage || 'sem_aplicacao',
             periodicity_days: data.periodicity_days || 15,
             next_date: data.next_date ? data.next_date.split('T')[0] : '',
             goals: data.goals || '',
@@ -164,38 +162,18 @@ export default function ParticipantForm() {
           <CardTitle className="text-lg">Jornada</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label>Status</Label>
-              <Select value={formData.status} onValueChange={(v) => handleChange('status', v)}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ativo">Ativo</SelectItem>
-                  <SelectItem value="concluido">Concluído</SelectItem>
-                  <SelectItem value="pausado">Pausado</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>Estágio</Label>
-              <Select value={formData.stage} onValueChange={(v) => handleChange('stage', v)}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="sem_aplicacao">Sem Aplicação</SelectItem>
-                  <SelectItem value="consciencia">Consciência</SelectItem>
-                  <SelectItem value="escolha">Escolha</SelectItem>
-                  <SelectItem value="experimentacao">Experimentação</SelectItem>
-                  <SelectItem value="realizacao">Realização</SelectItem>
-                  <SelectItem value="impacto">Impacto</SelectItem>
-                  <SelectItem value="evidencia">Evidência</SelectItem>
-                  <SelectItem value="expansao">Expansão</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+          <div className="space-y-2">
+            <Label>Status</Label>
+            <Select value={formData.status} onValueChange={(v) => handleChange('status', v)}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="ativo">Ativo</SelectItem>
+                <SelectItem value="concluido">Concluído</SelectItem>
+                <SelectItem value="pausado">Pausado</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">

@@ -80,18 +80,6 @@ export default function ParticipantDetail() {
 
   if (!participant) return <div>Carregando...</div>
 
-  const stages = [
-    'sem_aplicacao',
-    'consciencia',
-    'escolha',
-    'experimentacao',
-    'realizacao',
-    'impacto',
-    'evidencia',
-    'expansao',
-  ]
-  const currentStageIndex = stages.indexOf(participant.stage)
-
   return (
     <div className="max-w-5xl mx-auto space-y-6">
       {/* Header */}
@@ -142,37 +130,6 @@ export default function ParticipantDetail() {
           </Button>
         </div>
       </div>
-
-      {/* Régua da Jornada */}
-      <Card>
-        <CardContent className="pt-6">
-          <div className="flex justify-between relative">
-            <div className="absolute top-1/2 left-0 w-full h-1 bg-stone-200 -translate-y-1/2 z-0 rounded"></div>
-            <div
-              className="absolute top-1/2 left-0 h-1 journey-gradient -translate-y-1/2 z-0 rounded transition-all duration-1000"
-              style={{ width: `${(currentStageIndex / (stages.length - 1)) * 100}%` }}
-            ></div>
-
-            {stages.map((stage, i) => (
-              <div key={stage} className="relative z-10 flex flex-col items-center gap-2 group">
-                <div
-                  className={`w-4 h-4 rounded-full border-2 bg-white transition-colors
-                  ${i <= currentStageIndex ? 'border-primary' : 'border-stone-300'}
-                  ${i === currentStageIndex ? 'ring-4 ring-primary/20 scale-125' : ''}
-                `}
-                />
-                <span
-                  className={`text-[10px] sm:text-xs uppercase tracking-wider font-medium max-w-[60px] text-center
-                  ${i <= currentStageIndex ? 'text-primary' : 'text-stone-400'}
-                `}
-                >
-                  {stage.replace('_', ' ')}
-                </span>
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
 
       <Tabs defaultValue="timeline">
         <TabsList className="w-full justify-start bg-transparent border-b rounded-none h-auto p-0 space-x-6">
@@ -232,25 +189,25 @@ export default function ParticipantDetail() {
                         <div className="grid sm:grid-cols-2 gap-4">
                           {conv.consciencia && (
                             <div>
-                              <strong className="text-primary block mb-1">Consciência:</strong>
+                              <strong className="text-primary block mb-1">Revelação:</strong>
                               <p>{conv.consciencia}</p>
                             </div>
                           )}
                           {conv.escolha && (
                             <div>
-                              <strong className="text-primary block mb-1">Escolha:</strong>
+                              <strong className="text-primary block mb-1">Significado:</strong>
                               <p>{conv.escolha}</p>
                             </div>
                           )}
                           {conv.realizacao && (
                             <div>
-                              <strong className="text-primary block mb-1">Realização:</strong>
+                              <strong className="text-primary block mb-1">Experimentação:</strong>
                               <p>{conv.realizacao}</p>
                             </div>
                           )}
                           {conv.impacto && (
                             <div>
-                              <strong className="text-primary block mb-1">Impacto:</strong>
+                              <strong className="text-primary block mb-1">Incorporação:</strong>
                               <p>{conv.impacto}</p>
                             </div>
                           )}

@@ -1,5 +1,5 @@
 export function displayProgramName(name: string): string {
-  return name.toUpperCase().replace('JÁ É', 'DEVIR')
+  return name.toUpperCase().replace('METANOIA ', '').replace('JÁ É', 'DEVIR')
 }
 
 export function isMetanoiaProgram(name: string): boolean {
