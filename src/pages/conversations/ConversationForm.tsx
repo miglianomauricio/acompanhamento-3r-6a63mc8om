@@ -31,7 +31,7 @@ async function extractFileText(file: File): Promise<string> {
     if (tjText.length > 50) return tjText
   }
   return raw
-    .replace(/[^\x09\x0A\x0D\x20-\x7E\xA0-\uFFFF]/g, '')
+    .replace(/[^\u0009\u000A\u000D\u0020-\u007E\u00A0-\uFFFF]/g, '')
     .replace(/[^\S\r\n]{3,}/g, ' ')
     .trim()
 }
