@@ -30,10 +30,13 @@ async function extractFileText(file: File): Promise<string> {
     const tjText = tjMatches.map((m) => m.slice(1, m.lastIndexOf(')'))).join(' ')
     if (tjText.length > 50) return tjText
   }
-  return raw
-    .replace(/[^\u0009\u000A\u000D\u0020-\u007E\u00A0-\uFFFF]/g, '')
-    .replace(/[^\S\r\n]{3,}/g, ' ')
-    .trim()
+  return (
+    raw
+      // eslint-disable-next-line no-control-regex
+      .replace(/[^\u0009\u000A\u000D\u0020-\u007E\u00A0-\uFFFF]/g, '')
+      .replace(/[^\S\r\n]{3,}/g, ' ')
+      .trim()
+  )
 }
 
 export default function ConversationForm() {
