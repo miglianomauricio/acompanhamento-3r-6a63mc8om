@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-07-23T18:55:18.118Z",
+  "generatedAt": "2026-07-23T19:49:47.362Z",
   "collections": [
     {
       "name": "users",
@@ -404,13 +404,6 @@
           "system": false
         },
         {
-          "name": "status",
-          "type": "select",
-          "required": false,
-          "system": false,
-          "selectValues": ["pendente", "em_andamento", "realizado", "adiado", "abandonado"]
-        },
-        {
           "name": "result_expected",
           "type": "text",
           "required": false,
@@ -435,6 +428,13 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["agendado", "cancelado", "realizado"]
         }
       ],
       "indexes": []

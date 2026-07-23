@@ -15,6 +15,7 @@ import EducatorsList from './pages/educators/EducatorsList'
 import EducatorForm from './pages/educators/EducatorForm'
 import History from './pages/History'
 import Settings from './pages/Settings'
+import Conversations from './pages/Conversations'
 import NotFound from './pages/NotFound'
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
@@ -46,8 +47,8 @@ const App = () => (
             <Route path="/participants/:id/edit" element={<ParticipantForm />} />
             <Route path="/participants/:id/conversations/new" element={<ConversationForm />} />
             <Route path="/conversations/:id" element={<ConversationForm />} />
-            {/* Fallbacks for unbuilt sections */}
-            <Route path="/conversations" element={<Dashboard />} />
+            <Route path="/conversations/new" element={<ConversationForm />} />
+            <Route path="/conversations" element={<Conversations />} />
             <Route path="/educators" element={<EducatorsList />} />
             <Route path="/educators/new" element={<EducatorForm />} />
             <Route path="/commitments" element={<Commitments />} />

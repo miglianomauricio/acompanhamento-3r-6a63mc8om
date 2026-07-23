@@ -22,6 +22,13 @@ import { Check, ChevronsUpDown, Loader2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { createCommitment } from '@/services/commitments'
 import { useToast } from '@/hooks/use-toast'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 
 interface CommitmentFormDialogProps {
   open: boolean
@@ -42,6 +49,7 @@ export function CommitmentFormDialog({
   const [popoverOpen, setPopoverOpen] = useState(false)
   const [deadline, setDeadline] = useState('')
   const [description, setDescription] = useState('')
+  const [status, setStatus] = useState('agendado')
 
   const selectedParticipant = participants.find((p) => p.id === participantId)
 
@@ -50,6 +58,7 @@ export function CommitmentFormDialog({
       setParticipantId('')
       setDeadline('')
       setDescription('')
+      setStatus('agendado')
       setSaving(false)
     }
   }, [open])
@@ -65,7 +74,7 @@ export function CommitmentFormDialog({
         participant_id: participantId,
         deadline: new Date(deadline).toISOString(),
         description: description.trim(),
-        status: 'pendente',
+        status,
       })
       toast({ description: 'Compromisso criado com sucesso.' })
       onOpenChange(false)
@@ -139,6 +148,19 @@ export function CommitmentFormDialog({
               value={description}
               onChange={(e) => setDescription(e.target.value)}
             />
+          </div>
+          <div className="space-y-2">
+            <Label>Status</Label>
+            <Select value={status} onValueChange={setStatus}>
+              <SelectTrigger className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="agendado">Agendado</SelectItem>
+                <SelectItem value="cancelado">Cancelado</SelectItem>
+                <SelectItem value="realizado">Realizado</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
         </div>
         <DialogFooter>

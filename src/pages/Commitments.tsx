@@ -12,11 +12,9 @@ import { getCommitments } from '@/services/commitments'
 import { getParticipants } from '@/services/participants'
 
 const statusColors: Record<string, string> = {
-  pendente: 'bg-amber-100 text-amber-700',
-  em_andamento: 'bg-blue-100 text-blue-700',
+  agendado: 'bg-amber-100 text-amber-700',
+  cancelado: 'bg-stone-100 text-stone-500',
   realizado: 'bg-green-100 text-green-700',
-  adiado: 'bg-orange-100 text-orange-700',
-  abandonado: 'bg-stone-100 text-stone-500',
 }
 
 export default function Commitments() {
@@ -76,9 +74,9 @@ export default function Commitments() {
                     <h3 className="font-semibold text-lg">{c.description}</h3>
                     <Badge
                       variant="secondary"
-                      className={statusColors[c.status] || statusColors.pendente}
+                      className={statusColors[c.status] || statusColors.agendado}
                     >
-                      {c.status?.replace('_', ' ')}
+                      {c.status}
                     </Badge>
                   </div>
                   <div className="flex items-center gap-3 text-sm text-muted-foreground flex-wrap">
