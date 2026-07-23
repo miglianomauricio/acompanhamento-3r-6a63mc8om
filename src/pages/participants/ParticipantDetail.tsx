@@ -231,11 +231,28 @@ export default function ParticipantDetail() {
                             <strong className="text-primary block mb-1">
                               Índice de Percepção de Progresso
                             </strong>
-                            <p className="text-stone-700">
-                              {conv.self_perception_index != null
-                                ? `${conv.self_perception_index}/10`
-                                : '—'}
-                            </p>
+                            {conv.self_perception_index != null ? (
+                              <div className="mt-1">
+                                <div className="flex items-center gap-2 mb-0.5">
+                                  <span className="text-lg font-bold text-primary">
+                                    {conv.self_perception_index}
+                                  </span>
+                                  <span className="text-xs text-muted-foreground">/ 10</span>
+                                </div>
+                                <div className="relative w-full h-2.5 bg-stone-200 rounded-full overflow-hidden">
+                                  <div
+                                    className="h-full bg-primary rounded-full transition-all duration-300"
+                                    style={{ width: `${(conv.self_perception_index / 10) * 100}%` }}
+                                  />
+                                </div>
+                                <div className="flex justify-between mt-0.5">
+                                  <span className="text-[10px] text-muted-foreground">0</span>
+                                  <span className="text-[10px] text-muted-foreground">10</span>
+                                </div>
+                              </div>
+                            ) : (
+                              <p className="text-stone-700">—</p>
+                            )}
                           </div>
                         </div>
                       </CardContent>
