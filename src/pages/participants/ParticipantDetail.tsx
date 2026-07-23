@@ -22,6 +22,12 @@ import { Plus, Calendar, Clock, MapPin, CheckCircle, Trash2, Loader2 } from 'luc
 import { format } from 'date-fns'
 import { CalendarExport } from '@/components/CalendarExport'
 
+const FORMAT_LABELS: Record<string, string> = {
+  presencial: 'Presencial',
+  video: 'Vídeo',
+  telefone: 'Telefone',
+}
+
 export default function ParticipantDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -58,7 +64,7 @@ export default function ParticipantDetail() {
 
       const convs = await pb.collection('conversations').getFullList({
         filter: `participant_id = "${id}"`,
-        sort: '-date',
+        sort: '-date,-created',
       })
       setConversations(convs)
 
@@ -150,9 +156,14 @@ export default function ParticipantDetail() {
         <TabsContent value="timeline" className="pt-6">
           <div className="space-y-6">
             {conversations.length === 0 ? (
-              <p className="text-muted-foreground text-center py-8">
-                Nenhuma conversa registrada ainda.
-              </p>
+              <div className="text-center py-8 space-y-4">
+                <p className="text-muted-foreground">Nenhuma conversa registrada ainda.</p>
+                <Button asChild>
+                  <Link to={`/participants/${id}/conversations/new`}>
+                    <Plus className="w-4 h-4 mr-2" /> Nova Conversa
+                  </Link>
+                </Button>
+              </div>
             ) : (
               <div className="relative border-l-2 border-stone-200 ml-4 space-y-8 pb-4">
                 {conversations.map((conv) => (
@@ -168,15 +179,16 @@ export default function ParticipantDetail() {
                               : 'Data não definida'}
                           </CardTitle>
                           <Button variant="ghost" size="sm" asChild>
-                            <Link to={`/conversations/${conv.id}`}>Editar</Link>
+                            <Link to={`/conversations/${conv.id}/edit`}>Editar</Link>
                           </Button>
                         </div>
                         <div className="flex gap-4 text-xs text-muted-foreground mt-2">
                           <span className="flex items-center gap-1">
                             <Clock className="w-3 h-3" /> {conv.duration || 0} min
                           </span>
-                          <span className="flex items-center gap-1 capitalize">
-                            <MapPin className="w-3 h-3" /> {conv.format}
+                          <span className="flex items-center gap-1">
+                            <MapPin className="w-3 h-3" />{' '}
+                            {FORMAT_LABELS[conv.format] || conv.format}
                           </span>
                         </div>
                       </CardHeader>
@@ -186,58 +198,46 @@ export default function ParticipantDetail() {
                             "{conv.synthesis}"
                           </div>
                         )}
-                        <div className="grid sm:grid-cols-2 gap-4">
-                          {conv.consciencia && (
-                            <div>
-                              <strong className="text-primary block mb-1">Revelação:</strong>
-                              <p>{conv.consciencia}</p>
-                            </div>
-                          )}
-                          {conv.escolha && (
-                            <div>
-                              <strong className="text-primary block mb-1">Significação:</strong>
-                              <p>{conv.escolha}</p>
-                            </div>
-                          )}
-                          {conv.realizacao && (
-                            <div>
-                              <strong className="text-primary block mb-1">Experimentação:</strong>
-                              <p>{conv.realizacao}</p>
-                            </div>
-                          )}
-                          {conv.impacto && (
-                            <div>
-                              <strong className="text-primary block mb-1">Incorporação:</strong>
-                              <p>{conv.impacto}</p>
-                            </div>
-                          )}
-                        </div>
-                        {conv.self_perception_index != null && (
-                          <div className="pt-3 border-t">
-                            <div className="flex items-center justify-between mb-1.5">
-                              <span className="text-xs font-medium text-muted-foreground">
-                                Índice de Percepção de Progresso
-                              </span>
-                              <span className="text-sm font-bold text-primary">
-                                {conv.self_perception_index}/10
-                              </span>
-                            </div>
-                            <div className="w-full bg-stone-200 rounded-full h-2.5 overflow-hidden">
-                              <div
-                                className={`h-full rounded-full transition-all duration-500 ${
-                                  conv.self_perception_index <= 3
-                                    ? 'bg-red-500'
-                                    : conv.self_perception_index <= 6
-                                      ? 'bg-amber-500'
-                                      : 'bg-green-500'
-                                }`}
-                                style={{
-                                  width: `${(conv.self_perception_index / 10) * 100}%`,
-                                }}
-                              />
-                            </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <div>
+                            <strong className="text-primary block mb-1">Revelação</strong>
+                            <p className="text-stone-700">{conv.consciencia || '—'}</p>
                           </div>
-                        )}
+                          <div>
+                            <strong className="text-primary block mb-1">Significação</strong>
+                            <p className="text-stone-700">{conv.escolha || '—'}</p>
+                          </div>
+                          <div>
+                            <strong className="text-primary block mb-1">Experimentação</strong>
+                            <p className="text-stone-700">{conv.realizacao || '—'}</p>
+                          </div>
+                          <div>
+                            <strong className="text-primary block mb-1">Incorporação</strong>
+                            <p className="text-stone-700">{conv.impacto || '—'}</p>
+                          </div>
+                          <div>
+                            <strong className="text-primary block mb-1">Realizações</strong>
+                            <p className="text-stone-700">{conv.realizacoes || '—'}</p>
+                          </div>
+                          <div>
+                            <strong className="text-primary block mb-1">Resultados</strong>
+                            <p className="text-stone-700">{conv.resultados || '—'}</p>
+                          </div>
+                          <div>
+                            <strong className="text-primary block mb-1">Região de Lucro</strong>
+                            <p className="text-stone-700">{conv.regiao_de_lucro || '—'}</p>
+                          </div>
+                          <div>
+                            <strong className="text-primary block mb-1">
+                              Índice de Percepção de Progresso
+                            </strong>
+                            <p className="text-stone-700">
+                              {conv.self_perception_index != null
+                                ? `${conv.self_perception_index}/10`
+                                : '—'}
+                            </p>
+                          </div>
+                        </div>
                       </CardContent>
                     </Card>
                   </div>
