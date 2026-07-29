@@ -20,7 +20,6 @@ import {
   CheckSquare,
   BookOpen,
   LogOut,
-  GraduationCap,
   UserPlus,
   UserCircle,
 } from 'lucide-react'
@@ -55,12 +54,7 @@ export default function Layout() {
   const navItems = [
     { label: 'Início', path: '/', icon: LayoutDashboard },
     { label: 'Participantes', path: '/participants', icon: Users },
-    ...(user?.role === 'admin'
-      ? [
-          { label: 'Educadores', path: '/educators', icon: GraduationCap },
-          { label: 'Usuários', path: '/admin/add-user', icon: UserPlus },
-        ]
-      : []),
+    ...(user?.role === 'admin' ? [{ label: 'Usuários', path: '/usuarios', icon: UserPlus }] : []),
     { label: 'Conversas', path: '/conversations', icon: MessageCircle },
     { label: 'Compromissos', path: '/commitments', icon: CheckSquare },
     { label: 'História', path: '/historia', icon: BookOpen },
@@ -124,7 +118,7 @@ export default function Layout() {
           </SidebarContent>
           <SidebarFooter className="p-4 border-t">
             <Link
-              to="/settings"
+              to="/meu-perfil"
               className="flex items-center gap-3 mb-4 hover:bg-stone-100 rounded-lg p-2 -m-2 transition-colors"
             >
               <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold overflow-hidden">
