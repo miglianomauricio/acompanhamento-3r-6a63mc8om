@@ -21,6 +21,8 @@ import {
   BookOpen,
   LogOut,
   GraduationCap,
+  UserPlus,
+  UserCircle,
 } from 'lucide-react'
 import { displayProgramName, isMetanoiaProgram } from '@/lib/program-utils'
 
@@ -54,11 +56,15 @@ export default function Layout() {
     { label: 'Início', path: '/', icon: LayoutDashboard },
     { label: 'Participantes', path: '/participants', icon: Users },
     ...(user?.role === 'admin'
-      ? [{ label: 'Educadores', path: '/educators', icon: GraduationCap }]
+      ? [
+          { label: 'Educadores', path: '/educators', icon: GraduationCap },
+          { label: 'Usuários', path: '/admin/add-user', icon: UserPlus },
+        ]
       : []),
     { label: 'Conversas', path: '/conversations', icon: MessageCircle },
     { label: 'Compromissos', path: '/commitments', icon: CheckSquare },
     { label: 'História', path: '/historia', icon: BookOpen },
+    { label: 'Meu Perfil', path: '/settings', icon: UserCircle },
   ]
 
   const activeProgramParam = new URLSearchParams(location.search).get('program')

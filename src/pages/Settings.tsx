@@ -24,6 +24,7 @@ export default function Settings() {
     email: user?.email || '',
   })
   const [passwords, setPasswords] = useState({
+    currentPassword: '',
     password: '',
     passwordConfirm: '',
   })
@@ -36,7 +37,6 @@ export default function Settings() {
       const data: Record<string, any> = {
         name: profile.name,
         celular: profile.celular,
-        email: profile.email,
       }
       if (avatarFile) data.avatar = avatarFile
       await pb.collection('users').update(user.id, data)
@@ -56,6 +56,10 @@ export default function Settings() {
   const handlePasswordSave = async () => {
     if (!user) return
     setFieldErrors({})
+    if (!passwords.currentPassword) {
+      setFieldErrors({ currentPassword: 'Informe sua senha atual.' })
+      return
+    }
     if (passwords.password.length < 8) {
       setFieldErrors({ password: 'A senha deve ter no mínimo 8 caracteres.' })
       return
@@ -66,11 +70,17 @@ export default function Settings() {
     }
     setPasswordLoading(true)
     try {
+      try {
+        await pb.collection('users').authWithPassword(user.email, passwords.currentPassword)
+      } catch {
+        setFieldErrors({ currentPassword: 'Senha atual incorreta.' })
+        return
+      }
       await pb.collection('users').update(user.id, {
         password: passwords.password,
         passwordConfirm: passwords.passwordConfirm,
       })
-      setPasswords({ password: '', passwordConfirm: '' })
+      setPasswords({ currentPassword: '', password: '', passwordConfirm: '' })
       toast({ description: 'Senha alterada com sucesso.' })
     } catch (err) {
       const errors = extractFieldErrors(err)
@@ -89,7 +99,7 @@ export default function Settings() {
     <div className="max-w-2xl mx-auto space-y-6">
       <div className="flex items-center gap-3">
         <User className="w-6 h-6 text-primary" />
-        <h1 className="text-2xl font-serif font-bold">Configurações</h1>
+        <h1 className="text-2xl font-serif font-bold">Meu Perfil</h1>
       </div>
 
       <Card>
@@ -152,9 +162,9 @@ export default function Settings() {
             <Input
               type="email"
               value={profile.email}
-              onChange={(e) => setProfile((prev) => ({ ...prev, email: e.target.value }))}
+              disabled
+              className="bg-muted cursor-not-allowed"
             />
-            {fieldErrors.email && <p className="text-sm text-red-500">{fieldErrors.email}</p>}
           </div>
           <Button onClick={handleProfileSave} disabled={profileLoading}>
             {profileLoading ? (
@@ -174,6 +184,20 @@ export default function Settings() {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label>Senha Atual</Label>
+            <Input
+              type="password"
+              value={passwords.currentPassword}
+              onChange={(e) =>
+                setPasswords((prev) => ({ ...prev, currentPassword: e.target.value }))
+              }
+              placeholder="Sua senha atual"
+            />
+            {fieldErrors.currentPassword && (
+              <p className="text-sm text-red-500">{fieldErrors.currentPassword}</p>
+            )}
+          </div>
           <div className="space-y-2">
             <Label>Nova Senha</Label>
             <Input

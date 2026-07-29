@@ -17,6 +17,7 @@ import EducatorForm from './pages/educators/EducatorForm'
 import History from './pages/History'
 import Settings from './pages/Settings'
 import Conversations from './pages/Conversations'
+import AddUser from './pages/admin/AddUser'
 import NotFound from './pages/NotFound'
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
@@ -56,6 +57,7 @@ const App = () => (
             <Route path="/educators/new" element={<EducatorForm />} />
             <Route path="/commitments" element={<Commitments />} />
             <Route path="/historia" element={<History />} />
+            <Route path="/admin/add-user" element={<AddUser />} />
             <Route path="/settings" element={<Settings />} />
           </Route>
           <Route path="*" element={<NotFound />} />
