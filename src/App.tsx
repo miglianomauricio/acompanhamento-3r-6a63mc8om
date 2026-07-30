@@ -55,8 +55,10 @@ const App = () => (
             <Route path="/conversations/:id/edit" element={<ConversationForm />} />
             <Route path="/conversations/new" element={<ConversationForm />} />
             <Route path="/conversations" element={<Conversations />} />
-            <Route path="/educators" element={<EducatorsList />} />
-            <Route path="/educators/new" element={<EducatorForm />} />
+            <Route path="/educadores" element={<EducatorsList />} />
+            <Route path="/educadores/new" element={<EducatorForm />} />
+            <Route path="/educators" element={<Navigate to="/educadores" replace />} />
+            <Route path="/educators/new" element={<Navigate to="/educadores/new" replace />} />
             <Route path="/commitments" element={<Commitments />} />
             <Route path="/historia" element={<History />} />
             <Route path="/usuarios" element={<UsersList />} />

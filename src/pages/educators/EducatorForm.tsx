@@ -24,6 +24,7 @@ export default function EducatorForm() {
   const [formData, setFormData] = useState({
     name: '',
     email: '',
+    celular: '',
     password: '',
     passwordConfirm: '',
   })
@@ -58,12 +59,13 @@ export default function EducatorForm() {
       await pb.collection('users').create({
         name: formData.name,
         email: formData.email,
+        celular: formData.celular,
         password: formData.password,
         passwordConfirm: formData.passwordConfirm,
         role: 'educador',
       })
       toast({ description: 'Educador criado com sucesso.' })
-      navigate('/educators')
+      navigate('/educadores')
     } catch (err) {
       const errors = extractFieldErrors(err)
       if (Object.keys(errors).length > 0) {
@@ -79,7 +81,7 @@ export default function EducatorForm() {
   return (
     <div className="max-w-2xl mx-auto space-y-6">
       <div className="flex items-center gap-4">
-        <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
+        <Button variant="ghost" size="icon" onClick={() => navigate('/educadores')}>
           <ArrowLeft className="w-5 h-5" />
         </Button>
         <h1 className="text-2xl font-serif font-bold">Novo Educador</h1>
@@ -91,13 +93,21 @@ export default function EducatorForm() {
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">
-            <Label>Nome *</Label>
+            <Label>Nome completo *</Label>
             <Input
               value={formData.name}
               onChange={(e) => handleChange('name', e.target.value)}
-              placeholder="Nome do educador"
+              placeholder="Nome completo"
             />
             {fieldErrors.name && <p className="text-sm text-red-500">{fieldErrors.name}</p>}
+          </div>
+          <div className="space-y-2">
+            <Label>Telefone celular *</Label>
+            <Input
+              value={formData.celular}
+              onChange={(e) => handleChange('celular', e.target.value)}
+              placeholder="(00) 00000-0000"
+            />
           </div>
           <div className="space-y-2">
             <Label>E-mail *</Label>
@@ -123,7 +133,7 @@ export default function EducatorForm() {
               )}
             </div>
             <div className="space-y-2">
-              <Label>Confirmar Senha *</Label>
+              <Label>Repetir senha *</Label>
               <Input
                 type="password"
                 value={formData.passwordConfirm}
@@ -150,7 +160,7 @@ export default function EducatorForm() {
       </Card>
 
       <div className="flex justify-end gap-3">
-        <Button variant="outline" onClick={() => navigate(-1)}>
+        <Button variant="outline" onClick={() => navigate('/educadores')}>
           Cancelar
         </Button>
         <Button onClick={handleSave} disabled={loading}>

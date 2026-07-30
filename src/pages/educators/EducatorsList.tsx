@@ -16,28 +16,38 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { Plus, Mail, GraduationCap, Loader2, KeyRound, Trash2, Shield } from 'lucide-react'
+import { Plus, Mail, Phone, Loader2, KeyRound, Trash2 } from 'lucide-react'
 import { ChangePasswordDialog } from '@/components/ChangePasswordDialog'
-
-const roleConfig: Record<string, { label: string; className: string; icon: typeof GraduationCap }> =
-  {
-    admin: { label: 'Admin', className: 'bg-red-100 text-red-700', icon: Shield },
-    lider: { label: 'Líder', className: 'bg-purple-100 text-purple-700', icon: Shield },
-    educador: { label: 'Educador', className: 'bg-amber-100 text-amber-700', icon: GraduationCap },
-  }
+import { displayProgramName } from '@/lib/program-utils'
 
 export default function EducatorsList() {
   const { user: currentUser } = useAuth()
   const [users, setUsers] = useState<any[]>([])
+  const [programsByEducator, setProgramsByEducator] = useState<Record<string, string[]>>({})
   const [loading, setLoading] = useState(true)
   const [passwordTarget, setPasswordTarget] = useState<{ id: string; name: string } | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null)
   const [deleting, setDeleting] = useState(false)
 
-  const loadUsers = async () => {
+  const loadData = async () => {
     try {
-      const records = await pb.collection('users').getFullList({ sort: 'name' })
+      const [records, participants] = await Promise.all([
+        pb.collection('users').getFullList({ filter: 'role = "educador"', sort: 'name' }),
+        pb.collection('participants').getFullList({ expand: 'program_id' }),
+      ])
       setUsers(records)
+
+      const progMap: Record<string, string[]> = {}
+      for (const p of participants) {
+        const eduId = p.educador_id
+        if (!eduId) continue
+        if (!progMap[eduId]) progMap[eduId] = []
+        const progName = p.expand?.program_id?.name
+        if (progName && !progMap[eduId].includes(progName)) {
+          progMap[eduId].push(displayProgramName(progName))
+        }
+      }
+      setProgramsByEducator(progMap)
     } catch (e) {
       console.error(e)
     } finally {
@@ -46,10 +56,11 @@ export default function EducatorsList() {
   }
 
   useEffect(() => {
-    loadUsers()
+    loadData()
   }, [])
 
-  useRealtime('users', () => loadUsers())
+  useRealtime('users', () => loadData())
+  useRealtime('participants', () => loadData())
 
   const handleDelete = async () => {
     if (!deleteTarget) return
@@ -88,24 +99,23 @@ export default function EducatorsList() {
           <p className="text-muted-foreground">Gerencie a equipe de educadores-guia</p>
         </div>
         <Button asChild>
-          <Link to="/educators/new">
-            <Plus className="w-4 h-4 mr-2" /> Novo Educador
+          <Link to="/educadores/new">
+            <Plus className="w-4 h-4 mr-2" /> Adicionar Educador
           </Link>
         </Button>
       </div>
 
       <div className="grid gap-3">
         {users.map((u) => {
-          const role = roleConfig[u.role] || roleConfig.educador
-          const RoleIcon = role.icon
+          const progs = programsByEducator[u.id] || []
           const isSelf = u.id === currentUser?.id
           return (
             <Card
               key={u.id}
-              className="p-4 flex items-center justify-between hover:border-primary/50 transition-colors"
+              className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-primary/50 transition-colors"
             >
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-lg overflow-hidden">
+              <div className="flex items-center gap-4 flex-1 min-w-0">
+                <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-lg overflow-hidden shrink-0">
                   {u.avatar ? (
                     <img
                       src={pb.files.getUrl(u, u.avatar)}
@@ -116,41 +126,60 @@ export default function EducatorsList() {
                     u.name?.charAt(0) || 'U'
                   )}
                 </div>
-                <div>
-                  <h3 className="font-semibold text-lg">{u.name || 'Sem nome'}</h3>
-                  <p className="text-sm text-muted-foreground flex items-center gap-1 mt-1">
-                    <Mail className="w-3 h-3" /> {u.email}
-                  </p>
+                <div className="min-w-0">
+                  <h3 className="font-semibold text-lg truncate">{u.name || 'Sem nome'}</h3>
+                  <div className="flex flex-col gap-1 mt-1">
+                    <p className="text-sm text-muted-foreground flex items-center gap-1">
+                      <Mail className="w-3 h-3 shrink-0" />
+                      <span className="truncate">{u.email}</span>
+                    </p>
+                    {u.celular && (
+                      <p className="text-sm text-muted-foreground flex items-center gap-1">
+                        <Phone className="w-3 h-3 shrink-0" />
+                        {u.celular}
+                      </p>
+                    )}
+                  </div>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setPasswordTarget({ id: u.id, name: u.name || 'Usuário' })}
-                >
-                  <KeyRound className="w-3.5 h-3.5 mr-1" /> Alterar Senha
-                </Button>
-                {!isSelf && (
+              <div className="flex flex-col sm:items-end gap-2">
+                <div className="flex flex-wrap gap-1 sm:justify-end">
+                  {progs.length > 0 ? (
+                    progs.map((prog) => (
+                      <Badge key={prog} variant="secondary" className="bg-teal-50 text-teal-700">
+                        {prog}
+                      </Badge>
+                    ))
+                  ) : (
+                    <span className="text-sm text-muted-foreground">Nenhum programa</span>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
                   <Button
                     variant="ghost"
                     size="sm"
-                    className="text-red-600 hover:text-red-700"
-                    onClick={() => setDeleteTarget({ id: u.id, name: u.name || 'Usuário' })}
+                    onClick={() => setPasswordTarget({ id: u.id, name: u.name || 'Usuário' })}
                   >
-                    <Trash2 className="w-3.5 h-3.5 mr-1" /> Excluir
+                    <KeyRound className="w-3.5 h-3.5 mr-1" /> Alterar Senha
                   </Button>
-                )}
-                <Badge variant="secondary" className={role.className}>
-                  <RoleIcon className="w-3 h-3 mr-1" /> {role.label}
-                </Badge>
+                  {!isSelf && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-red-600 hover:text-red-700"
+                      onClick={() => setDeleteTarget({ id: u.id, name: u.name || 'Usuário' })}
+                    >
+                      <Trash2 className="w-3.5 h-3.5 mr-1" /> Excluir
+                    </Button>
+                  )}
+                </div>
               </div>
             </Card>
           )
         })}
         {users.length === 0 && (
           <div className="text-center py-12 text-muted-foreground bg-stone-50 border rounded-lg border-dashed">
-            Nenhum usuário encontrado.
+            Nenhum educador encontrado.
           </div>
         )}
       </div>
