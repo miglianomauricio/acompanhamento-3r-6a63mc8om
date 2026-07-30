@@ -1,26 +1,24 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import pb from '@/lib/pocketbase/client'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { Checkbox } from '@/components/ui/checkbox'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import { Save, ArrowLeft, Loader2 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { extractFieldErrors, type FieldErrors } from '@/lib/pocketbase/errors'
+import { displayProgramName, isMetanoiaProgram } from '@/lib/program-utils'
 
 export default function EducatorForm() {
   const navigate = useNavigate()
   const { toast } = useToast()
   const [loading, setLoading] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
+  const [programs, setPrograms] = useState<any[]>([])
+  const [selectedPrograms, setSelectedPrograms] = useState<string[]>([])
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -29,16 +27,33 @@ export default function EducatorForm() {
     passwordConfirm: '',
   })
 
+  useEffect(() => {
+    pb.collection('programs')
+      .getFullList({ sort: 'name' })
+      .then((progs) => setPrograms(progs.filter((p) => isMetanoiaProgram(p.name))))
+      .catch(() => {})
+  }, [])
+
   const handleChange = (field: string, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }))
     setFieldErrors((prev) => ({ ...prev, [field]: '' }))
   }
 
+  const toggleProgram = (programId: string) => {
+    setSelectedPrograms((prev) =>
+      prev.includes(programId) ? prev.filter((id) => id !== programId) : [...prev, programId],
+    )
+    setFieldErrors((prev) => ({ ...prev, programs: '' }))
+  }
+
   const handleSave = async () => {
     setFieldErrors({})
-
     if (!formData.name.trim()) {
       setFieldErrors({ name: 'Nome é obrigatório.' })
+      return
+    }
+    if (!formData.celular.trim()) {
+      setFieldErrors({ celular: 'Telefone celular é obrigatório.' })
       return
     }
     if (!formData.email.trim()) {
@@ -53,10 +68,14 @@ export default function EducatorForm() {
       setFieldErrors({ passwordConfirm: 'As senhas não coincidem.' })
       return
     }
+    if (selectedPrograms.length === 0) {
+      setFieldErrors({ programs: 'Selecione pelo menos um programa.' })
+      return
+    }
 
     setLoading(true)
     try {
-      await pb.collection('users').create({
+      const userRecord = await pb.collection('users').create({
         name: formData.name,
         email: formData.email,
         celular: formData.celular,
@@ -64,6 +83,14 @@ export default function EducatorForm() {
         passwordConfirm: formData.passwordConfirm,
         role: 'educador',
       })
+      await Promise.all(
+        selectedPrograms.map((programId) =>
+          pb.collection('educator_programs').create({
+            educador_id: userRecord.id,
+            program_id: programId,
+          }),
+        ),
+      )
       toast({ description: 'Educador criado com sucesso.' })
       navigate('/educadores')
     } catch (err) {
@@ -108,6 +135,7 @@ export default function EducatorForm() {
               onChange={(e) => handleChange('celular', e.target.value)}
               placeholder="(00) 00000-0000"
             />
+            {fieldErrors.celular && <p className="text-sm text-red-500">{fieldErrors.celular}</p>}
           </div>
           <div className="space-y-2">
             <Label>E-mail *</Label>
@@ -145,17 +173,39 @@ export default function EducatorForm() {
               )}
             </div>
           </div>
-          <div className="space-y-2">
-            <Label>Função</Label>
-            <Select value="educador" disabled>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="educador">Educador</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Programas com Acesso de Edição</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="text-sm text-muted-foreground mb-3">
+            Selecione os programas que este educador poderá gerenciar participantes.
+          </p>
+          <ScrollArea className="h-[200px] rounded-md border p-4">
+            <div className="space-y-3">
+              {programs.map((prog) => (
+                <div key={prog.id} className="flex items-center space-x-3">
+                  <Checkbox
+                    id={`prog-${prog.id}`}
+                    checked={selectedPrograms.includes(prog.id)}
+                    onCheckedChange={() => toggleProgram(prog.id)}
+                  />
+                  <Label htmlFor={`prog-${prog.id}`} className="cursor-pointer font-normal">
+                    {displayProgramName(prog.name)}
+                  </Label>
+                </div>
+              ))}
+              {programs.length === 0 && (
+                <p className="text-sm text-muted-foreground">Nenhum programa disponível.</p>
+              )}
+            </div>
+          </ScrollArea>
+          {fieldErrors.programs && (
+            <p className="text-sm text-red-500 mt-2">{fieldErrors.programs}</p>
+          )}
         </CardContent>
       </Card>
 

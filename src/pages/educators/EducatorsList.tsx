@@ -31,18 +31,18 @@ export default function EducatorsList() {
 
   const loadData = async () => {
     try {
-      const [records, participants] = await Promise.all([
+      const [records, eduPrograms] = await Promise.all([
         pb.collection('users').getFullList({ filter: 'role = "educador"', sort: 'name' }),
-        pb.collection('participants').getFullList({ expand: 'program_id' }),
+        pb.collection('educator_programs').getFullList({ expand: 'program_id' }),
       ])
       setUsers(records)
 
       const progMap: Record<string, string[]> = {}
-      for (const p of participants) {
-        const eduId = p.educador_id
+      for (const ep of eduPrograms) {
+        const eduId = ep.educador_id
         if (!eduId) continue
         if (!progMap[eduId]) progMap[eduId] = []
-        const progName = p.expand?.program_id?.name
+        const progName = ep.expand?.program_id?.name
         if (progName && !progMap[eduId].includes(progName)) {
           progMap[eduId].push(displayProgramName(progName))
         }
@@ -60,7 +60,7 @@ export default function EducatorsList() {
   }, [])
 
   useRealtime('users', () => loadData())
-  useRealtime('participants', () => loadData())
+  useRealtime('educator_programs', () => loadData())
 
   const handleDelete = async () => {
     if (!deleteTarget) return
