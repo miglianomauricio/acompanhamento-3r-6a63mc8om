@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useMemo } from 'react'
 import { useAuth } from '@/hooks/use-auth'
 import { useRealtime } from '@/hooks/use-realtime'
 import { Button } from '@/components/ui/button'
@@ -11,8 +11,11 @@ import { CalendarExport } from '@/components/CalendarExport'
 import { DeleteConfirmationDialog } from '@/components/DeleteConfirmationDialog'
 import { getCommitments, deleteCommitment } from '@/services/commitments'
 import { getParticipants } from '@/services/participants'
+import { getPrograms } from '@/services/programs'
 import { canDeleteCommitment } from '@/lib/delete-permissions'
 import { useEducatorPrograms } from '@/hooks/use-educator-programs'
+import { displayProgramName, isMetanoiaProgram } from '@/lib/program-utils'
+import { ListFilters } from '@/components/ListFilters'
 
 const statusColors: Record<string, string> = {
   agendado: 'bg-amber-100 text-amber-700',
@@ -20,29 +23,37 @@ const statusColors: Record<string, string> = {
   realizado: 'bg-green-100 text-green-700',
 }
 
+function dateOnly(value?: string): string | null {
+  if (!value) return null
+  return value.split(' ')[0].split('T')[0]
+}
+
 export default function Commitments() {
   const { user } = useAuth()
   const educatorProgramIds = useEducatorPrograms()
   const [commitments, setCommitments] = useState<any[]>([])
   const [participants, setParticipants] = useState<any[]>([])
+  const [programs, setPrograms] = useState<any[]>([])
   const [dialogOpen, setDialogOpen] = useState(false)
+  const [search, setSearch] = useState('')
+  const [selectedProgram, setSelectedProgram] = useState('all')
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
+
+  useEffect(() => {
+    getPrograms()
+      .then((progs) => setPrograms(progs.filter((p) => isMetanoiaProgram(p.name))))
+      .catch(() => {})
+  }, [])
 
   const loadData = async () => {
     try {
       const participantFilter = user?.role === 'educador' ? `educador_id = "${user.id}"` : ''
       const parts = await getParticipants(participantFilter)
       setParticipants(parts)
-
       const partIds = new Set(parts.map((p) => p.id))
       const comms = await getCommitments()
-      const filtered = comms
-        .filter((c) => partIds.has(c.participant_id))
-        .sort((a, b) => {
-          if (!a.deadline) return 1
-          if (!b.deadline) return -1
-          return new Date(a.deadline).getTime() - new Date(b.deadline).getTime()
-        })
-      setCommitments(filtered)
+      setCommitments(comms.filter((c) => partIds.has(c.participant_id)))
     } catch (e) {
       console.error(e)
     }
@@ -53,6 +64,40 @@ export default function Commitments() {
   }, [user?.id])
   useRealtime('commitments', () => loadData())
   useRealtime('participants', () => loadData())
+
+  const filtered = useMemo(() => {
+    return commitments
+      .filter((c) => {
+        const participant = c.expand?.participant_id
+        if (search && participant) {
+          if (!participant.name?.toLowerCase().includes(search.toLowerCase())) return false
+        }
+        if (selectedProgram !== 'all' && participant) {
+          if (participant.program_id !== selectedProgram) return false
+        }
+        if (dateFrom || dateTo) {
+          const deadline = dateOnly(c.deadline) || dateOnly(c.created)
+          if (!deadline) return false
+          if (dateFrom && deadline < dateFrom) return false
+          if (dateTo && deadline > dateTo) return false
+        }
+        return true
+      })
+      .sort((a, b) => {
+        if (!a.deadline) return 1
+        if (!b.deadline) return -1
+        return new Date(a.deadline).getTime() - new Date(b.deadline).getTime()
+      })
+  }, [commitments, search, selectedProgram, dateFrom, dateTo])
+
+  const handleClear = () => {
+    setSearch('')
+    setSelectedProgram('all')
+    setDateFrom('')
+    setDateTo('')
+  }
+
+  const programOptions = programs.map((p) => ({ id: p.id, name: displayProgramName(p.name) }))
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
@@ -66,8 +111,23 @@ export default function Commitments() {
         </Button>
       </div>
 
+      <ListFilters
+        search={search}
+        onSearchChange={setSearch}
+        programs={programOptions}
+        selectedProgram={selectedProgram}
+        onProgramChange={setSelectedProgram}
+        dateFrom={dateFrom}
+        dateTo={dateTo}
+        onDateFromChange={setDateFrom}
+        onDateToChange={setDateTo}
+        onClear={handleClear}
+        searchPlaceholder="Buscar por participante..."
+        dateLabel="Prazo"
+      />
+
       <div className="grid gap-3">
-        {commitments.map((c) => {
+        {filtered.map((c) => {
           const deadline = c.deadline ? new Date(c.deadline) : null
           const participantName = c.expand?.participant_id?.name || 'Participante'
           return (
@@ -125,9 +185,9 @@ export default function Commitments() {
             </Card>
           )
         })}
-        {commitments.length === 0 && (
+        {filtered.length === 0 && (
           <div className="text-center py-12 text-muted-foreground bg-stone-50 border rounded-lg border-dashed">
-            Nenhum compromisso agendado.
+            Nenhum compromisso encontrado.
           </div>
         )}
       </div>

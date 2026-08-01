@@ -4,15 +4,15 @@ import pb from '@/lib/pocketbase/client'
 import { useRealtime } from '@/hooks/use-realtime'
 import { useAuth } from '@/hooks/use-auth'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Card } from '@/components/ui/card'
-import { Plus, Search, ChevronRight } from 'lucide-react'
+import { Plus, ChevronRight } from 'lucide-react'
 import { DeleteConfirmationDialog } from '@/components/DeleteConfirmationDialog'
 import { canDeleteParticipant } from '@/lib/delete-permissions'
 import { deleteParticipant } from '@/services/participants'
 import { getPrograms } from '@/services/programs'
 import { displayProgramName, isMetanoiaProgram } from '@/lib/program-utils'
 import { useEducatorPrograms } from '@/hooks/use-educator-programs'
+import { ListFilters } from '@/components/ListFilters'
 
 export default function ParticipantsList() {
   const { user } = useAuth()
@@ -21,6 +21,8 @@ export default function ParticipantsList() {
   const [participants, setParticipants] = useState<any[]>([])
   const [programs, setPrograms] = useState<any[]>([])
   const [search, setSearch] = useState('')
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
   const activeProgram = searchParams.get('program') || 'all'
 
   useEffect(() => {
@@ -41,6 +43,14 @@ export default function ParticipantsList() {
       if (search) {
         filter = filter ? `${filter} && name ~ "${search}"` : `name ~ "${search}"`
       }
+      if (dateFrom) {
+        filter = filter ? `${filter} && created >= "${dateFrom}"` : `created >= "${dateFrom}"`
+      }
+      if (dateTo) {
+        filter = filter
+          ? `${filter} && created <= "${dateTo} 23:59:59"`
+          : `created <= "${dateTo} 23:59:59"`
+      }
       const records = await pb.collection('participants').getFullList({
         sort: '-created',
         filter,
@@ -55,7 +65,7 @@ export default function ParticipantsList() {
   useEffect(() => {
     const timer = setTimeout(loadParticipants, 300)
     return () => clearTimeout(timer)
-  }, [user?.id, search, activeProgram])
+  }, [user?.id, search, activeProgram, dateFrom, dateTo])
 
   useRealtime('participants', () => loadParticipants())
 
@@ -64,6 +74,16 @@ export default function ParticipantsList() {
     else searchParams.set('program', value)
     setSearchParams(searchParams)
   }
+
+  const handleClearFilters = () => {
+    setSearch('')
+    setDateFrom('')
+    setDateTo('')
+    searchParams.delete('program')
+    setSearchParams(searchParams)
+  }
+
+  const programOptions = programs.map((p) => ({ id: p.id, name: displayProgramName(p.name) }))
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
@@ -79,35 +99,20 @@ export default function ParticipantsList() {
         </Button>
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        <Button
-          variant={activeProgram === 'all' ? 'default' : 'outline'}
-          size="sm"
-          onClick={() => handleProgramChange('all')}
-        >
-          Todos
-        </Button>
-        {programs.map((p) => (
-          <Button
-            key={p.id}
-            variant={activeProgram === p.id ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => handleProgramChange(p.id)}
-          >
-            {displayProgramName(p.name)}
-          </Button>
-        ))}
-      </div>
-
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground w-4 h-4" />
-        <Input
-          placeholder="Buscar por nome..."
-          className="pl-9 bg-white"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-      </div>
+      <ListFilters
+        search={search}
+        onSearchChange={setSearch}
+        programs={programOptions}
+        selectedProgram={activeProgram}
+        onProgramChange={handleProgramChange}
+        dateFrom={dateFrom}
+        dateTo={dateTo}
+        onDateFromChange={setDateFrom}
+        onDateToChange={setDateTo}
+        onClear={handleClearFilters}
+        searchPlaceholder="Buscar por nome..."
+        dateLabel="Período"
+      />
 
       <div className="grid gap-3">
         {participants.map((p) => (

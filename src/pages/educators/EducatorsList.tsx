@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import pb from '@/lib/pocketbase/client'
 import { useRealtime } from '@/hooks/use-realtime'
@@ -18,12 +18,19 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Plus, Mail, Phone, Loader2, KeyRound, Trash2, Pencil, Power } from 'lucide-react'
 import { ChangePasswordDialog } from '@/components/ChangePasswordDialog'
-import { displayProgramName } from '@/lib/program-utils'
+import { displayProgramName, isMetanoiaProgram } from '@/lib/program-utils'
+import { ListFilters } from '@/components/ListFilters'
+
+function dateOnly(value?: string): string | null {
+  if (!value) return null
+  return value.split(' ')[0].split('T')[0]
+}
 
 export default function EducatorsList() {
   const { user: currentUser } = useAuth()
   const [users, setUsers] = useState<any[]>([])
-  const [programsByEducator, setProgramsByEducator] = useState<Record<string, string[]>>({})
+  const [programs, setPrograms] = useState<any[]>([])
+  const [eduProgsMap, setEduProgsMap] = useState<Record<string, { id: string; name: string }[]>>({})
   const [loading, setLoading] = useState(true)
   const [passwordTarget, setPasswordTarget] = useState<{ id: string; name: string } | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null)
@@ -34,26 +41,31 @@ export default function EducatorsList() {
     active: boolean
   } | null>(null)
   const [toggling, setToggling] = useState(false)
+  const [search, setSearch] = useState('')
+  const [selectedProgram, setSelectedProgram] = useState('all')
+  const [dateFrom, setDateFrom] = useState('')
+  const [dateTo, setDateTo] = useState('')
 
   const loadData = async () => {
     try {
-      const [records, eduPrograms] = await Promise.all([
+      const [records, eduPrograms, allPrograms] = await Promise.all([
         pb.collection('users').getFullList({ filter: 'role = "educador"', sort: 'name' }),
         pb.collection('educator_programs').getFullList({ expand: 'program_id' }),
+        pb.collection('programs').getFullList({ sort: 'name' }),
       ])
       setUsers(records)
-
-      const progMap: Record<string, string[]> = {}
+      setPrograms(allPrograms.filter((p: any) => isMetanoiaProgram(p.name)))
+      const map: Record<string, { id: string; name: string }[]> = {}
       for (const ep of eduPrograms) {
         const eduId = ep.educador_id
         if (!eduId) continue
-        if (!progMap[eduId]) progMap[eduId] = []
+        if (!map[eduId]) map[eduId] = []
         const progName = ep.expand?.program_id?.name
-        if (progName && !progMap[eduId].includes(progName)) {
-          progMap[eduId].push(displayProgramName(progName))
+        if (progName && !map[eduId].some((p) => p.id === ep.program_id)) {
+          map[eduId].push({ id: ep.program_id, name: displayProgramName(progName) })
         }
       }
-      setProgramsByEducator(progMap)
+      setEduProgsMap(map)
     } catch (e) {
       console.error(e)
     } finally {
@@ -64,9 +76,32 @@ export default function EducatorsList() {
   useEffect(() => {
     loadData()
   }, [])
-
   useRealtime('users', () => loadData())
   useRealtime('educator_programs', () => loadData())
+
+  const filtered = useMemo(() => {
+    return users.filter((u) => {
+      if (search && !u.name?.toLowerCase().includes(search.toLowerCase())) return false
+      if (selectedProgram !== 'all') {
+        const progs = eduProgsMap[u.id] || []
+        if (!progs.some((p) => p.id === selectedProgram)) return false
+      }
+      if (dateFrom || dateTo) {
+        const created = dateOnly(u.created)
+        if (!created) return false
+        if (dateFrom && created < dateFrom) return false
+        if (dateTo && created > dateTo) return false
+      }
+      return true
+    })
+  }, [users, search, selectedProgram, dateFrom, dateTo, eduProgsMap])
+
+  const handleClear = () => {
+    setSearch('')
+    setSelectedProgram('all')
+    setDateFrom('')
+    setDateTo('')
+  }
 
   const handleDelete = async () => {
     if (!deleteTarget) return
@@ -111,6 +146,8 @@ export default function EducatorsList() {
     )
   }
 
+  const programOptions = programs.map((p) => ({ id: p.id, name: displayProgramName(p.name) }))
+
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -125,9 +162,24 @@ export default function EducatorsList() {
         </Button>
       </div>
 
+      <ListFilters
+        search={search}
+        onSearchChange={setSearch}
+        programs={programOptions}
+        selectedProgram={selectedProgram}
+        onProgramChange={setSelectedProgram}
+        dateFrom={dateFrom}
+        dateTo={dateTo}
+        onDateFromChange={setDateFrom}
+        onDateToChange={setDateTo}
+        onClear={handleClear}
+        searchPlaceholder="Buscar por educador..."
+        dateLabel="Cadastro"
+      />
+
       <div className="grid gap-3">
-        {users.map((u) => {
-          const progs = programsByEducator[u.id] || []
+        {filtered.map((u) => {
+          const progs = eduProgsMap[u.id] || []
           const isSelf = u.id === currentUser?.id
           return (
             <Card
@@ -176,8 +228,8 @@ export default function EducatorsList() {
                 <div className="flex flex-wrap gap-1 sm:justify-end">
                   {progs.length > 0 ? (
                     progs.map((prog) => (
-                      <Badge key={prog} variant="secondary" className="bg-teal-50 text-teal-700">
-                        {prog}
+                      <Badge key={prog.id} variant="secondary" className="bg-teal-50 text-teal-700">
+                        {prog.name}
                       </Badge>
                     ))
                   ) : (
@@ -228,7 +280,7 @@ export default function EducatorsList() {
             </Card>
           )
         })}
-        {users.length === 0 && (
+        {filtered.length === 0 && (
           <div className="text-center py-12 text-muted-foreground bg-stone-50 border rounded-lg border-dashed">
             Nenhum educador encontrado.
           </div>
@@ -267,8 +319,7 @@ export default function EducatorsList() {
             <AlertDialogFooter>
               <AlertDialogCancel>Cancelar</AlertDialogCancel>
               <AlertDialogAction onClick={handleToggleActive} disabled={toggling}>
-                {toggling && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-                Confirmar
+                {toggling && <Loader2 className="w-4 h-4 mr-2 animate-spin" />} Confirmar
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
@@ -296,8 +347,7 @@ export default function EducatorsList() {
                 disabled={deleting}
                 className="bg-red-600 hover:bg-red-700"
               >
-                {deleting && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-                Confirmar
+                {deleting && <Loader2 className="w-4 h-4 mr-2 animate-spin" />} Confirmar
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
