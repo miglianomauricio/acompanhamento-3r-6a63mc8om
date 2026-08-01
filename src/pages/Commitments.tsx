@@ -8,8 +8,10 @@ import { Plus, Calendar, Clock, User } from 'lucide-react'
 import { format } from 'date-fns'
 import { CommitmentFormDialog } from '@/components/CommitmentFormDialog'
 import { CalendarExport } from '@/components/CalendarExport'
-import { getCommitments } from '@/services/commitments'
+import { DeleteConfirmationDialog } from '@/components/DeleteConfirmationDialog'
+import { getCommitments, deleteCommitment } from '@/services/commitments'
 import { getParticipants } from '@/services/participants'
+import { canDeleteCommitment } from '@/lib/delete-permissions'
 
 const statusColors: Record<string, string> = {
   agendado: 'bg-amber-100 text-amber-700',
@@ -95,13 +97,28 @@ export default function Commitments() {
                     )}
                   </div>
                 </div>
-                {deadline && (
-                  <CalendarExport
-                    title={`${c.description} — ${participantName}`}
-                    description={`Reunião com ${participantName}: ${c.description}`}
-                    startDate={deadline}
-                  />
-                )}
+                <div className="flex items-center gap-2 shrink-0">
+                  {deadline && (
+                    <CalendarExport
+                      title={`${c.description} — ${participantName}`}
+                      description={`Reunião com ${participantName}: ${c.description}`}
+                      startDate={deadline}
+                    />
+                  )}
+                  {canDeleteCommitment(user, c) && (
+                    <DeleteConfirmationDialog
+                      title="Excluir Compromisso"
+                      description={
+                        <>
+                          Tem certeza que deseja excluir o compromisso{' '}
+                          <strong>{c.description}</strong>? Esta ação não pode ser desfeita.
+                        </>
+                      }
+                      onConfirm={() => deleteCommitment(c.id)}
+                      onSuccessMessage="Compromisso excluído com sucesso."
+                    />
+                  )}
+                </div>
               </CardContent>
             </Card>
           )

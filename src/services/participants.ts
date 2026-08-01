@@ -15,3 +15,5 @@ export const createParticipant = (data: Record<string, any>) =>
 
 export const updateParticipant = (id: string, data: Record<string, any>) =>
   pb.collection('participants').update(id, data)
+
+export const deleteParticipant = (id: string) => pb.collection('participants').delete(id)

@@ -7,6 +7,9 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Card } from '@/components/ui/card'
 import { Plus, Search, ChevronRight } from 'lucide-react'
+import { DeleteConfirmationDialog } from '@/components/DeleteConfirmationDialog'
+import { canDeleteParticipant } from '@/lib/delete-permissions'
+import { deleteParticipant } from '@/services/participants'
 import { getPrograms } from '@/services/programs'
 import { displayProgramName, isMetanoiaProgram } from '@/lib/program-utils'
 
@@ -39,7 +42,7 @@ export default function ParticipantsList() {
       const records = await pb.collection('participants').getFullList({
         sort: '-created',
         filter,
-        expand: 'program_id',
+        expand: 'program_id,educador_id',
       })
       setParticipants(records)
     } catch (e) {
@@ -106,32 +109,47 @@ export default function ParticipantsList() {
 
       <div className="grid gap-3">
         {participants.map((p) => (
-          <Link key={p.id} to={`/participants/${p.id}`}>
-            <Card className="p-4 hover:border-primary/50 transition-colors group flex items-center justify-between">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-lg">
-                  {p.name.charAt(0)}
-                </div>
-                <div>
-                  <h3 className="font-semibold text-lg group-hover:text-primary transition-colors">
-                    {p.name}
-                  </h3>
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1 flex-wrap">
-                    <span>{p.role}</span>
-                    <span>•</span>
-                    <span>{p.company}</span>
-                    {p.expand?.program_id && (
-                      <>
-                        <span>•</span>
-                        <span className="text-primary">{p.expand.program_id.name}</span>
-                      </>
-                    )}
+          <div key={p.id} className="flex items-center gap-2">
+            <Link to={`/participants/${p.id}`} className="flex-1 min-w-0">
+              <Card className="p-4 hover:border-primary/50 transition-colors group flex items-center justify-between">
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-lg">
+                    {p.name.charAt(0)}
+                  </div>
+                  <div>
+                    <h3 className="font-semibold text-lg group-hover:text-primary transition-colors">
+                      {p.name}
+                    </h3>
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1 flex-wrap">
+                      <span>{p.role}</span>
+                      <span>•</span>
+                      <span>{p.company}</span>
+                      {p.expand?.program_id && (
+                        <>
+                          <span>•</span>
+                          <span className="text-primary">{p.expand.program_id.name}</span>
+                        </>
+                      )}
+                    </div>
                   </div>
                 </div>
-              </div>
-              <ChevronRight className="w-5 h-5 text-muted-foreground group-hover:text-primary" />
-            </Card>
-          </Link>
+                <ChevronRight className="w-5 h-5 text-muted-foreground group-hover:text-primary" />
+              </Card>
+            </Link>
+            {canDeleteParticipant(user, p) && (
+              <DeleteConfirmationDialog
+                title="Excluir Participante"
+                description={
+                  <>
+                    Tem certeza que deseja excluir <strong>{p.name}</strong>? Todas as conversas e
+                    compromissos vinculados também serão removidos. Esta ação não pode ser desfeita.
+                  </>
+                }
+                onConfirm={() => deleteParticipant(p.id)}
+                onSuccessMessage="Participante excluído com sucesso."
+              />
+            )}
+          </div>
         ))}
         {participants.length === 0 && (
           <div className="text-center py-12 text-muted-foreground bg-stone-50 border rounded-lg border-dashed">

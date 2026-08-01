@@ -21,6 +21,12 @@ import {
 import { Plus, Calendar, Clock, MapPin, CheckCircle, Trash2, Loader2 } from 'lucide-react'
 import { format } from 'date-fns'
 import { CalendarExport } from '@/components/CalendarExport'
+import { DeleteConfirmationDialog } from '@/components/DeleteConfirmationDialog'
+import { deleteCommitment } from '@/services/commitments'
+import { deleteConversation } from '@/services/conversations'
+import { getErrorMessage } from '@/lib/pocketbase/errors'
+import { canDeleteParticipant } from '@/lib/delete-permissions'
+import { useAuth } from '@/hooks/use-auth'
 
 const FORMAT_LABELS: Record<string, string> = {
   presencial: 'Presencial',
@@ -32,6 +38,7 @@ export default function ParticipantDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { toast } = useToast()
+  const { user } = useAuth()
   const [participant, setParticipant] = useState<any>(null)
   const [conversations, setConversations] = useState<any[]>([])
   const [commitments, setCommitments] = useState<any[]>([])
@@ -48,7 +55,7 @@ export default function ParticipantDetail() {
     } catch (err) {
       console.error(err)
       toast({
-        description: 'Erro ao excluir participante. Verifique suas permissões.',
+        description: getErrorMessage(err),
         variant: 'destructive',
       })
     } finally {
@@ -180,9 +187,25 @@ export default function ParticipantDetail() {
                               ? format(new Date(conv.date), 'dd/MM/yyyy')
                               : 'Data não definida'}
                           </CardTitle>
-                          <Button variant="ghost" size="sm" asChild>
-                            <Link to={`/conversations/${conv.id}/edit`}>Editar</Link>
-                          </Button>
+                          <div className="flex items-center gap-1">
+                            <Button variant="ghost" size="sm" asChild>
+                              <Link to={`/conversations/${conv.id}/edit`}>Editar</Link>
+                            </Button>
+                            {canDeleteParticipant(user, participant) && (
+                              <DeleteConfirmationDialog
+                                title="Apagar Conversa"
+                                description={
+                                  <>
+                                    Tem certeza que deseja apagar esta conversa? A síntese,
+                                    transcrição, notas confidenciais e compromissos vinculados
+                                    também serão removidos. Esta ação não pode ser desfeita.
+                                  </>
+                                }
+                                onConfirm={() => deleteConversation(conv.id)}
+                                onSuccessMessage="Conversa apagada com sucesso."
+                              />
+                            )}
+                          </div>
                         </div>
                         <div className="flex gap-4 text-xs text-muted-foreground mt-2">
                           <span className="flex items-center gap-1">
@@ -292,6 +315,21 @@ export default function ParticipantDetail() {
                           title={`${c.description} — ${participant.name}`}
                           description={`Reunião com ${participant.name}: ${c.description}`}
                           startDate={new Date(c.deadline)}
+                        />
+                      </div>
+                    )}
+                    {canDeleteParticipant(user, participant) && (
+                      <div className="mt-2">
+                        <DeleteConfirmationDialog
+                          title="Excluir Compromisso"
+                          description={
+                            <>
+                              Tem certeza que deseja excluir o compromisso{' '}
+                              <strong>{c.description}</strong>? Esta ação não pode ser desfeita.
+                            </>
+                          }
+                          onConfirm={() => deleteCommitment(c.id)}
+                          onSuccessMessage="Compromisso excluído com sucesso."
                         />
                       </div>
                     )}

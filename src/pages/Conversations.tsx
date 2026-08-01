@@ -2,22 +2,14 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import pb from '@/lib/pocketbase/client'
 import { useRealtime } from '@/hooks/use-realtime'
-import { useToast } from '@/hooks/use-toast'
+import { useAuth } from '@/hooks/use-auth'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/components/ui/alert-dialog'
-import { Plus, Trash2, Clock, MapPin, Loader2 } from 'lucide-react'
+import { DeleteConfirmationDialog } from '@/components/DeleteConfirmationDialog'
+import { canDeleteConversation } from '@/lib/delete-permissions'
+import { deleteConversation } from '@/services/conversations'
+import { Plus, Clock, MapPin } from 'lucide-react'
 import { format } from 'date-fns'
 
 const formatLabels: Record<string, string> = {
@@ -27,10 +19,9 @@ const formatLabels: Record<string, string> = {
 }
 
 export default function Conversations() {
-  const { toast } = useToast()
+  const { user } = useAuth()
   const [conversations, setConversations] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
-  const [deletingId, setDeletingId] = useState<string | null>(null)
 
   const loadData = async () => {
     try {
@@ -50,20 +41,6 @@ export default function Conversations() {
     loadData()
   }, [])
   useRealtime('conversations', () => loadData())
-
-  const handleDelete = async (id: string) => {
-    setDeletingId(id)
-    try {
-      await pb.collection('conversations').delete(id)
-      setConversations((prev) => prev.filter((c) => c.id !== id))
-      toast({ description: 'Conversa apagada com sucesso.' })
-    } catch (err) {
-      console.error(err)
-      toast({ description: 'Erro ao apagar conversa.', variant: 'destructive' })
-    } finally {
-      setDeletingId(null)
-    }
-  }
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">
@@ -118,39 +95,21 @@ export default function Conversations() {
                       ) : null}
                     </div>
                   </Link>
-                  <AlertDialog>
-                    <AlertDialogTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="text-red-600 hover:bg-red-50 shrink-0"
-                      >
-                        {deletingId === conv.id ? (
-                          <Loader2 className="w-4 h-4 animate-spin" />
-                        ) : (
-                          <Trash2 className="w-4 h-4" />
-                        )}
-                      </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                      <AlertDialogHeader>
-                        <AlertDialogTitle>Apagar Conversa</AlertDialogTitle>
-                        <AlertDialogDescription>
-                          Tem certeza que deseja apagar esta conversa? Esta ação não pode ser
-                          desfeita.
-                        </AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter>
-                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                        <AlertDialogAction
-                          onClick={() => handleDelete(conv.id)}
-                          className="bg-red-600 hover:bg-red-700"
-                        >
-                          Apagar
-                        </AlertDialogAction>
-                      </AlertDialogFooter>
-                    </AlertDialogContent>
-                  </AlertDialog>
+                  {canDeleteConversation(user, conv) && (
+                    <DeleteConfirmationDialog
+                      title="Apagar Conversa"
+                      description={
+                        <>
+                          Tem certeza que deseja apagar a conversa de{' '}
+                          <strong>{participantName}</strong>? A síntese, transcrição, notas
+                          confidenciais e compromissos vinculados também serão removidos. Esta ação
+                          não pode ser desfeita.
+                        </>
+                      }
+                      onConfirm={() => deleteConversation(conv.id)}
+                      onSuccessMessage="Conversa apagada com sucesso."
+                    />
+                  )}
                 </div>
               </Card>
             )
