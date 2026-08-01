@@ -11,6 +11,7 @@ import { canDeleteConversation } from '@/lib/delete-permissions'
 import { deleteConversation } from '@/services/conversations'
 import { Plus, Clock, MapPin } from 'lucide-react'
 import { format } from 'date-fns'
+import { useEducatorPrograms } from '@/hooks/use-educator-programs'
 
 const formatLabels: Record<string, string> = {
   presencial: 'Presencial',
@@ -20,6 +21,7 @@ const formatLabels: Record<string, string> = {
 
 export default function Conversations() {
   const { user } = useAuth()
+  const educatorProgramIds = useEducatorPrograms()
   const [conversations, setConversations] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
 
@@ -95,7 +97,7 @@ export default function Conversations() {
                       ) : null}
                     </div>
                   </Link>
-                  {canDeleteConversation(user, conv) && (
+                  {canDeleteConversation(user, conv, educatorProgramIds) && (
                     <DeleteConfirmationDialog
                       title="Apagar Conversa"
                       description={

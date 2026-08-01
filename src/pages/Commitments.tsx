@@ -12,6 +12,7 @@ import { DeleteConfirmationDialog } from '@/components/DeleteConfirmationDialog'
 import { getCommitments, deleteCommitment } from '@/services/commitments'
 import { getParticipants } from '@/services/participants'
 import { canDeleteCommitment } from '@/lib/delete-permissions'
+import { useEducatorPrograms } from '@/hooks/use-educator-programs'
 
 const statusColors: Record<string, string> = {
   agendado: 'bg-amber-100 text-amber-700',
@@ -21,6 +22,7 @@ const statusColors: Record<string, string> = {
 
 export default function Commitments() {
   const { user } = useAuth()
+  const educatorProgramIds = useEducatorPrograms()
   const [commitments, setCommitments] = useState<any[]>([])
   const [participants, setParticipants] = useState<any[]>([])
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -105,7 +107,7 @@ export default function Commitments() {
                       startDate={deadline}
                     />
                   )}
-                  {canDeleteCommitment(user, c) && (
+                  {canDeleteCommitment(user, c, educatorProgramIds) && (
                     <DeleteConfirmationDialog
                       title="Excluir Compromisso"
                       description={

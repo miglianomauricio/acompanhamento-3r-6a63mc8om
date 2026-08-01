@@ -14,6 +14,7 @@ import ParticipantForm from './pages/participants/ParticipantForm'
 import Commitments from './pages/Commitments'
 import EducatorsList from './pages/educators/EducatorsList'
 import EducatorForm from './pages/educators/EducatorForm'
+import EducatorEdit from './pages/educators/EducatorEdit'
 import History from './pages/History'
 import Settings from './pages/Settings'
 import Conversations from './pages/Conversations'
@@ -57,6 +58,7 @@ const App = () => (
             <Route path="/conversations" element={<Conversations />} />
             <Route path="/educadores" element={<EducatorsList />} />
             <Route path="/educadores/new" element={<EducatorForm />} />
+            <Route path="/educadores/:id/edit" element={<EducatorEdit />} />
             <Route path="/educators" element={<Navigate to="/educadores" replace />} />
             <Route path="/educators/new" element={<Navigate to="/educadores/new" replace />} />
             <Route path="/commitments" element={<Commitments />} />

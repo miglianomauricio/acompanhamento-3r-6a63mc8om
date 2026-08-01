@@ -82,6 +82,7 @@ export default function EducatorForm() {
         password: formData.password,
         passwordConfirm: formData.passwordConfirm,
         role: 'educador',
+        active: true,
       })
       await Promise.all(
         selectedPrograms.map((programId) =>

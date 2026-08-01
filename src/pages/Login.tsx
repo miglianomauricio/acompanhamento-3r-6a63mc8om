@@ -27,7 +27,8 @@ export default function Login() {
     setLoading(false)
 
     if (signInError) {
-      setError('Credenciais inválidas.')
+      const err = signInError as any
+      setError(err?.response?.error || 'Credenciais inválidas.')
     } else {
       navigate('/')
     }

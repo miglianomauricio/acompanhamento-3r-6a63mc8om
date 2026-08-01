@@ -12,9 +12,11 @@ import { canDeleteParticipant } from '@/lib/delete-permissions'
 import { deleteParticipant } from '@/services/participants'
 import { getPrograms } from '@/services/programs'
 import { displayProgramName, isMetanoiaProgram } from '@/lib/program-utils'
+import { useEducatorPrograms } from '@/hooks/use-educator-programs'
 
 export default function ParticipantsList() {
   const { user } = useAuth()
+  const educatorProgramIds = useEducatorPrograms()
   const [searchParams, setSearchParams] = useSearchParams()
   const [participants, setParticipants] = useState<any[]>([])
   const [programs, setPrograms] = useState<any[]>([])
@@ -136,7 +138,7 @@ export default function ParticipantsList() {
                 <ChevronRight className="w-5 h-5 text-muted-foreground group-hover:text-primary" />
               </Card>
             </Link>
-            {canDeleteParticipant(user, p) && (
+            {canDeleteParticipant(user, p, educatorProgramIds) && (
               <DeleteConfirmationDialog
                 title="Excluir Participante"
                 description={

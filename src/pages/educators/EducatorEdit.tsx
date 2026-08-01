@@ -1,0 +1,232 @@
+import { useEffect, useState } from 'react'
+import { useParams, useNavigate } from 'react-router-dom'
+import pb from '@/lib/pocketbase/client'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Checkbox } from '@/components/ui/checkbox'
+import { ScrollArea } from '@/components/ui/scroll-area'
+import { Save, ArrowLeft, Loader2 } from 'lucide-react'
+import { useToast } from '@/hooks/use-toast'
+import { extractFieldErrors, type FieldErrors } from '@/lib/pocketbase/errors'
+import { displayProgramName, isMetanoiaProgram } from '@/lib/program-utils'
+import {
+  deleteEducatorProgramsByEducator,
+  createEducatorProgram,
+} from '@/services/educator-programs'
+
+export default function EducatorEdit() {
+  const { id } = useParams()
+  const navigate = useNavigate()
+  const { toast } = useToast()
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
+  const [programs, setPrograms] = useState<any[]>([])
+  const [selectedPrograms, setSelectedPrograms] = useState<string[]>([])
+  const [formData, setFormData] = useState({
+    name: '',
+    email: '',
+    celular: '',
+    password: '',
+    passwordConfirm: '',
+  })
+
+  useEffect(() => {
+    if (!id) return
+    Promise.all([
+      pb.collection('users').getOne(id),
+      pb.collection('programs').getFullList({ sort: 'name' }),
+      pb.collection('educator_programs').getFullList({ filter: `educador_id = "${id}"` }),
+    ])
+      .then(([user, progs, eduProgs]) => {
+        setFormData({
+          name: user.name || '',
+          email: user.email || '',
+          celular: user.celular || '',
+          password: '',
+          passwordConfirm: '',
+        })
+        setPrograms(progs.filter((p: any) => isMetanoiaProgram(p.name)))
+        setSelectedPrograms(eduProgs.map((ep: any) => ep.program_id))
+      })
+      .catch(() => {
+        toast({ description: 'Educador não encontrado.', variant: 'destructive' })
+        navigate('/educadores')
+      })
+      .finally(() => setLoading(false))
+  }, [id])
+
+  const handleChange = (field: string, value: string) => {
+    setFormData((prev) => ({ ...prev, [field]: value }))
+    setFieldErrors((prev) => ({ ...prev, [field]: '' }))
+  }
+
+  const toggleProgram = (programId: string) => {
+    setSelectedPrograms((prev) =>
+      prev.includes(programId) ? prev.filter((pid) => pid !== programId) : [...prev, programId],
+    )
+    setFieldErrors((prev) => ({ ...prev, programs: '' }))
+  }
+
+  const handleSave = async () => {
+    if (!id) return
+    setFieldErrors({})
+    if (!formData.name.trim()) return setFieldErrors({ name: 'Nome é obrigatório.' })
+    if (!formData.email.trim()) return setFieldErrors({ email: 'E-mail é obrigatório.' })
+    if (formData.password && formData.password.length < 8)
+      return setFieldErrors({ password: 'A senha deve ter no mínimo 8 caracteres.' })
+    if (formData.password && formData.password !== formData.passwordConfirm)
+      return setFieldErrors({ passwordConfirm: 'As senhas não coincidem.' })
+    if (selectedPrograms.length === 0)
+      return setFieldErrors({ programs: 'Selecione pelo menos um programa.' })
+
+    setSaving(true)
+    try {
+      const updateData: Record<string, any> = {
+        name: formData.name,
+        email: formData.email,
+        celular: formData.celular,
+      }
+      if (formData.password) {
+        updateData.password = formData.password
+        updateData.passwordConfirm = formData.passwordConfirm
+      }
+      await pb.collection('users').update(id, updateData)
+      await deleteEducatorProgramsByEducator(id)
+      await Promise.all(selectedPrograms.map((pid) => createEducatorProgram(id, pid)))
+      toast({ description: 'Educador atualizado com sucesso.' })
+      navigate('/educadores')
+    } catch (err) {
+      const errors = extractFieldErrors(err)
+      if (Object.keys(errors).length > 0) setFieldErrors(errors)
+      else toast({ description: 'Erro ao atualizar educador.', variant: 'destructive' })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="flex justify-center py-12">
+        <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+      </div>
+    )
+  }
+
+  return (
+    <div className="max-w-2xl mx-auto space-y-6">
+      <div className="flex items-center gap-4">
+        <Button variant="ghost" size="icon" onClick={() => navigate('/educadores')}>
+          <ArrowLeft className="w-5 h-5" />
+        </Button>
+        <h1 className="text-2xl font-serif font-bold">Editar Educador</h1>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Dados do Educador</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label>Nome completo *</Label>
+            <Input value={formData.name} onChange={(e) => handleChange('name', e.target.value)} />
+            {fieldErrors.name && <p className="text-sm text-red-500">{fieldErrors.name}</p>}
+          </div>
+          <div className="space-y-2">
+            <Label>Telefone celular *</Label>
+            <Input
+              value={formData.celular}
+              onChange={(e) => handleChange('celular', e.target.value)}
+              placeholder="(00) 00000-0000"
+            />
+            {fieldErrors.celular && <p className="text-sm text-red-500">{fieldErrors.celular}</p>}
+          </div>
+          <div className="space-y-2">
+            <Label>E-mail *</Label>
+            <Input
+              type="email"
+              value={formData.email}
+              onChange={(e) => handleChange('email', e.target.value)}
+            />
+            {fieldErrors.email && <p className="text-sm text-red-500">{fieldErrors.email}</p>}
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label>Nova Senha (opcional)</Label>
+              <Input
+                type="password"
+                value={formData.password}
+                onChange={(e) => handleChange('password', e.target.value)}
+                placeholder="Deixe em branco para manter"
+              />
+              {fieldErrors.password && (
+                <p className="text-sm text-red-500">{fieldErrors.password}</p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label>Repetir Senha</Label>
+              <Input
+                type="password"
+                value={formData.passwordConfirm}
+                onChange={(e) => handleChange('passwordConfirm', e.target.value)}
+                placeholder="Repita a nova senha"
+              />
+              {fieldErrors.passwordConfirm && (
+                <p className="text-sm text-red-500">{fieldErrors.passwordConfirm}</p>
+              )}
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Programas com Acesso de Edição</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="text-sm text-muted-foreground mb-3">
+            Selecione os programas que este educador poderá gerenciar participantes.
+          </p>
+          <ScrollArea className="h-[200px] rounded-md border p-4">
+            <div className="space-y-3">
+              {programs.map((prog) => (
+                <div key={prog.id} className="flex items-center space-x-3">
+                  <Checkbox
+                    id={`edit-prog-${prog.id}`}
+                    checked={selectedPrograms.includes(prog.id)}
+                    onCheckedChange={() => toggleProgram(prog.id)}
+                  />
+                  <Label htmlFor={`edit-prog-${prog.id}`} className="cursor-pointer font-normal">
+                    {displayProgramName(prog.name)}
+                  </Label>
+                </div>
+              ))}
+              {programs.length === 0 && (
+                <p className="text-sm text-muted-foreground">Nenhum programa disponível.</p>
+              )}
+            </div>
+          </ScrollArea>
+          {fieldErrors.programs && (
+            <p className="text-sm text-red-500 mt-2">{fieldErrors.programs}</p>
+          )}
+        </CardContent>
+      </Card>
+
+      <div className="flex justify-end gap-3">
+        <Button variant="outline" onClick={() => navigate('/educadores')}>
+          Cancelar
+        </Button>
+        <Button onClick={handleSave} disabled={saving}>
+          {saving ? (
+            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+          ) : (
+            <Save className="w-4 h-4 mr-2" />
+          )}
+          Salvar
+        </Button>
+      </div>
+    </div>
+  )
+}

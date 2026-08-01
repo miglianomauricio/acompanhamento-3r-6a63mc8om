@@ -27,6 +27,7 @@ import { deleteConversation } from '@/services/conversations'
 import { getErrorMessage } from '@/lib/pocketbase/errors'
 import { canDeleteParticipant } from '@/lib/delete-permissions'
 import { useAuth } from '@/hooks/use-auth'
+import { useEducatorPrograms } from '@/hooks/use-educator-programs'
 
 const FORMAT_LABELS: Record<string, string> = {
   presencial: 'Presencial',
@@ -39,6 +40,7 @@ export default function ParticipantDetail() {
   const navigate = useNavigate()
   const { toast } = useToast()
   const { user } = useAuth()
+  const educatorProgramIds = useEducatorPrograms()
   const [participant, setParticipant] = useState<any>(null)
   const [conversations, setConversations] = useState<any[]>([])
   const [commitments, setCommitments] = useState<any[]>([])
@@ -130,7 +132,7 @@ export default function ParticipantDetail() {
                   className="bg-red-600 hover:bg-red-700"
                 >
                   {deleting && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-                  Excluir
+                  Confirmar
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
@@ -191,7 +193,7 @@ export default function ParticipantDetail() {
                             <Button variant="ghost" size="sm" asChild>
                               <Link to={`/conversations/${conv.id}/edit`}>Editar</Link>
                             </Button>
-                            {canDeleteParticipant(user, participant) && (
+                            {canDeleteParticipant(user, participant, educatorProgramIds) && (
                               <DeleteConfirmationDialog
                                 title="Apagar Conversa"
                                 description={
@@ -318,7 +320,7 @@ export default function ParticipantDetail() {
                         />
                       </div>
                     )}
-                    {canDeleteParticipant(user, participant) && (
+                    {canDeleteParticipant(user, participant, educatorProgramIds) && (
                       <div className="mt-2">
                         <DeleteConfirmationDialog
                           title="Excluir Compromisso"

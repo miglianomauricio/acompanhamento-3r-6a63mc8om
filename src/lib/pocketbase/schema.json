@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-07-31T23:55:20.842Z",
+  "generatedAt": "2026-08-01T00:14:20.250Z",
   "collections": [
     {
       "name": "users",
@@ -54,6 +54,12 @@
         {
           "name": "celular",
           "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "active",
+          "type": "bool",
           "required": false,
           "system": false
         }

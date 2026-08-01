@@ -69,6 +69,7 @@ export default function AddUser() {
         password: formData.password,
         passwordConfirm: formData.passwordConfirm,
         role: 'educador',
+        active: true,
       })
       toast({ description: 'Usuário criado com sucesso.' })
       setFormData({

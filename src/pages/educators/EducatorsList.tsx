@@ -16,7 +16,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { Plus, Mail, Phone, Loader2, KeyRound, Trash2 } from 'lucide-react'
+import { Plus, Mail, Phone, Loader2, KeyRound, Trash2, Pencil, Power } from 'lucide-react'
 import { ChangePasswordDialog } from '@/components/ChangePasswordDialog'
 import { displayProgramName } from '@/lib/program-utils'
 
@@ -28,6 +28,12 @@ export default function EducatorsList() {
   const [passwordTarget, setPasswordTarget] = useState<{ id: string; name: string } | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [toggleTarget, setToggleTarget] = useState<{
+    id: string
+    name: string
+    active: boolean
+  } | null>(null)
+  const [toggling, setToggling] = useState(false)
 
   const loadData = async () => {
     try {
@@ -72,6 +78,20 @@ export default function EducatorsList() {
       console.error(e)
     } finally {
       setDeleting(false)
+    }
+  }
+
+  const handleToggleActive = async () => {
+    if (!toggleTarget) return
+    setToggling(true)
+    try {
+      await pb.collection('users').update(toggleTarget.id, { active: !toggleTarget.active })
+      setToggleTarget(null)
+      loadData()
+    } catch (e) {
+      console.error(e)
+    } finally {
+      setToggling(false)
     }
   }
 
@@ -127,7 +147,17 @@ export default function EducatorsList() {
                   )}
                 </div>
                 <div className="min-w-0">
-                  <h3 className="font-semibold text-lg truncate">{u.name || 'Sem nome'}</h3>
+                  <div className="flex items-center gap-2">
+                    <h3 className="font-semibold text-lg truncate">{u.name || 'Sem nome'}</h3>
+                    <Badge
+                      variant="secondary"
+                      className={
+                        u.active ? 'bg-green-100 text-green-700' : 'bg-stone-100 text-stone-500'
+                      }
+                    >
+                      {u.active ? 'Ativo' : 'Inativo'}
+                    </Badge>
+                  </div>
                   <div className="flex flex-col gap-1 mt-1">
                     <p className="text-sm text-muted-foreground flex items-center gap-1">
                       <Mail className="w-3 h-3 shrink-0" />
@@ -154,14 +184,35 @@ export default function EducatorsList() {
                     <span className="text-sm text-muted-foreground">Nenhum programa</span>
                   )}
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1 flex-wrap">
+                  <Button variant="ghost" size="sm" asChild>
+                    <Link to={`/educadores/${u.id}/edit`}>
+                      <Pencil className="w-3.5 h-3.5 mr-1" /> Editar
+                    </Link>
+                  </Button>
                   <Button
                     variant="ghost"
                     size="sm"
                     onClick={() => setPasswordTarget({ id: u.id, name: u.name || 'Usuário' })}
                   >
-                    <KeyRound className="w-3.5 h-3.5 mr-1" /> Alterar Senha
+                    <KeyRound className="w-3.5 h-3.5 mr-1" /> Senha
                   </Button>
+                  {!isSelf && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className={
+                        u.active
+                          ? 'text-amber-600 hover:text-amber-700'
+                          : 'text-green-600 hover:text-green-700'
+                      }
+                      onClick={() =>
+                        setToggleTarget({ id: u.id, name: u.name || 'Usuário', active: u.active })
+                      }
+                    >
+                      <Power className="w-3.5 h-3.5 mr-1" /> {u.active ? 'Desativar' : 'Ativar'}
+                    </Button>
+                  )}
                   {!isSelf && (
                     <Button
                       variant="ghost"
@@ -195,6 +246,35 @@ export default function EducatorsList() {
         />
       )}
 
+      {toggleTarget && (
+        <AlertDialog
+          open={!!toggleTarget}
+          onOpenChange={(open) => {
+            if (!open) setToggleTarget(null)
+          }}
+        >
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>
+                {toggleTarget.active ? 'Desativar Educador' : 'Ativar Educador'}
+              </AlertDialogTitle>
+              <AlertDialogDescription>
+                Tem certeza que deseja {toggleTarget.active ? 'desativar' : 'ativar'}{' '}
+                {toggleTarget.name}?
+                {toggleTarget.active ? ' O educador não poderá mais fazer login no sistema.' : ''}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancelar</AlertDialogCancel>
+              <AlertDialogAction onClick={handleToggleActive} disabled={toggling}>
+                {toggling && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                Confirmar
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      )}
+
       {deleteTarget && (
         <AlertDialog
           open={!!deleteTarget}
@@ -217,7 +297,7 @@ export default function EducatorsList() {
                 className="bg-red-600 hover:bg-red-700"
               >
                 {deleting && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-                Excluir
+                Confirmar
               </AlertDialogAction>
             </AlertDialogFooter>
           </AlertDialogContent>
