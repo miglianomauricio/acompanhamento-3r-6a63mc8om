@@ -13,15 +13,13 @@ import {
 import { Loader2, BookOpen, GraduationCap } from 'lucide-react'
 import { getPrograms } from '@/services/programs'
 import { displayProgramName, isMetanoiaProgram } from '@/lib/program-utils'
-import { ParticipantProgressChart } from '@/components/ParticipantProgressChart'
 
 interface ParticipantData {
   id: string
   name: string
   company: string
   educador: string
-  conversations: Array<{ date: string; self_perception_index: number }>
-  latestImpacto: string
+  latestResultados: string
 }
 
 export default function History() {
@@ -51,19 +49,13 @@ export default function History() {
             filter: `participant_id = "${p.id}"`,
             sort: 'date',
           })
-          const latestWithText = [...convs].reverse().find((c) => c.impacto || c.synthesis)
+          const latestConv = [...convs].reverse()[0]
           return {
             id: p.id,
             name: p.name,
             company: p.company || '',
             educador: p.expand?.educador_id?.name || 'Sem educador',
-            conversations: convs
-              .filter((c) => c.self_perception_index != null)
-              .map((c) => ({
-                date: c.date || '',
-                self_perception_index: c.self_perception_index ?? 0,
-              })),
-            latestImpacto: latestWithText?.impacto || latestWithText?.synthesis || '',
+            latestResultados: latestConv?.resultados || '',
           }
         }),
       )
@@ -148,15 +140,10 @@ export default function History() {
                     {p.company && <p className="text-xs text-muted-foreground mt-1">{p.company}</p>}
                   </div>
                   <div className="flex-1">
-                    {p.latestImpacto && (
-                      <div className="mb-3 p-3 bg-amber-50 rounded-lg border-l-2 border-amber-400 text-sm text-stone-700">
-                        <p className="font-semibold text-xs text-amber-700 mb-1">
-                          Último Impacto / Síntese
-                        </p>
-                        <p className="italic">{p.latestImpacto}</p>
-                      </div>
-                    )}
-                    <ParticipantProgressChart conversations={p.conversations} />
+                    <div className="p-3 bg-stone-50 rounded-lg border-l-2 border-stone-300 text-sm text-stone-700">
+                      <p className="font-semibold text-xs text-stone-600 mb-1">Resultados</p>
+                      <p className="italic">{p.latestResultados}</p>
+                    </div>
                   </div>
                 </div>
               </CardContent>
