@@ -28,6 +28,7 @@ import { getErrorMessage } from '@/lib/pocketbase/errors'
 import { canDeleteParticipant } from '@/lib/delete-permissions'
 import { useAuth } from '@/hooks/use-auth'
 import { useEducatorPrograms } from '@/hooks/use-educator-programs'
+import { ParticipantAvatar } from '@/components/ParticipantAvatar'
 
 const FORMAT_LABELS: Record<string, string> = {
   presencial: 'Presencial',
@@ -100,9 +101,11 @@ export default function ParticipantDetail() {
       {/* Header */}
       <div className="flex flex-col md:flex-row gap-6 justify-between items-start md:items-end">
         <div className="flex items-center gap-4">
-          <div className="w-16 h-16 rounded-full bg-primary text-white flex items-center justify-center text-2xl font-bold">
-            {participant.name.charAt(0)}
-          </div>
+          <ParticipantAvatar
+            name={participant.name}
+            avatarUrl={participant.avatar ? pb.files.getUrl(participant, participant.avatar) : null}
+            size="lg"
+          />
           <div>
             <h1 className="text-3xl font-serif font-bold text-gray-900">{participant.name}</h1>
             <p className="text-muted-foreground">

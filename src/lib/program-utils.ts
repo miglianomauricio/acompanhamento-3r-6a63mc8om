@@ -4,5 +4,5 @@ export function displayProgramName(name: string): string {
 
 export function isMetanoiaProgram(name: string): boolean {
   const lower = name.toLowerCase()
-  return lower.includes('metanoia') && !lower.includes('liderança')
+  return (lower.includes('metanoia') && !lower.includes('liderança')) || lower === 'sing.'
 }

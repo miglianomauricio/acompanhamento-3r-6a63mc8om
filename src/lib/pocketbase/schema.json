@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-08-03T14:33:52.826Z",
+  "generatedAt": "2026-08-03T14:45:50.428Z",
   "collections": [
     {
       "name": "users",
@@ -220,6 +220,12 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "avatar",
+          "type": "file",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE INDEX `idx_participants_program` ON `participants` (program_id)"]

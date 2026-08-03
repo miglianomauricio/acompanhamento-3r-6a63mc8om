@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import pb from '@/lib/pocketbase/client'
 import { useAuth } from '@/hooks/use-auth'
@@ -14,10 +14,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Save, ArrowLeft, Loader2 } from 'lucide-react'
+import { Save, ArrowLeft, Loader2, Upload } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { getPrograms } from '@/services/programs'
 import { displayProgramName, isMetanoiaProgram } from '@/lib/program-utils'
+import { extractFieldErrors, getErrorMessage, type FieldErrors } from '@/lib/pocketbase/errors'
 
 export default function ParticipantForm() {
   const { id } = useParams()
@@ -25,8 +26,12 @@ export default function ParticipantForm() {
   const navigate = useNavigate()
   const { user } = useAuth()
   const { toast } = useToast()
+  const fileInputRef = useRef<HTMLInputElement>(null)
   const [loading, setLoading] = useState(false)
   const [programs, setPrograms] = useState<any[]>([])
+  const [avatarFile, setAvatarFile] = useState<File | null>(null)
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [formData, setFormData] = useState({
     name: '',
     company: '',
@@ -61,6 +66,9 @@ export default function ParticipantForm() {
             next_date: data.next_date ? data.next_date.split('T')[0] : '',
             goals: data.goals || '',
           })
+          if (data.avatar) {
+            setAvatarPreview(pb.files.getUrl(data, data.avatar))
+          }
         })
         .catch(() => navigate('/participants'))
     }
@@ -69,27 +77,51 @@ export default function ParticipantForm() {
   const handleChange = (field: string, value: any) =>
     setFormData((prev) => ({ ...prev, [field]: value }))
 
+  const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (avatarPreview && avatarPreview.startsWith('blob:')) {
+      URL.revokeObjectURL(avatarPreview)
+    }
+    setAvatarFile(file)
+    setAvatarPreview(URL.createObjectURL(file))
+  }
+
   const handleSave = async () => {
-    if (!formData.name.trim())
+    if (!formData.name.trim()) {
       return toast({ description: 'Nome é obrigatório.', variant: 'destructive' })
+    }
     setLoading(true)
+    setFieldErrors({})
     try {
-      const payload: Record<string, any> = {
-        ...formData,
-        next_date: formData.next_date ? new Date(formData.next_date).toISOString() : null,
+      const fd = new FormData()
+      fd.append('name', formData.name)
+      fd.append('company', formData.company)
+      fd.append('role', formData.role)
+      fd.append('program_id', formData.program_id)
+      fd.append('team', formData.team)
+      fd.append('status', formData.status)
+      fd.append('periodicity_days', String(formData.periodicity_days))
+      if (formData.next_date) {
+        fd.append('next_date', new Date(formData.next_date).toISOString())
+      }
+      fd.append('goals', formData.goals)
+      if (avatarFile) {
+        fd.append('avatar', avatarFile)
       }
       if (isEdit && id) {
-        await pb.collection('participants').update(id, payload)
+        await pb.collection('participants').update(id, fd)
         navigate(`/participants/${id}`)
       } else {
-        payload.educador_id = user?.id
-        await pb.collection('participants').create(payload)
+        fd.append('educador_id', user?.id || '')
+        await pb.collection('participants').create(fd)
         navigate('/participants')
       }
       toast({ description: 'Participante salvo com sucesso.' })
     } catch (e) {
       console.error(e)
-      toast({ description: 'Erro ao salvar participante.', variant: 'destructive' })
+      setFieldErrors(extractFieldErrors(e))
+      toast({ description: getErrorMessage(e), variant: 'destructive' })
     } finally {
       setLoading(false)
     }
@@ -112,12 +144,46 @@ export default function ParticipantForm() {
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">
+            <Label>Foto</Label>
+            <div className="flex items-center gap-4">
+              {avatarPreview ? (
+                <img
+                  src={avatarPreview}
+                  alt="Preview"
+                  className="w-20 h-20 rounded-full object-cover border-2 border-stone-200"
+                />
+              ) : (
+                <div className="w-20 h-20 rounded-full bg-stone-100 flex items-center justify-center text-stone-400 text-2xl font-bold">
+                  {formData.name.charAt(0).toUpperCase() || '?'}
+                </div>
+              )}
+              <input
+                type="file"
+                accept="image/*"
+                ref={fileInputRef}
+                onChange={handleAvatarChange}
+                className="hidden"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <Upload className="w-4 h-4 mr-2" />
+                {avatarPreview ? 'Trocar foto' : 'Adicionar foto'}
+              </Button>
+            </div>
+            {fieldErrors.avatar && <p className="text-sm text-red-500">{fieldErrors.avatar}</p>}
+          </div>
+          <div className="space-y-2">
             <Label>Nome *</Label>
             <Input
               value={formData.name}
               onChange={(e) => handleChange('name', e.target.value)}
               placeholder="Nome do participante"
             />
+            {fieldErrors.name && <p className="text-sm text-red-500">{fieldErrors.name}</p>}
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">

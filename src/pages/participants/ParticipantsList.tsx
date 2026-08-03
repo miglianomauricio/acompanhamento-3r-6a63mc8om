@@ -11,6 +11,7 @@ import { canDeleteParticipant } from '@/lib/delete-permissions'
 import { deleteParticipant } from '@/services/participants'
 import { getPrograms } from '@/services/programs'
 import { displayProgramName, isMetanoiaProgram } from '@/lib/program-utils'
+import { ParticipantAvatar } from '@/components/ParticipantAvatar'
 import { useEducatorPrograms } from '@/hooks/use-educator-programs'
 import { ListFilters } from '@/components/ListFilters'
 
@@ -119,9 +120,11 @@ export default function ParticipantsList() {
             <Link to={`/participants/${p.id}`} className="flex-1 min-w-0">
               <Card className="p-4 hover:border-primary/50 transition-colors group flex items-center justify-between">
                 <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-lg">
-                    {p.name.charAt(0)}
-                  </div>
+                  <ParticipantAvatar
+                    name={p.name}
+                    avatarUrl={p.avatar ? pb.files.getUrl(p, p.avatar) : null}
+                    size="sm"
+                  />
                   <div>
                     <h3 className="font-semibold text-lg group-hover:text-primary transition-colors">
                       {p.name}

@@ -13,6 +13,7 @@ import {
 import { Loader2, BookOpen, GraduationCap } from 'lucide-react'
 import { getPrograms } from '@/services/programs'
 import { displayProgramName, isMetanoiaProgram } from '@/lib/program-utils'
+import { ParticipantAvatar } from '@/components/ParticipantAvatar'
 
 interface ParticipantData {
   id: string
@@ -20,6 +21,8 @@ interface ParticipantData {
   company: string
   educador: string
   latestResultados: string
+  avatarUrl: string | null
+  selfPerceptionIndex: number | null
 }
 
 export default function History() {
@@ -56,6 +59,8 @@ export default function History() {
             company: p.company || '',
             educador: p.expand?.educador_id?.name || 'Sem educador',
             latestResultados: latestConv?.resultados || '',
+            avatarUrl: p.avatar ? pb.files.getUrl(p, p.avatar) : null,
+            selfPerceptionIndex: latestConv?.self_perception_index ?? null,
           }
         }),
       )
@@ -128,11 +133,14 @@ export default function History() {
               <CardContent className="pt-6">
                 <div className="flex flex-col lg:flex-row gap-6">
                   <div className="lg:w-56 shrink-0">
-                    <Link to={`/participants/${p.id}`}>
-                      <h3 className="font-semibold text-lg hover:text-primary transition-colors">
-                        {p.name}
-                      </h3>
-                    </Link>
+                    <div className="flex items-center gap-3">
+                      <ParticipantAvatar name={p.name} avatarUrl={p.avatarUrl} size="sm" />
+                      <Link to={`/participants/${p.id}`}>
+                        <h3 className="font-semibold text-lg hover:text-primary transition-colors">
+                          {p.name}
+                        </h3>
+                      </Link>
+                    </div>
                     <div className="flex items-center gap-2 text-sm text-muted-foreground mt-2">
                       <GraduationCap className="w-4 h-4" />
                       <span>{p.educador}</span>
@@ -140,9 +148,29 @@ export default function History() {
                     {p.company && <p className="text-xs text-muted-foreground mt-1">{p.company}</p>}
                   </div>
                   <div className="flex-1">
-                    <div className="p-3 bg-stone-50 rounded-lg border-l-2 border-stone-300 text-sm text-stone-700">
-                      <p className="font-semibold text-xs text-stone-600 mb-1">Resultados</p>
-                      <p className="italic">{p.latestResultados}</p>
+                    <div className="space-y-3">
+                      <div className="p-3 bg-stone-50 rounded-lg border-l-2 border-stone-300 text-sm text-stone-700">
+                        <p className="font-semibold text-xs text-stone-600 mb-1">Resultados</p>
+                        <p className="italic">{p.latestResultados}</p>
+                      </div>
+                      {p.selfPerceptionIndex != null && (
+                        <div>
+                          <div className="flex items-center justify-between mb-1">
+                            <span className="text-xs font-semibold text-stone-600">
+                              Índice de Percepção de Progresso
+                            </span>
+                            <span className="text-xs font-bold text-primary">
+                              {p.selfPerceptionIndex}/10
+                            </span>
+                          </div>
+                          <div className="relative w-full h-2.5 bg-stone-200 rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-primary rounded-full transition-all duration-300"
+                              style={{ width: `${(p.selfPerceptionIndex / 10) * 100}%` }}
+                            />
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
