@@ -5,7 +5,8 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Save, Loader2, KeyRound, User } from 'lucide-react'
+import { Save, Loader2, KeyRound, User, Users } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { useToast } from '@/hooks/use-toast'
 import { extractFieldErrors, type FieldErrors } from '@/lib/pocketbase/errors'
 
@@ -95,8 +96,15 @@ export default function Settings() {
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
-      <div>
+      <div className="flex items-center justify-between">
         <h1 className="text-2xl font-serif font-bold">Meu Perfil</h1>
+        <Link
+          to="/participants"
+          className="flex items-center gap-2 text-sm font-medium text-primary hover:underline"
+        >
+          <Users className="w-4 h-4" />
+          Participantes
+        </Link>
       </div>
 
       <Card>

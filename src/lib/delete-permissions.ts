@@ -4,13 +4,7 @@ export function canDeleteParticipant(
   educatorProgramIds: string[] = [],
 ): boolean {
   if (!user) return false
-  if (user.role === 'admin' || user.role === 'lider') return true
-  if (user.role === 'educador') {
-    if (educatorProgramIds.length > 0) {
-      return educatorProgramIds.includes(participant?.program_id || '')
-    }
-    return participant?.educador_id === user.id
-  }
+  if (user.role === 'admin' || user.role === 'lider' || user.role === 'educador') return true
   return false
 }
 
@@ -20,14 +14,7 @@ export function canDeleteConversation(
   educatorProgramIds: string[] = [],
 ): boolean {
   if (!user) return false
-  if (user.role === 'admin' || user.role === 'lider') return true
-  if (user.role === 'educador') {
-    if (educatorProgramIds.length > 0) {
-      const programId = conversation?.expand?.participant_id?.program_id
-      return educatorProgramIds.includes(programId || '')
-    }
-    return conversation?.expand?.participant_id?.educador_id === user.id
-  }
+  if (user.role === 'admin' || user.role === 'lider' || user.role === 'educador') return true
   return false
 }
 
@@ -37,13 +24,6 @@ export function canDeleteCommitment(
   educatorProgramIds: string[] = [],
 ): boolean {
   if (!user) return false
-  if (user.role === 'admin' || user.role === 'lider') return true
-  if (user.role === 'educador') {
-    if (educatorProgramIds.length > 0) {
-      const programId = commitment?.expand?.participant_id?.program_id
-      return educatorProgramIds.includes(programId || '')
-    }
-    return commitment?.expand?.participant_id?.educador_id === user.id
-  }
+  if (user.role === 'admin' || user.role === 'lider' || user.role === 'educador') return true
   return false
 }

@@ -34,7 +34,6 @@ export default function ParticipantsList() {
   const loadParticipants = async () => {
     try {
       let filter = ''
-      if (user?.role === 'educador') filter = `educador_id = "${user.id}"`
       if (activeProgram !== 'all') {
         filter = filter
           ? `${filter} && program_id = "${activeProgram}"`
