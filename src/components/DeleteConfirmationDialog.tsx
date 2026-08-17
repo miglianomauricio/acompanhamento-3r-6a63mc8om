@@ -18,7 +18,7 @@ import { useToast } from '@/hooks/use-toast'
 interface DeleteConfirmationDialogProps {
   title: string
   description: ReactNode
-  onConfirm: () => Promise<void>
+  onConfirm: () => Promise<unknown>
   onSuccessMessage?: string
 }
 

@@ -8,6 +8,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { ProgramName } from '@/components/ProgramName'
 
 interface ListFiltersProps {
   search: string
@@ -60,7 +61,7 @@ export function ListFilters({
             <SelectItem value="all">Todos os programas</SelectItem>
             {programs.map((p) => (
               <SelectItem key={p.id} value={p.id}>
-                {p.name}
+                <ProgramName name={p.name} display={false} />
               </SelectItem>
             ))}
           </SelectContent>

@@ -12,6 +12,7 @@ import { deleteParticipant } from '@/services/participants'
 import { getPrograms } from '@/services/programs'
 import { displayProgramName, isMetanoiaProgram } from '@/lib/program-utils'
 import { ParticipantAvatar } from '@/components/ParticipantAvatar'
+import { ProgramName } from '@/components/ProgramName'
 import { useEducatorPrograms } from '@/hooks/use-educator-programs'
 import { ListFilters } from '@/components/ListFilters'
 
@@ -136,7 +137,11 @@ export default function ParticipantsList() {
                       {p.expand?.program_id && (
                         <>
                           <span>•</span>
-                          <span className="text-primary">{p.expand.program_id.name}</span>
+                          <ProgramName
+                            name={p.expand.program_id.name}
+                            display={false}
+                            className="text-primary"
+                          />
                         </>
                       )}
                     </div>

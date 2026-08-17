@@ -10,7 +10,8 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { Save, ArrowLeft, Loader2 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { extractFieldErrors, type FieldErrors } from '@/lib/pocketbase/errors'
-import { displayProgramName, isMetanoiaProgram } from '@/lib/program-utils'
+import { isMetanoiaProgram } from '@/lib/program-utils'
+import { ProgramName } from '@/components/ProgramName'
 import {
   deleteEducatorProgramsByEducator,
   createEducatorProgram,
@@ -199,7 +200,7 @@ export default function EducatorEdit() {
                     onCheckedChange={() => toggleProgram(prog.id)}
                   />
                   <Label htmlFor={`edit-prog-${prog.id}`} className="cursor-pointer font-normal">
-                    {displayProgramName(prog.name)}
+                    <ProgramName name={prog.name} />
                   </Label>
                 </div>
               ))}

@@ -7,6 +7,7 @@ import { ParticipantProgressChart } from '@/components/ParticipantProgressChart'
 import { getParticipantReport, type ReportData } from '@/services/reports'
 import { ArrowLeft, Printer, Loader2, CheckCircle, Clock, Sparkles } from 'lucide-react'
 import { format } from 'date-fns'
+import { ProgramName } from '@/components/ProgramName'
 
 const STAGE_LABELS: Record<string, string> = {
   sem_aplicacao: 'Sem Aplicação',
@@ -105,7 +106,11 @@ export default function ParticipantReport() {
             </div>
             <div>
               <span className="text-muted-foreground">Programa:</span>{' '}
-              {data.participant.program_name || '—'}
+              {data.participant.program_name ? (
+                <ProgramName name={data.participant.program_name} display={false} />
+              ) : (
+                '—'
+              )}
             </div>
             <div>
               <span className="text-muted-foreground">Estágio:</span>{' '}

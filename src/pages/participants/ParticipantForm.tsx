@@ -17,7 +17,8 @@ import {
 import { Save, ArrowLeft, Loader2, Upload } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { getPrograms } from '@/services/programs'
-import { displayProgramName, isMetanoiaProgram } from '@/lib/program-utils'
+import { isMetanoiaProgram } from '@/lib/program-utils'
+import { ProgramName } from '@/components/ProgramName'
 import { extractFieldErrors, getErrorMessage, type FieldErrors } from '@/lib/pocketbase/errors'
 
 export default function ParticipantForm() {
@@ -210,7 +211,7 @@ export default function ParticipantForm() {
               <SelectContent>
                 {programs.map((p) => (
                   <SelectItem key={p.id} value={p.id}>
-                    {displayProgramName(p.name)}
+                    <ProgramName name={p.name} />
                   </SelectItem>
                 ))}
               </SelectContent>

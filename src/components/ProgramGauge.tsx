@@ -1,9 +1,10 @@
+import type { ReactNode } from 'react'
 import { Users } from 'lucide-react'
 
 interface ProgramGaugeProps {
   value: number
   max?: number
-  label: string
+  label: ReactNode
   participantCount: number
 }
 

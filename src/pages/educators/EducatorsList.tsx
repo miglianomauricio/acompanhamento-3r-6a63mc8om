@@ -19,6 +19,7 @@ import {
 import { Plus, Mail, Phone, Loader2, KeyRound, Trash2, Pencil, Power } from 'lucide-react'
 import { ChangePasswordDialog } from '@/components/ChangePasswordDialog'
 import { displayProgramName, isMetanoiaProgram } from '@/lib/program-utils'
+import { ProgramName } from '@/components/ProgramName'
 import { ListFilters } from '@/components/ListFilters'
 
 function dateOnly(value?: string): string | null {
@@ -229,7 +230,7 @@ export default function EducatorsList() {
                   {progs.length > 0 ? (
                     progs.map((prog) => (
                       <Badge key={prog.id} variant="secondary" className="bg-teal-50 text-teal-700">
-                        {prog.name}
+                        <ProgramName name={prog.name} display={false} />
                       </Badge>
                     ))
                   ) : (

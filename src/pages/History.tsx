@@ -12,8 +12,9 @@ import {
 } from '@/components/ui/select'
 import { Loader2, BookOpen, GraduationCap } from 'lucide-react'
 import { getPrograms } from '@/services/programs'
-import { displayProgramName, isMetanoiaProgram } from '@/lib/program-utils'
+import { isMetanoiaProgram } from '@/lib/program-utils'
 import { ParticipantAvatar } from '@/components/ParticipantAvatar'
+import { ProgramName } from '@/components/ProgramName'
 
 interface ParticipantData {
   id: string
@@ -98,7 +99,7 @@ export default function History() {
               <SelectContent>
                 {programs.map((p) => (
                   <SelectItem key={p.id} value={p.id}>
-                    {displayProgramName(p.name)}
+                    <ProgramName name={p.name} />
                   </SelectItem>
                 ))}
               </SelectContent>

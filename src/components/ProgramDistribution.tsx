@@ -1,7 +1,8 @@
 import { Link } from 'react-router-dom'
 import { Card, CardContent } from '@/components/ui/card'
 import { ProgramGauge } from '@/components/ProgramGauge'
-import { displayProgramName, isMetanoiaProgram } from '@/lib/program-utils'
+import { isMetanoiaProgram } from '@/lib/program-utils'
+import { ProgramName } from '@/components/ProgramName'
 
 interface ProgramDistributionProps {
   programs: any[]
@@ -42,7 +43,7 @@ export function ProgramDistribution({
                   <ProgramGauge
                     value={avgIndex}
                     max={10}
-                    label={displayProgramName(prog.name)}
+                    label={<ProgramName name={prog.name} />}
                     participantCount={progParticipants.length}
                   />
                 </CardContent>

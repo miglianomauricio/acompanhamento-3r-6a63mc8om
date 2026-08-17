@@ -23,7 +23,8 @@ import {
   UserPlus,
   GraduationCap,
 } from 'lucide-react'
-import { displayProgramName, isMetanoiaProgram } from '@/lib/program-utils'
+import { isMetanoiaProgram } from '@/lib/program-utils'
+import { ProgramName } from '@/components/ProgramName'
 
 export default function Layout() {
   const { isAuthenticated, loading, signOut, user } = useAuth()
@@ -111,7 +112,7 @@ export default function Layout() {
                           to={`/participants?program=${prog.id}`}
                           className="flex items-center gap-3 pl-6"
                         >
-                          <span className="text-sm truncate">{displayProgramName(prog.name)}</span>
+                          <ProgramName name={prog.name} className="text-sm truncate" />
                         </Link>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
