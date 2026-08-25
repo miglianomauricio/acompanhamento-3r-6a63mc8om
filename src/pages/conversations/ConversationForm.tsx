@@ -22,18 +22,18 @@ import {
   X,
   User,
   Upload,
-  Bot,
   CheckCircle2,
   AlertCircle,
-  HelpCircle,
   FileUp,
   RotateCcw,
+  Sliders,
+  Check,
 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { Slider } from '@/components/ui/slider'
 import { Badge } from '@/components/ui/badge'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { processTranscription } from '@/services/conversations'
 
 const ACCEPTED_EXTS = ['.txt', '.docx']
 const MAX_FILE_SIZE = 10 * 1024 * 1024 // 10MB
@@ -68,14 +68,23 @@ async function extractFileText(file: File): Promise<string> {
     }
   }
 
-  // Fallback cleaner for printable characters
-  const clean = rawString
-    .replace(/[^\u0009\u000A\u000D\u0020-\u007E\u00A0-\uFFFF]/g, ' ')
+  // Fallback cleaner for printable characters without regex control chars
+  const chars: string[] = []
+  for (let i = 0; i < rawString.length; i++) {
+    const code = rawString.charCodeAt(i)
+    // Keep tab (9), newline (10), carriage return (13), and standard printable / unicode chars >= 32 (except 127)
+    if (code === 9 || code === 10 || code === 13 || (code >= 32 && code !== 127)) {
+      chars.push(rawString[i])
+    } else {
+      chars.push(' ')
+    }
+  }
+
+  return chars
+    .join('')
     .replace(/[ \t]{2,}/g, ' ')
     .replace(/\n\s*\n\s*\n/g, '\n\n')
     .trim()
-
-  return clean
 }
 
 export default function ConversationForm() {
@@ -260,15 +269,12 @@ export default function ConversationForm() {
       const truncated =
         textToProcess.length > maxChars ? textToProcess.substring(0, maxChars) : textToProcess
 
-      const res = await pb.send('/backend/v1/process-transcription', {
-        method: 'POST',
-        body: JSON.stringify({
-          text: truncated,
-          filename: selectedFile?.name || 'transcricao-google-meet.txt',
-        }),
-      })
+      const res = await processTranscription(
+        truncated,
+        selectedFile?.name || 'transcricao-google-meet.txt',
+      )
 
-      // Auto-fill the form fields while leaving them editable
+      // Auto-fill the form fields while leaving them fully editable
       setFormData((prev) => ({
         ...prev,
         consciencia: res.consciencia ?? prev.consciencia,
@@ -289,11 +295,11 @@ export default function ConversationForm() {
       setLastProcessedSuccess(true)
       toast({
         title: 'Transcrição processada com sucesso!',
-        description: 'Campos preenchidos pela IA. Revise e ajuste antes de salvar.',
+        description: 'Campos preenchidos pela IA. Revise antes de salvar.',
       })
     } catch (e: any) {
       console.error(e)
-      const msg = e?.message || 'Falha ao conectar com o agente de IA. Tente novamente.'
+      const msg = e?.message || 'Falha ao processar transcrição com IA. Tente novamente.'
       setFileError(msg)
       toast({
         title: 'Erro no processamento',
@@ -484,12 +490,25 @@ export default function ConversationForm() {
             <Alert className="border-green-200 bg-green-50/80 text-green-900">
               <CheckCircle2 className="h-4 w-4 text-green-600" />
               <AlertTitle className="font-semibold text-green-900">
-                Campos preenchidos pela IA
+                Transcrição processada com sucesso!
               </AlertTitle>
               <AlertDescription className="text-green-800 text-sm">
-                A IA analisou a transcrição e estruturou os campos abaixo (Revelação, Significado,
-                Experimentação, Incorporação, 3R e Índice). Você pode revisar e ajustar livremente
-                antes de salvar.
+                Campos preenchidos pela IA. Revise antes de salvar. Todos os campos abaixo
+                permanecem abertos para ajustes e edições.
+              </AlertDescription>
+            </Alert>
+          )}
+
+          {processingTranscription && (
+            <Alert className="border-amber-200 bg-amber-50 text-amber-900">
+              <Loader2 className="h-4 w-4 text-amber-600 animate-spin" />
+              <AlertTitle className="font-semibold text-amber-900">
+                Processando transcrição...
+              </AlertTitle>
+              <AlertDescription className="text-amber-800 text-sm">
+                Aguarde enquanto a IA analisa o diálogo e extrai Revelação, Significado,
+                Experimentação, Incorporação, Realizações, Resultados, Região de Lucro e Índice de
+                Percepção.
               </AlertDescription>
             </Alert>
           )}
@@ -582,17 +601,17 @@ Exemplo:
               <Button
                 onClick={handleProcessTranscription}
                 disabled={processingTranscription || (!transcriptionText.trim() && !selectedFile)}
-                className="w-full h-11 bg-amber-600 hover:bg-amber-700 text-white font-semibold shadow-sm transition-all"
+                className="w-full h-11 bg-amber-600 hover:bg-amber-700 text-white font-semibold shadow-sm transition-all disabled:opacity-50"
               >
                 {processingTranscription ? (
                   <>
                     <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                    Processando transcrição com IA...
+                    Processando transcrição...
                   </>
                 ) : (
                   <>
                     <Sparkles className="w-4 h-4 mr-2" />
-                    Processar com IA & Preencher Campos
+                    Processar com IA
                   </>
                 )}
               </Button>

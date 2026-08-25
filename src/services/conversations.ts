@@ -17,3 +17,38 @@ export const updateConversation = (id: string, data: Record<string, any>) =>
   pb.collection('conversations').update(id, data)
 
 export const deleteConversation = (id: string) => pb.collection('conversations').delete(id)
+
+export interface ProcessTranscriptionResult {
+  consciencia?: string
+  escolha?: string
+  realizacao?: string
+  impacto?: string
+  realizacoes?: string
+  resultados?: string
+  regiao_de_lucro?: string
+  self_perception_index?: number
+  continuidade?: string
+  synthesis?: string
+}
+
+export const processTranscription = async (
+  text: string,
+  filename?: string,
+): Promise<ProcessTranscriptionResult> => {
+  return await pb.send('/backend/v1/process-transcription', {
+    method: 'POST',
+    body: JSON.stringify({
+      text,
+      filename: filename || '',
+    }),
+  })
+}
+
+export const synthesizeNotes = async (notes: string): Promise<ProcessTranscriptionResult> => {
+  return await pb.send('/backend/v1/synthesize', {
+    method: 'POST',
+    body: JSON.stringify({
+      notes,
+    }),
+  })
+}
