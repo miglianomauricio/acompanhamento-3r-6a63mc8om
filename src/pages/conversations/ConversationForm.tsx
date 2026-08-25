@@ -95,11 +95,14 @@ export default function ConversationForm() {
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   // Determine if this is a new conversation: /conversations/new or /participants/:id/conversations/new
+  const queryParams = new URLSearchParams(location.search)
+  const queryParticipant = queryParams.get('participant')
+
   const isParticipantNew =
     location.pathname.includes('/participants/') && location.pathname.includes('/conversations/new')
   const isGenericNew = location.pathname === '/conversations/new'
   const isNew = isParticipantNew || isGenericNew
-  const urlParticipantId = isParticipantNew ? id : null
+  const urlParticipantId = isParticipantNew ? id : isGenericNew ? queryParticipant : null
   const convId = isNew ? null : id
 
   const [selectedParticipantId, setSelectedParticipantId] = useState<string>(urlParticipantId || '')

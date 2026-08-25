@@ -133,29 +133,44 @@ export default function Conversations() {
             return (
               <Card key={conv.id} className="p-4 hover:border-primary/50 transition-colors">
                 <div className="flex items-center justify-between gap-3">
-                  <Link to={`/conversations/${conv.id}`} className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <h3 className="font-semibold text-lg group-hover:text-primary transition-colors">
-                        {participantName}
-                      </h3>
-                      <Badge variant="secondary" className="capitalize">
-                        {formatLabels[conv.format] || conv.format}
-                      </Badge>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {conv.participant_id ? (
+                          <Link
+                            to={`/participants/${conv.participant_id}`}
+                            className="font-semibold text-lg hover:text-primary hover:underline transition-colors"
+                          >
+                            {participantName}
+                          </Link>
+                        ) : (
+                          <h3 className="font-semibold text-lg">{participantName}</h3>
+                        )}
+                        <Badge variant="secondary" className="capitalize">
+                          {formatLabels[conv.format] || conv.format}
+                        </Badge>
+                      </div>
+                      <Button variant="ghost" size="sm" asChild className="shrink-0 text-xs h-8">
+                        <Link to={`/conversations/${conv.id}/edit`}>Editar</Link>
+                      </Button>
                     </div>
                     <div className="flex items-center gap-3 text-sm text-muted-foreground mt-1 flex-wrap">
-                      <span className="flex items-center gap-1">
-                        <Clock className="w-3 h-3" />
+                      <span className="flex items-center gap-1 font-medium text-stone-700">
+                        <Clock className="w-3.5 h-3.5 text-primary" />
                         {conv.date
                           ? format(new Date(conv.date), 'dd/MM/yyyy')
                           : 'Data não definida'}
                       </span>
                       {conv.duration ? (
-                        <span className="flex items-center gap-1">
-                          <Clock className="w-3 h-3" /> {conv.duration} min
-                        </span>
+                        <span className="flex items-center gap-1">• {conv.duration} min</span>
                       ) : null}
+                      {conv.synthesis && (
+                        <span className="text-xs text-stone-500 italic truncate max-w-md hidden sm:inline">
+                          — "{conv.synthesis}"
+                        </span>
+                      )}
                     </div>
-                  </Link>
+                  </div>
                   {canDeleteConversation(user, conv, educatorProgramIds) && (
                     <DeleteConfirmationDialog
                       title="Apagar Conversa"
