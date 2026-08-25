@@ -337,10 +337,10 @@ export default function ConversationForm() {
           is_draft: false,
           is_authorized: true,
         })
-        navigate(`/participants/${selectedParticipantId}`)
+        navigate(`/conversations/diary/${selectedParticipantId}`)
       } else if (convId) {
         await pb.collection('conversations').update(convId, payload)
-        navigate(-1)
+        navigate(`/conversations/diary/${selectedParticipantId}`)
       }
       toast({ description: 'Conversa salva com sucesso.' })
     } catch (e) {

@@ -6,31 +6,30 @@ import { useAuth } from '@/hooks/use-auth'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { DeleteConfirmationDialog } from '@/components/DeleteConfirmationDialog'
-import { canDeleteConversation } from '@/lib/delete-permissions'
-import { deleteConversation } from '@/services/conversations'
 import { getPrograms } from '@/services/programs'
 import { displayProgramName, isMetanoiaProgram } from '@/lib/program-utils'
-import { useEducatorPrograms } from '@/hooks/use-educator-programs'
+import { ParticipantAvatar } from '@/components/ParticipantAvatar'
+import { ProgramName } from '@/components/ProgramName'
 import { ListFilters } from '@/components/ListFilters'
-import { Plus, Clock } from 'lucide-react'
+import { Plus, ChevronRight, MessageCircle, Clock, Calendar } from 'lucide-react'
 import { format } from 'date-fns'
 
-const formatLabels: Record<string, string> = {
-  presencial: 'Presencial',
-  video: 'Vídeo',
-  telefone: 'Telefone',
-}
-
-function dateOnly(value?: string): string | null {
-  if (!value) return null
-  return value.split(' ')[0].split('T')[0]
+interface ParticipantWithDiaryInfo {
+  id: string
+  name: string
+  role?: string
+  company?: string
+  avatar?: string
+  program_id?: string
+  status?: string
+  expand?: any
+  totalConversations: number
+  lastConversationDate?: string | null
 }
 
 export default function Conversations() {
   const { user } = useAuth()
-  const educatorProgramIds = useEducatorPrograms()
-  const [conversations, setConversations] = useState<any[]>([])
+  const [participants, setParticipants] = useState<ParticipantWithDiaryInfo[]>([])
   const [programs, setPrograms] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -46,13 +45,45 @@ export default function Conversations() {
 
   const loadData = async () => {
     try {
-      const records = await pb.collection('conversations').getFullList({
-        sort: '-date',
-        expand: 'participant_id',
+      // 1. Fetch all participants in alphabetical order
+      const parts = await pb.collection('participants').getFullList({
+        sort: 'name',
+        expand: 'program_id,educador_id',
       })
-      setConversations(records)
+
+      // 2. Fetch conversations to aggregate count & last conversation date per participant
+      const allConvs = await pb.collection('conversations').getFullList({
+        sort: '-date,-created',
+      })
+
+      const convsByParticipant: Record<string, any[]> = {}
+      allConvs.forEach((c) => {
+        if (!convsByParticipant[c.participant_id]) {
+          convsByParticipant[c.participant_id] = []
+        }
+        convsByParticipant[c.participant_id].push(c)
+      })
+
+      const enriched: ParticipantWithDiaryInfo[] = parts.map((p) => {
+        const userConvs = convsByParticipant[p.id] || []
+        const lastConv = userConvs[0]
+        return {
+          id: p.id,
+          name: p.name,
+          role: p.role,
+          company: p.company,
+          avatar: p.avatar,
+          program_id: p.program_id,
+          status: p.status,
+          expand: p.expand,
+          totalConversations: userConvs.length,
+          lastConversationDate: lastConv?.date || null,
+        }
+      })
+
+      setParticipants(enriched)
     } catch (e) {
-      console.error(e)
+      console.error('Error loading conversations participant list', e)
     } finally {
       setLoading(false)
     }
@@ -61,26 +92,29 @@ export default function Conversations() {
   useEffect(() => {
     loadData()
   }, [])
+
   useRealtime('conversations', () => loadData())
+  useRealtime('participants', () => loadData())
 
   const filtered = useMemo(() => {
-    return conversations.filter((conv) => {
-      const participant = conv.expand?.participant_id
-      if (search && participant) {
-        if (!participant.name?.toLowerCase().includes(search.toLowerCase())) return false
+    return participants.filter((p) => {
+      if (search) {
+        const matchName = p.name?.toLowerCase().includes(search.toLowerCase())
+        const matchCompany = p.company?.toLowerCase().includes(search.toLowerCase())
+        if (!matchName && !matchCompany) return false
       }
-      if (selectedProgram !== 'all' && participant) {
-        if (participant.program_id !== selectedProgram) return false
+      if (selectedProgram !== 'all') {
+        if (p.program_id !== selectedProgram) return false
       }
       if (dateFrom || dateTo) {
-        const convDate = dateOnly(conv.date)
-        if (!convDate) return false
-        if (dateFrom && convDate < dateFrom) return false
-        if (dateTo && convDate > dateTo) return false
+        if (!p.lastConversationDate) return false
+        const lastDate = p.lastConversationDate.split('T')[0]
+        if (dateFrom && lastDate < dateFrom) return false
+        if (dateTo && lastDate > dateTo) return false
       }
       return true
     })
-  }, [conversations, search, selectedProgram, dateFrom, dateTo])
+  }, [participants, search, selectedProgram, dateFrom, dateTo])
 
   const handleClear = () => {
     setSearch('')
@@ -92,13 +126,16 @@ export default function Conversations() {
   const programOptions = programs.map((p) => ({ id: p.id, name: displayProgramName(p.name) }))
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto">
+    <div className="space-y-6 max-w-5xl mx-auto pb-12">
+      {/* Top Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-3xl font-serif font-bold text-primary">Conversas</h1>
-          <p className="text-muted-foreground">Histórico de conversas com participantes</p>
+          <p className="text-muted-foreground">
+            Selecione um participante para acessar o seu diário de conversas
+          </p>
         </div>
-        <Button asChild>
+        <Button asChild className="bg-primary hover:bg-primary/90">
           <Link to="/conversations/new">
             <Plus className="w-4 h-4 mr-2" /> Nova Conversa
           </Link>
@@ -116,80 +153,88 @@ export default function Conversations() {
         onDateFromChange={setDateFrom}
         onDateToChange={setDateTo}
         onClear={handleClear}
-        searchPlaceholder="Buscar por participante..."
-        dateLabel="Data da conversa"
+        searchPlaceholder="Buscar participante por nome ou empresa..."
+        dateLabel="Última conversa"
       />
 
       <div className="grid gap-3">
         {loading ? (
-          <div className="text-center py-12 text-muted-foreground">Carregando conversas...</div>
+          <div className="text-center py-12 text-muted-foreground">
+            Carregando participantes e diários...
+          </div>
         ) : filtered.length === 0 ? (
           <div className="text-center py-12 text-muted-foreground bg-stone-50 border rounded-lg border-dashed">
-            Nenhuma conversa encontrada.
+            Nenhum participante encontrado.
           </div>
         ) : (
-          filtered.map((conv) => {
-            const participantName = conv.expand?.participant_id?.name || 'Participante'
-            return (
-              <Card key={conv.id} className="p-4 hover:border-primary/50 transition-colors">
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        {conv.participant_id ? (
-                          <Link
-                            to={`/participants/${conv.participant_id}`}
-                            className="font-semibold text-lg hover:text-primary hover:underline transition-colors"
-                          >
-                            {participantName}
-                          </Link>
-                        ) : (
-                          <h3 className="font-semibold text-lg">{participantName}</h3>
-                        )}
-                        <Badge variant="secondary" className="capitalize">
-                          {formatLabels[conv.format] || conv.format}
-                        </Badge>
-                      </div>
-                      <Button variant="ghost" size="sm" asChild className="shrink-0 text-xs h-8">
-                        <Link to={`/conversations/${conv.id}/edit`}>Editar</Link>
-                      </Button>
+          filtered.map((p) => (
+            <Link
+              key={p.id}
+              to={`/conversations/diary/${p.id}`}
+              className="block group focus:outline-none"
+            >
+              <Card className="p-4 hover:border-primary/50 transition-all group-hover:shadow-sm flex items-center justify-between gap-4">
+                <div className="flex items-center gap-4 min-w-0">
+                  <ParticipantAvatar
+                    name={p.name}
+                    avatarUrl={p.avatar ? pb.files.getUrl(p, p.avatar) : null}
+                    size="sm"
+                  />
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="font-semibold text-lg group-hover:text-primary transition-colors truncate">
+                        {p.name}
+                      </h3>
+                      <Badge
+                        variant="secondary"
+                        className="text-xs font-normal flex items-center gap-1"
+                      >
+                        <MessageCircle className="w-3 h-3 text-primary" />
+                        {p.totalConversations}{' '}
+                        {p.totalConversations === 1 ? 'conversa' : 'conversas'}
+                      </Badge>
                     </div>
-                    <div className="flex items-center gap-3 text-sm text-muted-foreground mt-1 flex-wrap">
-                      <span className="flex items-center gap-1 font-medium text-stone-700">
-                        <Clock className="w-3.5 h-3.5 text-primary" />
-                        {conv.date
-                          ? format(new Date(conv.date), 'dd/MM/yyyy')
-                          : 'Data não definida'}
-                      </span>
-                      {conv.duration ? (
-                        <span className="flex items-center gap-1">• {conv.duration} min</span>
-                      ) : null}
-                      {conv.synthesis && (
-                        <span className="text-xs text-stone-500 italic truncate max-w-md hidden sm:inline">
-                          — "{conv.synthesis}"
-                        </span>
+
+                    <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1 flex-wrap">
+                      {p.role && <span>{p.role}</span>}
+                      {p.role && p.company && <span>•</span>}
+                      {p.company && <span>{p.company}</span>}
+                      {p.expand?.program_id && (
+                        <>
+                          <span>•</span>
+                          <ProgramName
+                            name={p.expand.program_id.name}
+                            display={false}
+                            className="text-primary font-medium"
+                          />
+                        </>
+                      )}
+                      {p.lastConversationDate && (
+                        <>
+                          <span className="hidden sm:inline">•</span>
+                          <span className="hidden sm:flex items-center gap-1 text-xs text-stone-500">
+                            <Calendar className="w-3 h-3" />
+                            Última: {format(new Date(p.lastConversationDate), 'dd/MM/yyyy')}
+                          </span>
+                        </>
                       )}
                     </div>
                   </div>
-                  {canDeleteConversation(user, conv, educatorProgramIds) && (
-                    <DeleteConfirmationDialog
-                      title="Apagar Conversa"
-                      description={
-                        <>
-                          Tem certeza que deseja apagar a conversa de{' '}
-                          <strong>{participantName}</strong>? A síntese, transcrição, notas
-                          confidenciais e compromissos vinculados também serão removidos. Esta ação
-                          não pode ser desfeita.
-                        </>
-                      }
-                      onConfirm={() => deleteConversation(conv.id)}
-                      onSuccessMessage="Conversa apagada com sucesso."
-                    />
-                  )}
+                </div>
+
+                <div className="flex items-center gap-3 shrink-0">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="hidden sm:inline-flex group-hover:bg-primary group-hover:text-white transition-colors"
+                  >
+                    Ver Diário
+                  </Button>
+                  <ChevronRight className="w-5 h-5 text-muted-foreground group-hover:text-primary transition-transform group-hover:translate-x-0.5" />
                 </div>
               </Card>
-            )
-          })
+            </Link>
+          ))
         )}
       </div>
     </div>

@@ -10,6 +10,7 @@ import ParticipantsList from './pages/participants/ParticipantsList'
 import ParticipantDetail from './pages/participants/ParticipantDetail'
 import ParticipantReport from './pages/participants/ParticipantReport'
 import ConversationForm from './pages/conversations/ConversationForm'
+import ConversationDiary from './pages/conversations/ConversationDiary'
 import ParticipantForm from './pages/participants/ParticipantForm'
 import Commitments from './pages/Commitments'
 import EducatorsList from './pages/educators/EducatorsList'
@@ -52,8 +53,9 @@ const App = () => (
             <Route path="/participants/:id/relatorio" element={<ParticipantReport />} />
             <Route path="/participants/:id/edit" element={<ParticipantForm />} />
             <Route path="/participants/:id/conversations/new" element={<ConversationForm />} />
-            <Route path="/conversations/:id" element={<ConversationForm />} />
+            <Route path="/conversations/diary/:id" element={<ConversationDiary />} />
             <Route path="/conversations/:id/edit" element={<ConversationForm />} />
+            <Route path="/conversations/:id" element={<ConversationForm />} />
             <Route path="/conversations/new" element={<ConversationForm />} />
             <Route path="/conversations" element={<Conversations />} />
             <Route path="/educadores" element={<EducatorsList />} />

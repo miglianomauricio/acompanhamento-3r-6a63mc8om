@@ -53,7 +53,7 @@ export default function ParticipantsList() {
           : `created <= "${dateTo} 23:59:59"`
       }
       const records = await pb.collection('participants').getFullList({
-        sort: '-created',
+        sort: 'name',
         filter,
         expand: 'program_id,educador_id',
       })
