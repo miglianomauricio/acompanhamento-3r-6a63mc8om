@@ -2,7 +2,7 @@ import { useEffect, useState, useRef } from 'react'
 import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import pb from '@/lib/pocketbase/client'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { Label } from '@/components/ui/label'
@@ -13,30 +13,69 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Sparkles, Save, ArrowLeft, Loader2, FileText, X, User } from 'lucide-react'
+import {
+  Sparkles,
+  Save,
+  ArrowLeft,
+  Loader2,
+  FileText,
+  X,
+  User,
+  Upload,
+  Bot,
+  CheckCircle2,
+  AlertCircle,
+  HelpCircle,
+  FileUp,
+  RotateCcw,
+} from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { Slider } from '@/components/ui/slider'
 import { Badge } from '@/components/ui/badge'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 
-const ACCEPTED_EXTS = ['.txt', '.pdf', '.docx']
-const MAX_FILE_SIZE = 10 * 1024 * 1024
+const ACCEPTED_EXTS = ['.txt', '.docx']
+const MAX_FILE_SIZE = 10 * 1024 * 1024 // 10MB
 
+/**
+ * Robust extraction of text from .txt and .docx (and fallback text files).
+ * For .docx (which is a ZIP package containing word/document.xml), we parse the XML chunks or readable strings.
+ */
 async function extractFileText(file: File): Promise<string> {
   const ext = file.name.split('.').pop()?.toLowerCase()
-  if (ext === 'txt') return await file.text()
-  const raw = await file.text()
-  if (ext === 'pdf') {
-    const tjMatches = raw.match(/\(([^)]*)\)\s*Tj/g) || []
-    const tjText = tjMatches.map((m) => m.slice(1, m.lastIndexOf(')'))).join(' ')
-    if (tjText.length > 50) return tjText
+  if (ext === 'txt') {
+    return await file.text()
   }
-  return (
-    raw
-      // eslint-disable-next-line no-control-regex
-      .replace(/[^\u0009\u000A\u000D\u0020-\u007E\u00A0-\uFFFF]/g, '')
-      .replace(/[^\S\r\n]{3,}/g, ' ')
-      .trim()
-  )
+
+  // Handle docx / binary archives or other text files
+  const arrayBuffer = await file.arrayBuffer()
+  const bytes = new Uint8Array(arrayBuffer)
+  const decoder = new TextDecoder('utf-8', { fatal: false })
+  const rawString = decoder.decode(bytes)
+
+  // If docx, extract text between <w:t> or <w:t ...> tags if found in document.xml payload
+  if (rawString.includes('<w:t') || rawString.includes('</w:t>')) {
+    const wtMatches = rawString.match(/<w:t[^>]*>([\s\S]*?)<\/w:t>/g)
+    if (wtMatches && wtMatches.length > 0) {
+      const extracted = wtMatches
+        .map((tag) => tag.replace(/<[^>]+>/g, ''))
+        .filter((t) => t.trim().length > 0)
+        .join(' ')
+      if (extracted.trim().length > 20) {
+        return extracted.replace(/\s+/g, ' ').trim()
+      }
+    }
+  }
+
+  // Fallback cleaner for printable characters
+  const clean = rawString
+    .replace(/[^\u0009\u000A\u000D\u0020-\u007E\u00A0-\uFFFF]/g, ' ')
+    .replace(/[ \t]{2,}/g, ' ')
+    .replace(/\n\s*\n\s*\n/g, '\n\n')
+    .trim()
+
+  return clean
 }
 
 export default function ConversationForm() {
@@ -59,12 +98,12 @@ export default function ConversationForm() {
   const [loadingParticipants, setLoadingParticipants] = useState(false)
 
   const [loading, setLoading] = useState(false)
-  const [aiLoading, setAiLoading] = useState(false)
-  const [rawNotes, setRawNotes] = useState('')
+  const [transcriptionText, setTranscriptionText] = useState('')
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [existingFile, setExistingFile] = useState('')
   const [fileError, setFileError] = useState('')
   const [processingTranscription, setProcessingTranscription] = useState(false)
+  const [lastProcessedSuccess, setLastProcessedSuccess] = useState(false)
 
   const [formData, setFormData] = useState({
     date: new Date().toISOString().split('T')[0],
@@ -132,14 +171,21 @@ export default function ConversationForm() {
           })
           if (data.transcricao_file) setExistingFile(data.transcricao_file)
         })
+        .catch((err) => {
+          console.error('Error loading conversation', err)
+          toast({
+            description: 'Não foi possível carregar a conversa.',
+            variant: 'destructive',
+          })
+        })
     }
-  }, [convId, isNew])
+  }, [convId, isNew, toast])
 
   const handleChange = (field: string, value: any) => {
     setFormData((prev) => ({ ...prev, [field]: value }))
   }
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     setFileError('')
     if (!file) {
@@ -148,17 +194,32 @@ export default function ConversationForm() {
     }
     const ext = '.' + (file.name.split('.').pop() || '').toLowerCase()
     if (!ACCEPTED_EXTS.includes(ext)) {
-      setFileError('Formato não suportado. Use .txt, .pdf ou .docx.')
+      setFileError('Formato não suportado. Por favor, envie um arquivo .txt ou .docx.')
       setSelectedFile(null)
+      if (fileInputRef.current) fileInputRef.current.value = ''
       return
     }
     if (file.size > MAX_FILE_SIZE) {
-      setFileError('Arquivo muito grande. Máximo 10MB.')
+      setFileError('Arquivo muito grande. O limite máximo é de 10MB.')
       setSelectedFile(null)
+      if (fileInputRef.current) fileInputRef.current.value = ''
       return
     }
     setSelectedFile(file)
     setExistingFile('')
+
+    // Automatically read and put text into textarea for preview and editing
+    try {
+      const extracted = await extractFileText(file)
+      if (extracted && extracted.trim().length > 0) {
+        setTranscriptionText(extracted)
+        toast({
+          description: `Texto do arquivo "${file.name}" carregado na área de transcrição.`,
+        })
+      }
+    } catch (err) {
+      console.warn('Could not pre-extract text from file:', err)
+    }
   }
 
   const clearFile = () => {
@@ -168,74 +229,79 @@ export default function ConversationForm() {
   }
 
   const handleProcessTranscription = async () => {
-    if (!selectedFile) return
-    setProcessingTranscription(true)
+    let textToProcess = transcriptionText.trim()
     setFileError('')
-    try {
-      const text = await extractFileText(selectedFile)
-      if (!text || text.trim().length < 10) {
-        setFileError('Não foi possível extrair texto do arquivo. Tente um arquivo .txt.')
-        return
+
+    if (!textToProcess && selectedFile) {
+      try {
+        textToProcess = await extractFileText(selectedFile)
+      } catch (err) {
+        console.error('Error extracting text from file', err)
       }
-      const maxChars = 15000
-      const truncated = text.length > maxChars ? text.substring(0, maxChars) : text
+    }
+
+    if (!textToProcess || textToProcess.length < 15) {
+      setFileError(
+        'Cole a transcrição do Google Meet ou faça o upload de um arquivo .txt / .docx com conteúdo.',
+      )
+      toast({
+        description:
+          'Informe o texto da transcrição ou selecione um arquivo válido antes de processar.',
+        variant: 'destructive',
+      })
+      return
+    }
+
+    setProcessingTranscription(true)
+    setLastProcessedSuccess(false)
+
+    try {
+      const maxChars = 35000
+      const truncated =
+        textToProcess.length > maxChars ? textToProcess.substring(0, maxChars) : textToProcess
+
       const res = await pb.send('/backend/v1/process-transcription', {
         method: 'POST',
-        body: JSON.stringify({ text: truncated, filename: selectedFile.name }),
+        body: JSON.stringify({
+          text: truncated,
+          filename: selectedFile?.name || 'transcricao-google-meet.txt',
+        }),
       })
-      if (
-        window.confirm(
-          'A IA gerou sugestões para os campos. Deseja aplicá-las? Isso substituirá o conteúdo atual.',
-        )
-      ) {
-        setFormData((prev) => ({
-          ...prev,
-          consciencia: res.consciencia || prev.consciencia,
-          escolha: res.escolha || prev.escolha,
-          realizacao: res.realizacao || prev.realizacao,
-          impacto: res.impacto || prev.impacto,
-          continuidade: res.continuidade || prev.continuidade,
-          realizacoes: res.realizacoes || prev.realizacoes,
-          resultados: res.resultados || prev.resultados,
-          regiao_de_lucro: res.regiao_de_lucro || prev.regiao_de_lucro,
-        }))
-        toast({ description: 'Sugestões aplicadas! Revise antes de salvar.' })
-      }
-    } catch (e) {
-      console.error(e)
-      setFileError('Erro ao processar transcrição. Tente novamente.')
-    } finally {
-      setProcessingTranscription(false)
-    }
-  }
 
-  const handleSynthesize = async () => {
-    if (!rawNotes.trim())
-      return toast({ description: 'Digite anotações brutas primeiro.', variant: 'destructive' })
-    setAiLoading(true)
-    try {
-      const res = await pb.send('/backend/v1/synthesize', {
-        method: 'POST',
-        body: JSON.stringify({ notes: rawNotes }),
-      })
+      // Auto-fill the form fields while leaving them editable
       setFormData((prev) => ({
         ...prev,
-        consciencia: res.consciencia || prev.consciencia,
-        escolha: res.escolha || prev.escolha,
-        realizacao: res.realizacao || prev.realizacao,
-        impacto: res.impacto || prev.impacto,
-        continuidade: res.continuidade || prev.continuidade,
-        realizacoes: res.realizacoes || prev.realizacoes,
-        resultados: res.resultados || prev.resultados,
-        regiao_de_lucro: res.regiao_de_lucro || prev.regiao_de_lucro,
-        synthesis: res.synthesis || res.consciencia,
+        consciencia: res.consciencia ?? prev.consciencia,
+        escolha: res.escolha ?? prev.escolha,
+        realizacao: res.realizacao ?? prev.realizacao,
+        impacto: res.impacto ?? prev.impacto,
+        realizacoes: res.realizacoes ?? prev.realizacoes,
+        resultados: res.resultados ?? prev.resultados,
+        regiao_de_lucro: res.regiao_de_lucro ?? prev.regiao_de_lucro,
+        self_perception_index:
+          typeof res.self_perception_index === 'number'
+            ? res.self_perception_index
+            : prev.self_perception_index,
+        continuidade: res.continuidade ?? prev.continuidade,
+        synthesis: res.synthesis || res.consciencia || prev.synthesis,
       }))
-      toast({ description: 'Síntese gerada com sucesso!' })
-    } catch (e) {
+
+      setLastProcessedSuccess(true)
+      toast({
+        title: 'Transcrição processada com sucesso!',
+        description: 'Campos preenchidos pela IA. Revise e ajuste antes de salvar.',
+      })
+    } catch (e: any) {
       console.error(e)
-      toast({ description: 'Erro ao conectar com IA.', variant: 'destructive' })
+      const msg = e?.message || 'Falha ao conectar com o agente de IA. Tente novamente.'
+      setFileError(msg)
+      toast({
+        title: 'Erro no processamento',
+        description: msg,
+        variant: 'destructive',
+      })
     } finally {
-      setAiLoading(false)
+      setProcessingTranscription(false)
     }
   }
 
@@ -251,7 +317,7 @@ export default function ConversationForm() {
       const payload: any = {
         ...formData,
         participant_id: selectedParticipantId,
-        date: new Date(formData.date).toISOString(),
+        date: formData.date ? new Date(formData.date).toISOString() : new Date().toISOString(),
       }
       if (selectedFile) {
         payload.transcricao_file = selectedFile
@@ -277,322 +343,529 @@ export default function ConversationForm() {
   }
 
   return (
-    <div className="max-w-6xl mx-auto flex flex-col lg:flex-row gap-6">
-      <div className="flex-1 space-y-6">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
-              <ArrowLeft className="w-5 h-5" />
-            </Button>
-            <h1 className="text-2xl font-serif font-bold">
+    <div className="max-w-6xl mx-auto space-y-6 pb-12">
+      {/* Top Header */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
+            <ArrowLeft className="w-5 h-5" />
+          </Button>
+          <div>
+            <h1 className="text-2xl sm:text-3xl font-serif font-bold text-gray-900">
               {isNew ? 'Nova Conversa' : 'Editar Conversa'}
             </h1>
+            <p className="text-sm text-muted-foreground">
+              Preencha os campos da metodologia Prosa & 3R ou use a transcrição com IA.
+            </p>
           </div>
-          <Button onClick={handleSave} disabled={loading}>
+        </div>
+        <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
+          <Button variant="outline" onClick={() => navigate(-1)} disabled={loading}>
+            Cancelar
+          </Button>
+          <Button
+            onClick={handleSave}
+            disabled={loading}
+            className="bg-primary hover:bg-primary/90"
+          >
             {loading ? (
               <Loader2 className="w-4 h-4 mr-2 animate-spin" />
             ) : (
               <Save className="w-4 h-4 mr-2" />
             )}
-            Salvar
+            Salvar Conversa
           </Button>
         </div>
+      </div>
 
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-lg flex items-center gap-2">
-              <User className="w-5 h-5 text-primary" /> Informações Gerais
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
+      {/* Main Section 1: Informações Gerais */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-lg flex items-center gap-2">
+            <User className="w-5 h-5 text-primary" /> Informações Gerais
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label className="font-semibold">Participante *</Label>
+            <Select
+              value={selectedParticipantId}
+              onValueChange={(val) => setSelectedParticipantId(val)}
+              disabled={!isNew && !!convId}
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue
+                  placeholder={
+                    loadingParticipants ? 'Carregando participantes...' : 'Selecione o participante'
+                  }
+                />
+              </SelectTrigger>
+              <SelectContent>
+                {participantsList.map((p) => (
+                  <SelectItem key={p.id} value={p.id}>
+                    <span className="font-medium">{p.name}</span>
+                    {p.company ? ` (${p.company}${p.role ? ` - ${p.role}` : ''})` : ''}
+                    {p.expand?.program_id?.name ? ` • ${p.expand.program_id.name}` : ''}
+                  </SelectItem>
+                ))}
+                {participantsList.length === 0 && !loadingParticipants && (
+                  <SelectItem value="_empty" disabled>
+                    Nenhum participante encontrado
+                  </SelectItem>
+                )}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
             <div className="space-y-2">
-              <Label className="font-semibold">Participante *</Label>
-              <Select
-                value={selectedParticipantId}
-                onValueChange={(val) => setSelectedParticipantId(val)}
-                disabled={!isNew && !!convId}
-              >
-                <SelectTrigger className="w-full">
-                  <SelectValue
-                    placeholder={
-                      loadingParticipants
-                        ? 'Carregando participantes...'
-                        : 'Selecione o participante'
-                    }
-                  />
+              <Label>Data da Conversa</Label>
+              <Input
+                type="date"
+                value={formData.date}
+                onChange={(e) => handleChange('date', e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Duração (minutos)</Label>
+              <Input
+                type="number"
+                min={5}
+                max={480}
+                value={formData.duration}
+                onChange={(e) => handleChange('duration', Number(e.target.value))}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label>Formato</Label>
+              <Select value={formData.format} onValueChange={(v) => handleChange('format', v)}>
+                <SelectTrigger>
+                  <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {participantsList.map((p) => (
-                    <SelectItem key={p.id} value={p.id}>
-                      <span className="font-medium">{p.name}</span>
-                      {p.company ? ` (${p.company}${p.role ? ` - ${p.role}` : ''})` : ''}
-                      {p.expand?.program_id?.name ? ` • ${p.expand.program_id.name}` : ''}
-                    </SelectItem>
-                  ))}
-                  {participantsList.length === 0 && !loadingParticipants && (
-                    <SelectItem value="_empty" disabled>
-                      Nenhum participante encontrado
-                    </SelectItem>
-                  )}
+                  <SelectItem value="video">Vídeo (Google Meet, Zoom, etc.)</SelectItem>
+                  <SelectItem value="presencial">Presencial</SelectItem>
+                  <SelectItem value="telefone">Telefone</SelectItem>
                 </SelectContent>
               </Select>
             </div>
+          </div>
+        </CardContent>
+      </Card>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
-              <div className="space-y-2">
-                <Label>Data</Label>
-                <Input
-                  type="date"
-                  value={formData.date}
-                  onChange={(e) => handleChange('date', e.target.value)}
-                />
+      {/* Main Section 2: Transcrição e Preenchimento Automático por IA */}
+      <Card className="border-amber-300 bg-gradient-to-br from-amber-50/50 via-white to-amber-50/30 shadow-sm">
+        <CardHeader className="pb-3 border-b border-amber-100">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <div className="p-2 rounded-lg bg-amber-500/10 text-amber-700">
+                <Sparkles className="w-5 h-5 text-amber-600" />
               </div>
-              <div className="space-y-2">
-                <Label>Duração (min)</Label>
-                <Input
-                  type="number"
-                  value={formData.duration}
-                  onChange={(e) => handleChange('duration', Number(e.target.value))}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label>Formato</Label>
-                <Select value={formData.format} onValueChange={(v) => handleChange('format', v)}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="presencial">Presencial</SelectItem>
-                    <SelectItem value="video">Vídeo</SelectItem>
-                    <SelectItem value="telefone">Telefone</SelectItem>
-                  </SelectContent>
-                </Select>
+              <div>
+                <CardTitle className="text-lg text-amber-950 flex items-center gap-2">
+                  Transcrição da Conversa & Preenchimento com IA
+                  <Badge
+                    variant="outline"
+                    className="border-amber-400 bg-amber-100 text-amber-800 text-xs"
+                  >
+                    jornada-assistente
+                  </Badge>
+                </CardTitle>
+                <CardDescription className="text-amber-900/70">
+                  Cole a transcrição do Google Meet ou anexe um arquivo (.txt ou .docx) para
+                  preencher automaticamente os campos da metodologia.
+                </CardDescription>
               </div>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4 pt-4">
+          {lastProcessedSuccess && (
+            <Alert className="border-green-200 bg-green-50/80 text-green-900">
+              <CheckCircle2 className="h-4 w-4 text-green-600" />
+              <AlertTitle className="font-semibold text-green-900">
+                Campos preenchidos pela IA
+              </AlertTitle>
+              <AlertDescription className="text-green-800 text-sm">
+                A IA analisou a transcrição e estruturou os campos abaixo (Revelação, Significado,
+                Experimentação, Incorporação, 3R e Índice). Você pode revisar e ajustar livremente
+                antes de salvar.
+              </AlertDescription>
+            </Alert>
+          )}
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">Prosa</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label className="text-primary font-bold">
-                Revelação: O que o participante escutou e acolheu?
-              </Label>
-              <Textarea
-                placeholder="O que o participante passou a perceber?"
-                rows={3}
-                value={formData.consciencia}
-                onChange={(e) => handleChange('consciencia', e.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label className="text-primary font-bold">
-                Significação: O que passou a fazer sentido para ele?
-              </Label>
-              <Textarea
-                placeholder="Que decisão ou posicionamento surgiu?"
-                rows={3}
-                value={formData.escolha}
-                onChange={(e) => handleChange('escolha', e.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label className="text-amber-600 font-bold">
-                Experimentação: O que ele já tentou fazer?
-              </Label>
-              <Textarea
-                placeholder="O que foi feito de concreto?"
-                rows={3}
-                value={formData.realizacao}
-                onChange={(e) => handleChange('realizacao', e.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label className="text-amber-600 font-bold">
-                Incorporação: O que se tornou natural?
-              </Label>
-              <Textarea
-                placeholder="O que isso produziu no negócio/cultura?"
-                rows={3}
-                value={formData.impacto}
-                onChange={(e) => handleChange('impacto', e.target.value)}
-              />
-            </div>
-          </CardContent>
-        </Card>
+          {fileError && (
+            <Alert variant="destructive" className="bg-red-50 text-red-900 border-red-200">
+              <AlertCircle className="h-4 w-4 text-red-600" />
+              <AlertTitle>Atenção</AlertTitle>
+              <AlertDescription className="text-sm">{fileError}</AlertDescription>
+            </Alert>
+          )}
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">3R</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label className="font-bold">Realizações</Label>
-              <Textarea
-                placeholder="O que foi realizado?"
-                rows={3}
-                value={formData.realizacoes}
-                onChange={(e) => handleChange('realizacoes', e.target.value)}
-              />
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <Label className="font-semibold flex items-center gap-2 text-stone-800">
+                <FileText className="w-4 h-4 text-amber-600" /> Colar Transcrição do Google Meet
+              </Label>
+              {transcriptionText && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setTranscriptionText('')}
+                  className="h-7 text-xs text-muted-foreground hover:text-stone-900"
+                >
+                  <RotateCcw className="w-3 h-3 mr-1" /> Limpar texto
+                </Button>
+              )}
             </div>
-            <div className="space-y-2">
-              <Label className="font-bold">Resultados</Label>
-              <Textarea
-                placeholder="Quais os resultados obtidos?"
-                rows={3}
-                value={formData.resultados}
-                onChange={(e) => handleChange('resultados', e.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label className="font-bold">Região de Lucro</Label>
-              <Textarea
-                placeholder="Qual a região de lucro identificada?"
-                rows={3}
-                value={formData.regiao_de_lucro}
-                onChange={(e) => handleChange('regiao_de_lucro', e.target.value)}
-              />
-            </div>
-          </CardContent>
-        </Card>
+            <Textarea
+              placeholder="Cole aqui o texto completo da transcrição da reunião do Google Meet ou anotações detalhadas...
+Exemplo:
+00:01 Educador: Olá, como foram os testes da metodologia?
+00:15 Participante: Percebi que a equipe precisava de clareza nas metas semanais. Começamos a realizar alinhamentos rápidos nas terças e o engajamento aumentou..."
+              rows={6}
+              value={transcriptionText}
+              onChange={(e) => {
+                setTranscriptionText(e.target.value)
+                if (fileError) setFileError('')
+              }}
+              className="font-mono text-xs sm:text-sm bg-white"
+            />
+          </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">Índice de Percepção de Progresso</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <p className="text-sm text-muted-foreground">
-              Peça ao participante para avaliar seu próprio progresso de 0 a 10.
-            </p>
-            <div className="flex items-center gap-4">
-              <Slider
-                min={0}
-                max={10}
-                step={1}
-                value={[formData.self_perception_index]}
-                onValueChange={(v) => handleChange('self_perception_index', v[0])}
-                className="flex-1"
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+            <div className="space-y-2">
+              <Label className="text-xs font-semibold text-stone-700 flex items-center gap-1.5">
+                <FileUp className="w-3.5 h-3.5 text-amber-600" /> Ou enviar arquivo (.txt ou .docx)
+              </Label>
+              <Input
+                ref={fileInputRef}
+                type="file"
+                accept=".txt,.docx"
+                onChange={handleFileChange}
+                className="bg-white file:bg-amber-50 file:text-amber-800 file:border-0 file:rounded-md file:text-xs file:font-semibold hover:file:bg-amber-100 cursor-pointer"
               />
-              <Badge variant="secondary" className="text-lg font-bold min-w-[3rem] justify-center">
-                {formData.self_perception_index}
+              <p className="text-xs text-muted-foreground">
+                Arquivos suportados: <strong>.txt</strong> e <strong>.docx</strong> (limite de
+                10MB).
+              </p>
+
+              {existingFile && !selectedFile && (
+                <div className="flex items-center gap-2 text-xs text-muted-foreground bg-stone-50 p-2 rounded border">
+                  <FileText className="w-4 h-4 text-amber-600 shrink-0" />
+                  <span className="truncate">Arquivo salvo anteriormente: {existingFile}</span>
+                </div>
+              )}
+
+              {selectedFile && (
+                <div className="flex items-center justify-between p-2 rounded-md bg-amber-50/80 border border-amber-200 text-xs">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <FileText className="w-4 h-4 text-amber-700 shrink-0" />
+                    <span className="font-medium text-amber-900 truncate">{selectedFile.name}</span>
+                    <span className="text-muted-foreground shrink-0">
+                      ({Math.round(selectedFile.size / 1024)} KB)
+                    </span>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={clearFile}
+                    className="h-6 w-6 p-0 text-amber-800 hover:bg-amber-200"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </Button>
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-col justify-end">
+              <Button
+                onClick={handleProcessTranscription}
+                disabled={processingTranscription || (!transcriptionText.trim() && !selectedFile)}
+                className="w-full h-11 bg-amber-600 hover:bg-amber-700 text-white font-semibold shadow-sm transition-all"
+              >
+                {processingTranscription ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    Processando transcrição com IA...
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="w-4 h-4 mr-2" />
+                    Processar com IA & Preencher Campos
+                  </>
+                )}
+              </Button>
+              <p className="text-[11px] text-muted-foreground text-center mt-1.5">
+                O assistente identificará Revelação, Significado, 3R, Progresso e Próximos Passos.
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Main Section 3: Metodologia Prosa */}
+      <Card>
+        <CardHeader className="pb-3 border-b">
+          <CardTitle className="text-lg flex items-center justify-between">
+            <span>Metodologia Prosa</span>
+            <Badge variant="secondary" className="text-xs">
+              Campos Editáveis
+            </Badge>
+          </CardTitle>
+          <CardDescription>
+            Estrutura da conversa nos 4 pilares de acolhimento e transformação do participante.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-5 pt-4">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <Label className="text-primary font-bold flex items-center gap-1.5">
+                Revelação
+                <span className="text-xs font-normal text-muted-foreground">
+                  — O que o participante escutou e acolheu?
+                </span>
+              </Label>
+            </div>
+            <Textarea
+              placeholder="Descreva o que o participante passou a perceber, acolheu ou tomou consciência durante a conversa..."
+              rows={3}
+              value={formData.consciencia}
+              onChange={(e) => handleChange('consciencia', e.target.value)}
+            />
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <Label className="text-primary font-bold flex items-center gap-1.5">
+                Significado
+                <span className="text-xs font-normal text-muted-foreground">
+                  — O que passou a fazer sentido para ele?
+                </span>
+              </Label>
+            </div>
+            <Textarea
+              placeholder="Que decisão, ressignificação ou novo posicionamento surgiu para ele?"
+              rows={3}
+              value={formData.escolha}
+              onChange={(e) => handleChange('escolha', e.target.value)}
+            />
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <Label className="text-amber-700 font-bold flex items-center gap-1.5">
+                Experimentação
+                <span className="text-xs font-normal text-muted-foreground">
+                  — O que ele já tentou fazer?
+                </span>
+              </Label>
+            </div>
+            <Textarea
+              placeholder="O que foi feito ou testado de concreto na prática?"
+              rows={3}
+              value={formData.realizacao}
+              onChange={(e) => handleChange('realizacao', e.target.value)}
+            />
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <Label className="text-amber-700 font-bold flex items-center gap-1.5">
+                Incorporação
+                <span className="text-xs font-normal text-muted-foreground">
+                  — O que se tornou natural?
+                </span>
+              </Label>
+            </div>
+            <Textarea
+              placeholder="O que passou a ser rotina orgânica e o que isso produziu no negócio ou na cultura?"
+              rows={3}
+              value={formData.impacto}
+              onChange={(e) => handleChange('impacto', e.target.value)}
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Main Section 4: Metodologia 3R */}
+      <Card>
+        <CardHeader className="pb-3 border-b">
+          <CardTitle className="text-lg flex items-center justify-between">
+            <span>Metodologia 3R</span>
+            <Badge variant="secondary" className="text-xs">
+              Campos Editáveis
+            </Badge>
+          </CardTitle>
+          <CardDescription>
+            Realizações tangíveis, resultados mensurados e região de lucro gerada.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-5 pt-4">
+          <div className="space-y-2">
+            <Label className="font-bold flex items-center gap-1.5">
+              Realizações (3R)
+              <span className="text-xs font-normal text-muted-foreground">
+                — O que foi concretamente realizado?
+              </span>
+            </Label>
+            <Textarea
+              placeholder="Liste as realizações, entregas e conquistas do período..."
+              rows={3}
+              value={formData.realizacoes}
+              onChange={(e) => handleChange('realizacoes', e.target.value)}
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label className="font-bold flex items-center gap-1.5">
+              Resultados (3R)
+              <span className="text-xs font-normal text-muted-foreground">
+                — Quais os resultados obtidos?
+              </span>
+            </Label>
+            <Textarea
+              placeholder="Quais foram os impactos quantitativos ou qualitativos alcançados?"
+              rows={3}
+              value={formData.resultados}
+              onChange={(e) => handleChange('resultados', e.target.value)}
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label className="font-bold flex items-center gap-1.5">
+              Região de Lucro (3R)
+              <span className="text-xs font-normal text-muted-foreground">
+                — Qual a região de lucro identificada?
+              </span>
+            </Label>
+            <Textarea
+              placeholder="Onde está a maior geração de valor e retorno estratégico/financeiro?"
+              rows={3}
+              value={formData.regiao_de_lucro}
+              onChange={(e) => handleChange('regiao_de_lucro', e.target.value)}
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Main Section 5: Índice de Percepção de Progresso */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-lg flex items-center gap-2">
+            Índice de Percepção de Progresso
+            <Badge variant="outline" className="text-xs font-mono">
+              0 a 10
+            </Badge>
+          </CardTitle>
+          <CardDescription>
+            Avaliação do participante sobre o seu próprio avanço na jornada (ou estimativa do
+            educador).
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex items-center gap-4">
+            <Slider
+              min={0}
+              max={10}
+              step={1}
+              value={[formData.self_perception_index]}
+              onValueChange={(v) => handleChange('self_perception_index', v[0])}
+              className="flex-1 cursor-pointer"
+            />
+            <div className="flex flex-col items-center">
+              <Badge
+                variant="default"
+                className="text-lg font-bold min-w-[3.5rem] justify-center py-1 bg-primary"
+              >
+                {formData.self_perception_index} / 10
               </Badge>
             </div>
-          </CardContent>
-        </Card>
+          </div>
+          <div className="flex justify-between text-xs text-muted-foreground px-1">
+            <span>0 - Sem progresso perceptível</span>
+            <span>5 - Progresso moderado / em testes</span>
+            <span>10 - Transformação consolidada</span>
+          </div>
+        </CardContent>
+      </Card>
 
+      {/* Main Section 6: Síntese e Continuidade */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <Card>
-          <CardHeader>
-            <CardTitle className="text-lg">Continuidade</CardTitle>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-lg">Síntese Geral</CardTitle>
+            <CardDescription>Resumo executivo da conversa em 2 a 3 frases.</CardDescription>
           </CardHeader>
           <CardContent>
             <Textarea
-              placeholder="Qual o próximo passo?"
-              rows={3}
+              placeholder="Resumo geral dos pontos mais marcantes da conversa..."
+              rows={4}
+              value={formData.synthesis}
+              onChange={(e) => handleChange('synthesis', e.target.value)}
+            />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-lg">Continuidade & Próximos Passos</CardTitle>
+            <CardDescription>
+              Compromissos e ações combinadas para o próximo encontro.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Textarea
+              placeholder="Quais os próximos passos, desafios e compromissos acordados?"
+              rows={4}
               value={formData.continuidade}
               onChange={(e) => handleChange('continuidade', e.target.value)}
             />
           </CardContent>
         </Card>
-
-        <Card className="border-red-200 bg-red-50/30">
-          <CardHeader>
-            <CardTitle className="text-lg text-red-800">Anotações Confidenciais</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <Textarea
-              placeholder="Visível apenas para você. Não entra nos relatórios executivos."
-              rows={4}
-              value={formData.confidential_notes}
-              onChange={(e) => handleChange('confidential_notes', e.target.value)}
-            />
-            <div className="space-y-3 pt-4 border-t">
-              <Label className="font-medium">Enviar transcrição de reunião</Label>
-              <p className="text-xs text-muted-foreground">
-                Aceita .txt, .pdf ou .docx (máx. 10MB). A IA extrairá pontos-chave para preencher os
-                campos.
-              </p>
-              <Input
-                ref={fileInputRef}
-                type="file"
-                accept=".txt,.pdf,.docx"
-                onChange={handleFileChange}
-              />
-              {fileError && <p className="text-sm text-red-500">{fileError}</p>}
-              {existingFile && !selectedFile && (
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <FileText className="w-4 h-4 shrink-0" />
-                  <span className="truncate">Arquivo atual: {existingFile}</span>
-                </div>
-              )}
-              {selectedFile && (
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <FileText className="w-4 h-4 shrink-0 text-muted-foreground" />
-                    <span className="text-sm truncate">{selectedFile.name}</span>
-                  </div>
-                  <div className="flex gap-2 shrink-0">
-                    <Button variant="ghost" size="sm" onClick={clearFile}>
-                      <X className="w-4 h-4" />
-                    </Button>
-                    <Button
-                      onClick={handleProcessTranscription}
-                      disabled={processingTranscription}
-                      size="sm"
-                      className="bg-amber-500 hover:bg-amber-600 text-white"
-                    >
-                      {processingTranscription ? (
-                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      ) : (
-                        <Sparkles className="w-4 h-4 mr-2" />
-                      )}
-                      Processar Transcrição com IA
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </div>
-          </CardContent>
-        </Card>
       </div>
 
-      <div className="w-full lg:w-80 shrink-0">
-        <div className="sticky top-6">
-          <Card className="border-amber-200 shadow-lg">
-            <CardHeader className="bg-amber-50 rounded-t-xl pb-4">
-              <CardTitle className="text-lg flex items-center gap-2 text-amber-800">
-                <Sparkles className="w-5 h-5 text-amber-600" />
-                Sintetizar com IA
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="pt-4 space-y-4">
-              <p className="text-sm text-muted-foreground">
-                Cole aqui suas anotações brutas ou transcrição. O Assistente Metanoia irá preencher
-                os campos automaticamente.
-              </p>
-              <Textarea
-                placeholder="Ex: Falamos sobre o problema da equipe de vendas. Ele percebeu que não tem dado feedback. Decidiu fazer reuniões semanais..."
-                rows={10}
-                className="resize-none"
-                value={rawNotes}
-                onChange={(e) => setRawNotes(e.target.value)}
-              />
-              <Button
-                className="w-full bg-amber-500 hover:bg-amber-600 text-white"
-                onClick={handleSynthesize}
-                disabled={aiLoading || !rawNotes}
-              >
-                {aiLoading ? (
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                ) : (
-                  <Sparkles className="w-4 h-4 mr-2" />
-                )}
-                Estruturar Campos
-              </Button>
-            </CardContent>
-          </Card>
+      {/* Main Section 7: Anotações Confidenciais */}
+      <Card className="border-red-200 bg-red-50/20">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-lg text-red-900 flex items-center gap-2">
+            Anotações Confidenciais do Educador
+          </CardTitle>
+          <CardDescription className="text-red-900/70">
+            Visível apenas para você. Não entra nos relatórios executivos compartilhados com a
+            organização.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <Textarea
+            placeholder="Observações de bastidores, sensibilidade comportamental ou detalhes confidenciais..."
+            rows={4}
+            value={formData.confidential_notes}
+            onChange={(e) => handleChange('confidential_notes', e.target.value)}
+            className="bg-white"
+          />
+        </CardContent>
+      </Card>
+
+      {/* Bottom Floating/Fixed Action Bar */}
+      <div className="flex items-center justify-between pt-4 border-t">
+        <Button variant="outline" onClick={() => navigate(-1)} disabled={loading}>
+          <ArrowLeft className="w-4 h-4 mr-2" /> Voltar
+        </Button>
+        <div className="flex items-center gap-3">
+          <Button
+            onClick={handleSave}
+            disabled={loading}
+            size="lg"
+            className="bg-primary hover:bg-primary/90 px-8 font-semibold shadow"
+          >
+            {loading ? (
+              <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+            ) : (
+              <Save className="w-5 h-5 mr-2" />
+            )}
+            Salvar Conversa
+          </Button>
         </div>
       </div>
     </div>
