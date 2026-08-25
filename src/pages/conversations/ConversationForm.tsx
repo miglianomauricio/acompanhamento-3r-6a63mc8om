@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import pb from '@/lib/pocketbase/client'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -13,7 +13,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Sparkles, Save, ArrowLeft, Loader2, FileText, X } from 'lucide-react'
+import { Sparkles, Save, ArrowLeft, Loader2, FileText, X, User } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { Slider } from '@/components/ui/slider'
 import { Badge } from '@/components/ui/badge'
@@ -41,12 +41,22 @@ async function extractFileText(file: File): Promise<string> {
 
 export default function ConversationForm() {
   const { id } = useParams()
-  const isNew = window.location.pathname.includes('/new')
-  const participantId = isNew ? id : null
-  const convId = isNew ? null : id
+  const location = useLocation()
   const navigate = useNavigate()
   const { toast } = useToast()
   const fileInputRef = useRef<HTMLInputElement>(null)
+
+  // Determine if this is a new conversation: /conversations/new or /participants/:id/conversations/new
+  const isParticipantNew =
+    location.pathname.includes('/participants/') && location.pathname.includes('/conversations/new')
+  const isGenericNew = location.pathname === '/conversations/new'
+  const isNew = isParticipantNew || isGenericNew
+  const urlParticipantId = isParticipantNew ? id : null
+  const convId = isNew ? null : id
+
+  const [selectedParticipantId, setSelectedParticipantId] = useState<string>(urlParticipantId || '')
+  const [participantsList, setParticipantsList] = useState<any[]>([])
+  const [loadingParticipants, setLoadingParticipants] = useState(false)
 
   const [loading, setLoading] = useState(false)
   const [aiLoading, setAiLoading] = useState(false)
@@ -73,11 +83,37 @@ export default function ConversationForm() {
     regiao_de_lucro: '',
   })
 
+  // Load participants list for selector
+  useEffect(() => {
+    setLoadingParticipants(true)
+    pb.collection('participants')
+      .getFullList({
+        sort: 'name',
+        expand: 'program_id',
+      })
+      .then((records) => {
+        setParticipantsList(records)
+      })
+      .catch((err) => {
+        console.error('Error loading participants', err)
+      })
+      .finally(() => {
+        setLoadingParticipants(false)
+      })
+  }, [])
+
+  useEffect(() => {
+    if (urlParticipantId) {
+      setSelectedParticipantId(urlParticipantId)
+    }
+  }, [urlParticipantId])
+
   useEffect(() => {
     if (!isNew && convId) {
       pb.collection('conversations')
-        .getOne(convId)
+        .getOne(convId, { expand: 'participant_id' })
         .then((data) => {
+          setSelectedParticipantId(data.participant_id || '')
           setFormData({
             date: data.date ? data.date.split('T')[0] : '',
             duration: data.duration || 60,
@@ -204,23 +240,29 @@ export default function ConversationForm() {
   }
 
   const handleSave = async () => {
+    if (!selectedParticipantId) {
+      return toast({
+        description: 'Selecione um participante antes de salvar a conversa.',
+        variant: 'destructive',
+      })
+    }
     setLoading(true)
     try {
       const payload: any = {
         ...formData,
+        participant_id: selectedParticipantId,
         date: new Date(formData.date).toISOString(),
       }
       if (selectedFile) {
         payload.transcricao_file = selectedFile
       }
-      if (isNew && participantId) {
+      if (isNew) {
         await pb.collection('conversations').create({
           ...payload,
-          participant_id: participantId,
           is_draft: false,
           is_authorized: true,
         })
-        navigate(`/participants/${participantId}`)
+        navigate(`/participants/${selectedParticipantId}`)
       } else if (convId) {
         await pb.collection('conversations').update(convId, payload)
         navigate(-1)
@@ -257,35 +299,75 @@ export default function ConversationForm() {
         </div>
 
         <Card>
-          <CardContent className="pt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-lg flex items-center gap-2">
+              <User className="w-5 h-5 text-primary" /> Informações Gerais
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4">
             <div className="space-y-2">
-              <Label>Data</Label>
-              <Input
-                type="date"
-                value={formData.date}
-                onChange={(e) => handleChange('date', e.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Duração (min)</Label>
-              <Input
-                type="number"
-                value={formData.duration}
-                onChange={(e) => handleChange('duration', Number(e.target.value))}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Formato</Label>
-              <Select value={formData.format} onValueChange={(v) => handleChange('format', v)}>
-                <SelectTrigger>
-                  <SelectValue />
+              <Label className="font-semibold">Participante *</Label>
+              <Select
+                value={selectedParticipantId}
+                onValueChange={(val) => setSelectedParticipantId(val)}
+                disabled={!isNew && !!convId}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue
+                    placeholder={
+                      loadingParticipants
+                        ? 'Carregando participantes...'
+                        : 'Selecione o participante'
+                    }
+                  />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="presencial">Presencial</SelectItem>
-                  <SelectItem value="video">Vídeo</SelectItem>
-                  <SelectItem value="telefone">Telefone</SelectItem>
+                  {participantsList.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      <span className="font-medium">{p.name}</span>
+                      {p.company ? ` (${p.company}${p.role ? ` - ${p.role}` : ''})` : ''}
+                      {p.expand?.program_id?.name ? ` • ${p.expand.program_id.name}` : ''}
+                    </SelectItem>
+                  ))}
+                  {participantsList.length === 0 && !loadingParticipants && (
+                    <SelectItem value="_empty" disabled>
+                      Nenhum participante encontrado
+                    </SelectItem>
+                  )}
                 </SelectContent>
               </Select>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+              <div className="space-y-2">
+                <Label>Data</Label>
+                <Input
+                  type="date"
+                  value={formData.date}
+                  onChange={(e) => handleChange('date', e.target.value)}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Duração (min)</Label>
+                <Input
+                  type="number"
+                  value={formData.duration}
+                  onChange={(e) => handleChange('duration', Number(e.target.value))}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Formato</Label>
+                <Select value={formData.format} onValueChange={(v) => handleChange('format', v)}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="presencial">Presencial</SelectItem>
+                    <SelectItem value="video">Vídeo</SelectItem>
+                    <SelectItem value="telefone">Telefone</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
           </CardContent>
         </Card>

@@ -18,7 +18,19 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
-import { Plus, Calendar, Clock, MapPin, CheckCircle, Trash2, Loader2 } from 'lucide-react'
+import {
+  Plus,
+  Calendar,
+  Clock,
+  MapPin,
+  CheckCircle,
+  Trash2,
+  Loader2,
+  Pencil,
+  Mail,
+  Phone,
+  Cake,
+} from 'lucide-react'
 import { format } from 'date-fns'
 import { CalendarExport } from '@/components/CalendarExport'
 import { DeleteConfirmationDialog } from '@/components/DeleteConfirmationDialog'
@@ -109,11 +121,37 @@ export default function ParticipantDetail() {
           <div>
             <h1 className="text-3xl font-serif font-bold text-gray-900">{participant.name}</h1>
             <p className="text-muted-foreground">
-              {participant.role} na {participant.company}
+              {participant.role || 'Participante'}
+              {participant.company ? ` na ${participant.company}` : ''}
             </p>
+            <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground mt-2">
+              {participant.birth_date && (
+                <span className="flex items-center gap-1">
+                  <Cake className="w-3.5 h-3.5 text-primary" />
+                  {format(new Date(participant.birth_date), 'dd/MM/yyyy')}
+                </span>
+              )}
+              {participant.celular && (
+                <span className="flex items-center gap-1">
+                  <Phone className="w-3.5 h-3.5 text-primary" />
+                  {participant.celular}
+                </span>
+              )}
+              {participant.email && (
+                <span className="flex items-center gap-1">
+                  <Mail className="w-3.5 h-3.5 text-primary" />
+                  {participant.email}
+                </span>
+              )}
+            </div>
           </div>
         </div>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
+          <Button variant="outline" asChild>
+            <Link to={`/participants/${id}/edit`}>
+              <Pencil className="w-4 h-4 mr-2" /> Editar
+            </Link>
+          </Button>
           <AlertDialog>
             <AlertDialogTrigger asChild>
               <Button variant="outline" className="text-red-600 border-red-300 hover:bg-red-50">

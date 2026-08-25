@@ -35,6 +35,9 @@ export default function ParticipantForm() {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [formData, setFormData] = useState({
     name: '',
+    birth_date: '',
+    celular: '',
+    email: '',
     company: '',
     role: '',
     program_id: '',
@@ -58,6 +61,9 @@ export default function ParticipantForm() {
         .then((data) => {
           setFormData({
             name: data.name || '',
+            birth_date: data.birth_date ? data.birth_date.split('T')[0] : '',
+            celular: data.celular || '',
+            email: data.email || '',
             company: data.company || '',
             role: data.role || '',
             program_id: data.program_id || '',
@@ -97,6 +103,13 @@ export default function ParticipantForm() {
     try {
       const fd = new FormData()
       fd.append('name', formData.name)
+      if (formData.birth_date) {
+        fd.append('birth_date', new Date(formData.birth_date).toISOString())
+      } else {
+        fd.append('birth_date', '')
+      }
+      fd.append('celular', formData.celular)
+      fd.append('email', formData.email)
       fd.append('company', formData.company)
       fd.append('role', formData.role)
       fd.append('program_id', formData.program_id)
@@ -105,6 +118,8 @@ export default function ParticipantForm() {
       fd.append('periodicity_days', String(formData.periodicity_days))
       if (formData.next_date) {
         fd.append('next_date', new Date(formData.next_date).toISOString())
+      } else {
+        fd.append('next_date', '')
       }
       fd.append('goals', formData.goals)
       if (avatarFile) {
@@ -186,17 +201,55 @@ export default function ParticipantForm() {
             />
             {fieldErrors.name && <p className="text-sm text-red-500">{fieldErrors.name}</p>}
           </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="space-y-2">
+              <Label>Data de Nascimento</Label>
+              <Input
+                type="date"
+                value={formData.birth_date}
+                onChange={(e) => handleChange('birth_date', e.target.value)}
+              />
+              {fieldErrors.birth_date && (
+                <p className="text-sm text-red-500">{fieldErrors.birth_date}</p>
+              )}
+            </div>
+            <div className="space-y-2">
+              <Label>Número do Celular</Label>
+              <Input
+                type="tel"
+                value={formData.celular}
+                onChange={(e) => handleChange('celular', e.target.value)}
+                placeholder="(00) 00000-0000"
+              />
+              {fieldErrors.celular && <p className="text-sm text-red-500">{fieldErrors.celular}</p>}
+            </div>
+            <div className="space-y-2">
+              <Label>E-mail</Label>
+              <Input
+                type="email"
+                value={formData.email}
+                onChange={(e) => handleChange('email', e.target.value)}
+                placeholder="participante@exemplo.com"
+              />
+              {fieldErrors.email && <p className="text-sm text-red-500">{fieldErrors.email}</p>}
+            </div>
+          </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label>Empresa</Label>
               <Input
                 value={formData.company}
                 onChange={(e) => handleChange('company', e.target.value)}
+                placeholder="Nome da empresa"
               />
             </div>
             <div className="space-y-2">
               <Label>Cargo</Label>
-              <Input value={formData.role} onChange={(e) => handleChange('role', e.target.value)} />
+              <Input
+                value={formData.role}
+                onChange={(e) => handleChange('role', e.target.value)}
+                placeholder="Cargo ou função"
+              />
             </div>
           </div>
           <div className="space-y-2">
