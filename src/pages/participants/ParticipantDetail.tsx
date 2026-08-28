@@ -46,7 +46,9 @@ import { getPrograms } from '@/services/programs'
 import { isMetanoiaProgram } from '@/lib/program-utils'
 import { ProgramName } from '@/components/ProgramName'
 import { extractFieldErrors, getErrorMessage, type FieldErrors } from '@/lib/pocketbase/errors'
-import { canDeleteParticipant } from '@/lib/delete-permissions'
+import { canDeleteParticipant, canEditParticipant } from '@/lib/delete-permissions'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Lock } from 'lucide-react'
 
 export default function ParticipantDetail() {
   const { id } = useParams()
@@ -78,6 +80,8 @@ export default function ParticipantDetail() {
     next_date: '',
     goals: '',
   })
+
+  const isEditable = canEditParticipant(user, participant, educatorProgramIds)
 
   useEffect(() => {
     getPrograms()
@@ -280,16 +284,33 @@ export default function ParticipantDetail() {
             </AlertDialog>
           )}
 
-          <Button onClick={handleSave} disabled={saving} className="bg-primary hover:bg-primary/90">
-            {saving ? (
-              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-            ) : (
-              <Save className="w-4 h-4 mr-2" />
-            )}
-            Salvar Alterações
-          </Button>
+          {isEditable && (
+            <Button
+              onClick={handleSave}
+              disabled={saving}
+              className="bg-primary hover:bg-primary/90"
+            >
+              {saving ? (
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              ) : (
+                <Save className="w-4 h-4 mr-2" />
+              )}
+              Salvar Alterações
+            </Button>
+          )}
         </div>
       </div>
+
+      {!isEditable && user?.role === 'educador' && (
+        <Alert className="border-amber-200 bg-amber-50/80 text-amber-900">
+          <Lock className="h-4 w-4 text-amber-700" />
+          <AlertTitle className="font-semibold text-amber-900">Modo de Apenas Leitura</AlertTitle>
+          <AlertDescription className="text-amber-800 text-sm">
+            Como educador, você tem permissão para visualizar o cadastro deste cliente. A edição é
+            permitida apenas para participantes dos programas em que você está vinculado.
+          </AlertDescription>
+        </Alert>
+      )}
 
       {/* Card 1: Foto e Identificação */}
       <Card>
@@ -323,15 +344,17 @@ export default function ParticipantDetail() {
                 onChange={handleAvatarChange}
                 className="hidden"
               />
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <Upload className="w-4 h-4 mr-2" />
-                {avatarPreview ? 'Trocar foto' : 'Adicionar foto'}
-              </Button>
+              {isEditable && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <Upload className="w-4 h-4 mr-2" />
+                  {avatarPreview ? 'Trocar foto' : 'Adicionar foto'}
+                </Button>
+              )}
             </div>
             {fieldErrors.avatar && <p className="text-sm text-red-500">{fieldErrors.avatar}</p>}
           </div>
@@ -339,6 +362,7 @@ export default function ParticipantDetail() {
           <div className="space-y-2">
             <Label>Nome Completo *</Label>
             <Input
+              disabled={!isEditable}
               value={formData.name}
               onChange={(e) => handleChange('name', e.target.value)}
               placeholder="Nome do participante"
@@ -352,6 +376,7 @@ export default function ParticipantDetail() {
                 <Calendar className="w-3.5 h-3.5 text-muted-foreground" /> Data de Nascimento
               </Label>
               <Input
+                disabled={!isEditable}
                 type="date"
                 value={formData.birth_date}
                 onChange={(e) => handleChange('birth_date', e.target.value)}
@@ -365,6 +390,7 @@ export default function ParticipantDetail() {
                 <Phone className="w-3.5 h-3.5 text-muted-foreground" /> Celular / WhatsApp
               </Label>
               <Input
+                disabled={!isEditable}
                 type="tel"
                 value={formData.celular}
                 onChange={(e) => handleChange('celular', e.target.value)}
@@ -377,6 +403,7 @@ export default function ParticipantDetail() {
                 <Mail className="w-3.5 h-3.5 text-muted-foreground" /> E-mail
               </Label>
               <Input
+                disabled={!isEditable}
                 type="email"
                 value={formData.email}
                 onChange={(e) => handleChange('email', e.target.value)}
@@ -405,6 +432,7 @@ export default function ParticipantDetail() {
                 <Building className="w-3.5 h-3.5 text-muted-foreground" /> Empresa
               </Label>
               <Input
+                disabled={!isEditable}
                 value={formData.company}
                 onChange={(e) => handleChange('company', e.target.value)}
                 placeholder="Nome da empresa"
@@ -415,6 +443,7 @@ export default function ParticipantDetail() {
                 <Briefcase className="w-3.5 h-3.5 text-muted-foreground" /> Cargo / Função
               </Label>
               <Input
+                disabled={!isEditable}
                 value={formData.role}
                 onChange={(e) => handleChange('role', e.target.value)}
                 placeholder="Cargo ou função na organização"
@@ -426,6 +455,7 @@ export default function ParticipantDetail() {
             <div className="space-y-2">
               <Label>Programa Metanoia *</Label>
               <Select
+                disabled={!isEditable}
                 value={formData.program_id}
                 onValueChange={(v) => handleChange('program_id', v)}
               >
@@ -444,6 +474,7 @@ export default function ParticipantDetail() {
             <div className="space-y-2">
               <Label>Equipe / Unidade</Label>
               <Input
+                disabled={!isEditable}
                 value={formData.team}
                 onChange={(e) => handleChange('team', e.target.value)}
                 placeholder="Nome da equipe, filial ou unidade"
@@ -467,7 +498,11 @@ export default function ParticipantDetail() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="space-y-2">
               <Label>Status</Label>
-              <Select value={formData.status} onValueChange={(v) => handleChange('status', v)}>
+              <Select
+                disabled={!isEditable}
+                value={formData.status}
+                onValueChange={(v) => handleChange('status', v)}
+              >
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
@@ -481,6 +516,7 @@ export default function ParticipantDetail() {
             <div className="space-y-2">
               <Label>Periodicidade (dias)</Label>
               <Input
+                disabled={!isEditable}
                 type="number"
                 value={formData.periodicity_days}
                 onChange={(e) => handleChange('periodicity_days', Number(e.target.value))}
@@ -489,6 +525,7 @@ export default function ParticipantDetail() {
             <div className="space-y-2">
               <Label>Próxima Data Prevista</Label>
               <Input
+                disabled={!isEditable}
                 type="date"
                 value={formData.next_date}
                 onChange={(e) => handleChange('next_date', e.target.value)}
@@ -499,6 +536,7 @@ export default function ParticipantDetail() {
           <div className="space-y-2">
             <Label>Objetivos da Jornada</Label>
             <Textarea
+              disabled={!isEditable}
               rows={4}
               value={formData.goals}
               onChange={(e) => handleChange('goals', e.target.value)}
@@ -513,18 +551,20 @@ export default function ParticipantDetail() {
         <Button variant="outline" onClick={() => navigate('/participants')} disabled={saving}>
           <ArrowLeft className="w-4 h-4 mr-2" /> Voltar para a lista
         </Button>
-        <Button
-          onClick={handleSave}
-          disabled={saving}
-          className="bg-primary hover:bg-primary/90 px-8 font-semibold shadow"
-        >
-          {saving ? (
-            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-          ) : (
-            <Save className="w-4 h-4 mr-2" />
-          )}
-          Salvar Alterações
-        </Button>
+        {isEditable && (
+          <Button
+            onClick={handleSave}
+            disabled={saving}
+            className="bg-primary hover:bg-primary/90 px-8 font-semibold shadow"
+          >
+            {saving ? (
+              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+            ) : (
+              <Save className="w-4 h-4 mr-2" />
+            )}
+            Salvar Alterações
+          </Button>
+        )}
       </div>
     </div>
   )

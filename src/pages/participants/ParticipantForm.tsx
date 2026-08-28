@@ -20,12 +20,14 @@ import { getPrograms } from '@/services/programs'
 import { isMetanoiaProgram } from '@/lib/program-utils'
 import { ProgramName } from '@/components/ProgramName'
 import { extractFieldErrors, getErrorMessage, type FieldErrors } from '@/lib/pocketbase/errors'
+import { useEducatorPrograms } from '@/hooks/use-educator-programs'
 
 export default function ParticipantForm() {
   const { id } = useParams()
   const isEdit = !!id
   const navigate = useNavigate()
   const { user } = useAuth()
+  const educatorProgramIds = useEducatorPrograms()
   const { toast } = useToast()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [loading, setLoading] = useState(false)
@@ -59,6 +61,20 @@ export default function ParticipantForm() {
       pb.collection('participants')
         .getOne(id)
         .then((data) => {
+          if (
+            user?.role === 'educador' &&
+            data.program_id &&
+            !educatorProgramIds.includes(data.program_id)
+          ) {
+            toast({
+              title: 'Acesso Restrito',
+              description:
+                'Você não tem permissão para editar participantes fora dos seus programas vinculados.',
+              variant: 'destructive',
+            })
+            navigate(`/participants/${id}`)
+            return
+          }
           setFormData({
             name: data.name || '',
             birth_date: data.birth_date ? data.birth_date.split('T')[0] : '',
@@ -79,7 +95,10 @@ export default function ParticipantForm() {
         })
         .catch(() => navigate('/participants'))
     }
-  }, [id, isEdit, navigate])
+  }, [id, isEdit, navigate, user?.role, educatorProgramIds.join(',')])
+
+  const allowedPrograms =
+    user?.role === 'educador' ? programs.filter((p) => educatorProgramIds.includes(p.id)) : programs
 
   const handleChange = (field: string, value: any) =>
     setFormData((prev) => ({ ...prev, [field]: value }))
@@ -97,6 +116,16 @@ export default function ParticipantForm() {
   const handleSave = async () => {
     if (!formData.name.trim()) {
       return toast({ description: 'Nome é obrigatório.', variant: 'destructive' })
+    }
+    if (
+      user?.role === 'educador' &&
+      formData.program_id &&
+      !educatorProgramIds.includes(formData.program_id)
+    ) {
+      return toast({
+        description: 'Você só pode vincular participantes aos seus programas autorizados.',
+        variant: 'destructive',
+      })
     }
     setLoading(true)
     setFieldErrors({})
@@ -272,12 +301,12 @@ export default function ParticipantForm() {
                 <SelectValue placeholder="Selecione um programa" />
               </SelectTrigger>
               <SelectContent>
-                {programs.map((p) => (
+                {allowedPrograms.map((p) => (
                   <SelectItem key={p.id} value={p.id}>
                     <ProgramName name={p.name} />
                   </SelectItem>
                 ))}
-              </SelectContent>
+              </SelectContent>{' '}
             </Select>
           </div>
           <div className="space-y-2">

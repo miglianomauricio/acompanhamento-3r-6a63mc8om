@@ -39,7 +39,13 @@ export default function History() {
 
   useEffect(() => {
     getPrograms()
-      .then((progs) => setPrograms(progs.filter((p) => isMetanoiaProgram(p.name))))
+      .then((progs) => {
+        const filtered = progs.filter((p) => isMetanoiaProgram(p.name))
+        setPrograms(filtered)
+        if (filtered.length > 0 && !selectedProgram) {
+          setSelectedProgram(filtered[0].id)
+        }
+      })
       .catch(() => {})
   }, [])
 
