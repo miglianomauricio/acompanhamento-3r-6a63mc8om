@@ -8,6 +8,8 @@ import { Users, MessageCircle, CheckCircle2, Calendar, Clock } from 'lucide-reac
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { format } from 'date-fns'
+import { ProgramPerceptionBars } from '@/components/ProgramPerceptionBars'
+import { getPrograms } from '@/services/programs'
 const statusConfig: Record<string, { label: string; color: string }> = {
   pendente: { label: 'Pendente', color: 'bg-amber-100 text-amber-700' },
   em_andamento: { label: 'Em andamento', color: 'bg-blue-100 text-blue-700' },
@@ -21,13 +23,28 @@ export default function Dashboard() {
   const [stats, setStats] = useState({ participants: 0, conversations: 0, commitments: 0 })
   const [recentParticipants, setRecentParticipants] = useState<any[]>([])
   const [upcomingCommitments, setUpcomingCommitments] = useState<any[]>([])
+  const [programs, setPrograms] = useState<any[]>([])
+  const [allParticipants, setAllParticipants] = useState<any[]>([])
+  const [allConversations, setAllConversations] = useState<any[]>([])
+  const [loadingPerception, setLoadingPerception] = useState(true)
 
   const loadData = async () => {
     try {
       const filter = user?.role === 'educador' ? `educador_id = "${user.id}"` : ''
-      const participants = await pb
-        .collection('participants')
-        .getFullList({ filter, expand: 'program_id' })
+      const [participants, progs, convs] = await Promise.all([
+        pb.collection('participants').getFullList({ filter, expand: 'program_id' }),
+        getPrograms(),
+        pb.collection('conversations').getFullList({
+          filter: 'self_perception_index != null',
+          expand: 'participant_id',
+          sort: '-date',
+        }),
+      ])
+
+      setPrograms(progs)
+      setAllParticipants(participants)
+      setAllConversations(convs)
+      setLoadingPerception(false)
 
       const pRes = await pb.collection('participants').getList(1, 5, { sort: '-updated', filter })
       setRecentParticipants(pRes.items)
@@ -59,6 +76,7 @@ export default function Dashboard() {
       )
     } catch (e) {
       console.error(e)
+      setLoadingPerception(false)
     }
   }
 
@@ -101,6 +119,14 @@ export default function Dashboard() {
           bg="bg-amber-50"
         />
       </div>
+
+      {/* Caixa de Indicadores: 3 Barras de Percepção por Programa */}
+      <ProgramPerceptionBars
+        programs={programs}
+        participants={allParticipants}
+        conversations={allConversations}
+        loading={loadingPerception}
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card>
