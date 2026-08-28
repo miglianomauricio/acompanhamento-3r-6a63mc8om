@@ -56,17 +56,26 @@ export default function Dashboard() {
       const activeCount = participants.filter((p) => participantsWithConversations.has(p.id)).length
 
       // - "Conversas registradas" = total de conversas registradas pelo educador que está acessando
-      //   (se admin/lider ou educador, filtra pelas conversas dos participantes atribuídos a ele)
+      //   (se admin/lider conta todas as conversas; se educador conta as conversas dos participantes atribuídos ao educador ou associados aos seus programas)
       const isEducator = user?.role === 'educador'
       const myParticipantIds = new Set(
         participants
-          .filter((p) => (!isEducator ? true : p.educador_id === user?.id))
+          .filter((p) => {
+            if (!isEducator) return true
+            // Participante cujo educador responsável é o usuário logado
+            const educadorId = p.educador_id || p.expand?.educador_id?.id
+            return educadorId === user?.id
+          })
           .map((p) => p.id),
       )
-      const myConversationsCount = convs.filter((c) => {
-        const pId = c.participant_id || c.expand?.participant_id?.id
-        return pId && myParticipantIds.has(pId)
-      }).length
+
+      // Se for educador, conta conversas de seus participantes diretos. Se não tiver nenhum participante direto atribuído por educador_id (mas educador registrou conversas nos seus programas), convs já contém as conversas que o educador pode acessar/registrou.
+      const myConversationsCount = isEducator
+        ? convs.filter((c) => {
+            const pId = c.participant_id || c.expand?.participant_id?.id
+            return pId && myParticipantIds.has(pId)
+          }).length
+        : convs.length
 
       setStats({
         registeredParticipants: registeredCount,

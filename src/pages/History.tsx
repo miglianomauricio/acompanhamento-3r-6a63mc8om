@@ -12,9 +12,10 @@ import {
 } from '@/components/ui/select'
 import { Loader2, BookOpen, GraduationCap } from 'lucide-react'
 import { getPrograms } from '@/services/programs'
-import { isMetanoiaProgram } from '@/lib/program-utils'
+import { isMetanoiaProgram, isAltaPotenciaProgram } from '@/lib/program-utils'
 import { ParticipantAvatar } from '@/components/ParticipantAvatar'
 import { ProgramName } from '@/components/ProgramName'
+import { AltaPotenciaSpeedometer } from '@/components/AltaPotenciaSpeedometer'
 
 interface ParticipantData {
   id: string
@@ -22,6 +23,10 @@ interface ParticipantData {
   company: string
   educador: string
   latestResultados: string
+  latestRealizacoes: string
+  latestConsciencia: string
+  latestSynthesis: string
+  latestDate: string | null
   avatarUrl: string | null
   selfPerceptionIndex: number | null
 }
@@ -60,6 +65,10 @@ export default function History() {
             company: p.company || '',
             educador: p.expand?.educador_id?.name || 'Sem educador',
             latestResultados: latestConv?.resultados || '',
+            latestRealizacoes: latestConv?.realizacoes || '',
+            latestConsciencia: latestConv?.consciencia || '',
+            latestSynthesis: latestConv?.synthesis || '',
+            latestDate: latestConv?.date || null,
             avatarUrl: p.avatar ? pb.files.getUrl(p, p.avatar) : null,
             selfPerceptionIndex: latestConv?.self_perception_index ?? null,
           }
@@ -79,12 +88,15 @@ export default function History() {
   useRealtime('conversations', () => loadData(), !!selectedProgram)
   useRealtime('participants', () => loadData(), !!selectedProgram)
 
+  const currentProgramObj = programs.find((p) => p.id === selectedProgram)
+  const isAltaPotenciaSelected = isAltaPotenciaProgram(currentProgramObj?.name)
+
   return (
-    <div className="space-y-6 max-w-6xl mx-auto">
+    <div className="space-y-6 max-w-6xl mx-auto pb-12">
       <div>
         <h1 className="text-3xl font-serif font-bold text-primary mb-2">História</h1>
         <p className="text-muted-foreground">
-          Visualize a evolução do Índice de Percepção do Progresso ao longo do tempo.
+          Visualize a evolução do Índice de Percepção do Progresso e os resumos de cada programa.
         </p>
       </div>
 
@@ -111,7 +123,7 @@ export default function History() {
       {!selectedProgram && (
         <div className="text-center py-16 text-muted-foreground bg-stone-50 border rounded-lg border-dashed">
           <BookOpen className="w-12 h-12 mx-auto mb-3 opacity-20" />
-          <p>Selecione um programa para visualizar o histórico dos participantes.</p>
+          <p>Selecione um programa para visualizar o histórico e os resumos dos participantes.</p>
         </div>
       )}
 
@@ -129,55 +141,104 @@ export default function History() {
 
       {!loading && participants.length > 0 && (
         <div className="grid gap-4">
-          {participants.map((p) => (
-            <Card key={p.id}>
-              <CardContent className="pt-6">
-                <div className="flex flex-col lg:flex-row gap-6">
-                  <div className="lg:w-56 shrink-0">
-                    <div className="flex items-center gap-3">
-                      <ParticipantAvatar name={p.name} avatarUrl={p.avatarUrl} size="sm" />
-                      <Link to={`/participants/${p.id}`}>
-                        <h3 className="font-semibold text-lg hover:text-primary transition-colors">
-                          {p.name}
-                        </h3>
-                      </Link>
-                    </div>
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground mt-2">
-                      <GraduationCap className="w-4 h-4" />
-                      <span>{p.educador}</span>
-                    </div>
-                    {p.company && <p className="text-xs text-muted-foreground mt-1">{p.company}</p>}
-                  </div>
-                  <div className="flex-1">
-                    <div className="space-y-3">
-                      <div className="p-3 bg-stone-50 rounded-lg border-l-2 border-stone-300 text-sm text-stone-700">
-                        <p className="font-semibold text-xs text-stone-600 mb-1">Resultados</p>
-                        <p className="italic">{p.latestResultados}</p>
+          {participants.map((p) => {
+            const displaySummary =
+              p.latestResultados ||
+              p.latestRealizacoes ||
+              p.latestSynthesis ||
+              p.latestConsciencia ||
+              'Nenhum resumo registrado ainda.'
+
+            return (
+              <Card key={p.id} className="overflow-hidden border-stone-200">
+                <CardContent className="pt-6">
+                  <div className="flex flex-col lg:flex-row gap-6 items-start">
+                    <div className="lg:w-60 shrink-0">
+                      <div className="flex items-center gap-3">
+                        <ParticipantAvatar name={p.name} avatarUrl={p.avatarUrl} size="sm" />
+                        <Link to={`/participants/${p.id}`}>
+                          <h3 className="font-semibold text-lg hover:text-primary transition-colors">
+                            {p.name}
+                          </h3>
+                        </Link>
                       </div>
+                      <div className="flex items-center gap-2 text-sm text-muted-foreground mt-2">
+                        <GraduationCap className="w-4 h-4 shrink-0" />
+                        <span className="truncate">{p.educador}</span>
+                      </div>
+                      {p.company && (
+                        <p className="text-xs text-muted-foreground mt-1 truncate">{p.company}</p>
+                      )}
+                    </div>
+
+                    <div className="flex-1 w-full space-y-4">
+                      <div className="p-3.5 bg-stone-50/80 rounded-lg border-l-4 border-stone-300 text-sm text-stone-700">
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <p className="font-semibold text-xs text-stone-600 uppercase tracking-wider">
+                            Resumo de Resultados / Realizações
+                          </p>
+                        </div>
+                        <p className="italic text-stone-800 leading-relaxed">{displaySummary}</p>
+                      </div>
+
                       {p.selfPerceptionIndex != null && (
-                        <div>
-                          <div className="flex items-center justify-between mb-1">
-                            <span className="text-xs font-semibold text-stone-600">
-                              Índice de Percepção de Progresso
-                            </span>
-                            <span className="text-xs font-bold text-primary">
-                              {p.selfPerceptionIndex}/10
-                            </span>
-                          </div>
-                          <div className="relative w-full h-2.5 bg-stone-200 rounded-full overflow-hidden">
-                            <div
-                              className="h-full bg-primary rounded-full transition-all duration-300"
-                              style={{ width: `${(p.selfPerceptionIndex / 10) * 100}%` }}
-                            />
-                          </div>
+                        <div className="pt-1">
+                          {isAltaPotenciaSelected ? (
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-3.5 bg-emerald-50/30 rounded-lg border border-emerald-100">
+                              <div>
+                                <span className="text-xs font-bold text-emerald-900 uppercase tracking-wide block">
+                                  Índice de Percepção de Progresso (Alta Potência)
+                                </span>
+                                <p className="text-xs text-stone-500 mt-0.5">
+                                  Avaliação de progresso na escala de 0 a 10
+                                </p>
+                              </div>
+                              <div className="flex items-center gap-3 self-center sm:self-auto">
+                                <AltaPotenciaSpeedometer
+                                  value={p.selfPerceptionIndex}
+                                  max={10}
+                                  size="sm"
+                                  showNeedle
+                                  showValueText
+                                  showScaleLabels
+                                  className="w-32"
+                                />
+                                <span className="text-base font-bold text-emerald-950 font-mono">
+                                  {p.selfPerceptionIndex}/10
+                                </span>
+                              </div>
+                            </div>
+                          ) : (
+                            <div className="space-y-1.5 p-3.5 bg-stone-50/40 rounded-lg border border-stone-200/60">
+                              <div className="flex items-center justify-between text-xs">
+                                <span className="font-semibold text-stone-700">
+                                  Índice de Percepção de Progresso
+                                </span>
+                                <span className="font-bold text-primary font-mono">
+                                  {p.selfPerceptionIndex}/10
+                                </span>
+                              </div>
+                              <div className="relative w-full h-2.5 bg-stone-200 rounded-full overflow-hidden">
+                                <div
+                                  className="h-full bg-primary rounded-full transition-all duration-300"
+                                  style={{ width: `${(p.selfPerceptionIndex / 10) * 100}%` }}
+                                />
+                              </div>
+                              <div className="flex justify-between text-[10px] text-muted-foreground">
+                                <span>0</span>
+                                <span>5 (Moderado)</span>
+                                <span>10</span>
+                              </div>
+                            </div>
+                          )}
                         </div>
                       )}
                     </div>
                   </div>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+                </CardContent>
+              </Card>
+            )
+          })}
         </div>
       )}
     </div>
