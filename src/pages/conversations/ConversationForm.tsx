@@ -335,7 +335,11 @@ export default function ConversationForm() {
       const payload: any = {
         ...formData,
         participant_id: selectedParticipantId,
-        date: formData.date ? new Date(formData.date).toISOString() : new Date().toISOString(),
+        date: formData.date
+          ? formData.date.includes('T')
+            ? formData.date
+            : `${formData.date} 12:00:00.000Z`
+          : new Date().toISOString(),
       }
       if (selectedFile) {
         payload.transcricao_file = selectedFile

@@ -145,7 +145,12 @@ export default function ParticipantDetail() {
       const fd = new FormData()
       fd.append('name', formData.name)
       if (formData.birth_date) {
-        fd.append('birth_date', new Date(formData.birth_date).toISOString())
+        fd.append(
+          'birth_date',
+          formData.birth_date.includes('T')
+            ? formData.birth_date
+            : `${formData.birth_date} 12:00:00.000Z`,
+        )
       } else {
         fd.append('birth_date', '')
       }
@@ -158,7 +163,12 @@ export default function ParticipantDetail() {
       fd.append('status', formData.status)
       fd.append('periodicity_days', String(formData.periodicity_days))
       if (formData.next_date) {
-        fd.append('next_date', new Date(formData.next_date).toISOString())
+        fd.append(
+          'next_date',
+          formData.next_date.includes('T')
+            ? formData.next_date
+            : `${formData.next_date} 12:00:00.000Z`,
+        )
       } else {
         fd.append('next_date', '')
       }
