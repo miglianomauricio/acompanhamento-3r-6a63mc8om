@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Card, CardContent } from '@/components/ui/card'
 import { ProgramGauge } from '@/components/ProgramGauge'
-import { isMetanoiaProgram } from '@/lib/program-utils'
+import { isMetanoiaProgram, isAltaPotenciaProgram } from '@/lib/program-utils'
 import { ProgramName } from '@/components/ProgramName'
 
 interface ProgramDistributionProps {
@@ -45,6 +45,7 @@ export function ProgramDistribution({
                     max={10}
                     label={<ProgramName name={prog.name} />}
                     participantCount={progParticipants.length}
+                    isAltaPotencia={isAltaPotenciaProgram(prog.name)}
                   />
                 </CardContent>
               </Card>

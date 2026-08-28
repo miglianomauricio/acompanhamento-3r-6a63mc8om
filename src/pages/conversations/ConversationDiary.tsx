@@ -30,6 +30,8 @@ import {
 import { format } from 'date-fns'
 import { ParticipantAvatar } from '@/components/ParticipantAvatar'
 import { ProgramName } from '@/components/ProgramName'
+import { isAltaPotenciaProgram } from '@/lib/program-utils'
+import { AltaPotenciaSpeedometer } from '@/components/AltaPotenciaSpeedometer'
 import { DeleteConfirmationDialog } from '@/components/DeleteConfirmationDialog'
 import { CalendarExport } from '@/components/CalendarExport'
 import { deleteConversation } from '@/services/conversations'
@@ -421,27 +423,48 @@ export default function ConversationDiary() {
                               Índice de Percepção de Progresso
                             </span>
                             {conv.self_perception_index != null && (
-                              <Badge variant="default" className="bg-primary text-xs font-bold">
+                              <Badge
+                                variant="default"
+                                className={
+                                  isAltaPotenciaProgram(participant?.expand?.program_id?.name)
+                                    ? 'bg-emerald-700 text-xs font-bold'
+                                    : 'bg-primary text-xs font-bold'
+                                }
+                              >
                                 {conv.self_perception_index} / 10
                               </Badge>
                             )}
                           </div>
                           {conv.self_perception_index != null ? (
-                            <div className="pt-2">
-                              <div className="relative w-full h-2.5 bg-stone-200 rounded-full overflow-hidden">
-                                <div
-                                  className="h-full bg-primary rounded-full transition-all duration-300"
-                                  style={{
-                                    width: `${(conv.self_perception_index / 10) * 100}%`,
-                                  }}
+                            isAltaPotenciaProgram(participant?.expand?.program_id?.name) ? (
+                              <div className="pt-1 flex flex-col items-center">
+                                <AltaPotenciaSpeedometer
+                                  value={conv.self_perception_index}
+                                  max={10}
+                                  size="sm"
+                                  showNeedle
+                                  showScaleLabels
+                                  showValueText
+                                  className="w-32"
                                 />
                               </div>
-                              <div className="flex justify-between mt-1 text-[10px] text-muted-foreground">
-                                <span>0</span>
-                                <span>5 (Moderado)</span>
-                                <span>10</span>
+                            ) : (
+                              <div className="pt-2">
+                                <div className="relative w-full h-2.5 bg-stone-200 rounded-full overflow-hidden">
+                                  <div
+                                    className="h-full bg-primary rounded-full transition-all duration-300"
+                                    style={{
+                                      width: `${(conv.self_perception_index / 10) * 100}%`,
+                                    }}
+                                  />
+                                </div>
+                                <div className="flex justify-between mt-1 text-[10px] text-muted-foreground">
+                                  <span>0</span>
+                                  <span>5 (Moderado)</span>
+                                  <span>10</span>
+                                </div>
                               </div>
-                            </div>
+                            )
                           ) : (
                             <p className="text-sm text-stone-400 italic">Não informado</p>
                           )}

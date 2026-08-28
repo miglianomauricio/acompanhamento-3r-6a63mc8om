@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react'
 import { Users } from 'lucide-react'
+import { AltaPotenciaSpeedometer } from '@/components/AltaPotenciaSpeedometer'
 
 interface ProgramGaugeProps {
   value: number
   max?: number
   label: ReactNode
   participantCount: number
+  isAltaPotencia?: boolean
 }
 
 function polarToCartesian(cx: number, cy: number, r: number, angleDeg: number) {
@@ -21,7 +23,35 @@ function arcPath(cx: number, cy: number, r: number, startAngle: number, endAngle
   return `M ${start.x} ${start.y} A ${r} ${r} 0 ${largeArc} 0 ${end.x} ${end.y}`
 }
 
-export function ProgramGauge({ value, max = 10, label, participantCount }: ProgramGaugeProps) {
+export function ProgramGauge({
+  value,
+  max = 10,
+  label,
+  participantCount,
+  isAltaPotencia = false,
+}: ProgramGaugeProps) {
+  if (isAltaPotencia) {
+    return (
+      <div className="flex flex-col items-center">
+        <AltaPotenciaSpeedometer
+          value={value}
+          max={max}
+          size="md"
+          showNeedle
+          showScaleLabels
+          showValueText
+        />
+        <div className="text-center mt-2">
+          <p className="text-sm font-medium text-foreground truncate max-w-[180px]">{label}</p>
+          <div className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground mt-1">
+            <Users className="w-3.5 h-3.5" />
+            <span>{participantCount} participantes</span>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   const clampedValue = Math.max(0, Math.min(value, max))
   const percentage = clampedValue / max
   const valueAngle = 180 + percentage * 180

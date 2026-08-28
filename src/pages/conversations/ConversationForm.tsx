@@ -28,12 +28,15 @@ import {
   RotateCcw,
   Sliders,
   Check,
+  Gauge,
 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { Slider } from '@/components/ui/slider'
 import { Badge } from '@/components/ui/badge'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { processTranscription } from '@/services/conversations'
+import { isAltaPotenciaProgram } from '@/lib/program-utils'
+import { AltaPotenciaSpeedometer } from '@/components/AltaPotenciaSpeedometer'
 
 const ACCEPTED_EXTS = ['.txt', '.docx']
 const MAX_FILE_SIZE = 10 * 1024 * 1024 // 10MB
@@ -108,6 +111,12 @@ export default function ConversationForm() {
   const [selectedParticipantId, setSelectedParticipantId] = useState<string>(urlParticipantId || '')
   const [participantsList, setParticipantsList] = useState<any[]>([])
   const [loadingParticipants, setLoadingParticipants] = useState(false)
+
+  // Identify if selected participant belongs to METANOIA ALTA POTÊNCIA
+  const selectedParticipant = participantsList.find((p) => p.id === selectedParticipantId)
+  const isSelectedAltaPotencia = isAltaPotenciaProgram(
+    selectedParticipant?.expand?.program_id?.name || selectedParticipant?.program_name,
+  )
 
   const [loading, setLoading] = useState(false)
   const [transcriptionText, setTranscriptionText] = useState('')
@@ -772,43 +781,152 @@ Exemplo:
       </Card>
 
       {/* Main Section 5: Índice de Percepção de Progresso */}
-      <Card>
+      <Card
+        className={
+          isSelectedAltaPotencia
+            ? 'border-emerald-600/40 bg-gradient-to-br from-emerald-50/30 via-white to-emerald-50/10 shadow-sm ring-1 ring-emerald-600/20'
+            : ''
+        }
+      >
         <CardHeader className="pb-3">
-          <CardTitle className="text-lg flex items-center gap-2">
-            Índice de Percepção de Progresso
-            <Badge variant="outline" className="text-xs font-mono">
-              0 a 10
-            </Badge>
-          </CardTitle>
-          <CardDescription>
-            Avaliação do participante sobre o seu próprio avanço na jornada (ou estimativa do
-            educador).
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex items-center gap-4">
-            <Slider
-              min={0}
-              max={10}
-              step={1}
-              value={[formData.self_perception_index]}
-              onValueChange={(v) => handleChange('self_perception_index', v[0])}
-              className="flex-1 cursor-pointer"
-            />
-            <div className="flex flex-col items-center">
-              <Badge
-                variant="default"
-                className="text-lg font-bold min-w-[3.5rem] justify-center py-1 bg-primary"
-              >
-                {formData.self_perception_index} / 10
-              </Badge>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <CardTitle className="text-lg flex items-center gap-2">
+                {isSelectedAltaPotencia && <Gauge className="w-5 h-5 text-emerald-700 shrink-0" />}
+                Índice de Percepção de Progresso
+                <Badge variant="outline" className="text-xs font-mono">
+                  0 a 10
+                </Badge>
+                {isSelectedAltaPotencia && (
+                  <Badge className="bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-semibold">
+                    METANOIA ALTA POTÊNCIA
+                  </Badge>
+                )}
+              </CardTitle>
+              <CardDescription>
+                Avaliação do participante sobre o seu próprio avanço na jornada (ou estimativa do
+                educador).
+              </CardDescription>
             </div>
+            {isSelectedAltaPotencia && (
+              <span className="text-xs font-medium text-emerald-800 bg-emerald-100/70 border border-emerald-300/60 px-2.5 py-1 rounded-full self-start sm:self-auto">
+                Velocímetro Interativo Ativo
+              </span>
+            )}
           </div>
-          <div className="flex justify-between text-xs text-muted-foreground px-1">
-            <span>0 - Sem progresso perceptível</span>
-            <span>5 - Progresso moderado / em testes</span>
-            <span>10 - Transformação consolidada</span>
-          </div>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          {isSelectedAltaPotencia ? (
+            /* SPECIAL ALTA POTÊNCIA GAUGE VISUALIZATION & INTERACTION */
+            <div className="flex flex-col md:flex-row items-center gap-6 p-4 rounded-xl bg-white border border-emerald-200/80 shadow-2xs">
+              {/* Speedometer interactive preview */}
+              <div className="flex flex-col items-center shrink-0">
+                <AltaPotenciaSpeedometer
+                  value={formData.self_perception_index}
+                  max={10}
+                  size="lg"
+                  showNeedle
+                  showScaleLabels
+                  showValueText
+                  interactive
+                  onClickScore={(score) => handleChange('self_perception_index', score)}
+                  className="w-56"
+                />
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  Clique no velocímetro ou arraste o controle
+                </p>
+              </div>
+
+              {/* Controls + Score breakdown */}
+              <div className="flex-1 w-full space-y-4">
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-semibold text-stone-800">Ajuste da Nota</span>
+                    <div className="flex items-center gap-2">
+                      <span className="text-2xl font-bold font-mono text-emerald-800">
+                        {formData.self_perception_index}
+                      </span>
+                      <span className="text-xs text-muted-foreground font-semibold">/ 10</span>
+                    </div>
+                  </div>
+                  <Slider
+                    min={0}
+                    max={10}
+                    step={1}
+                    value={[formData.self_perception_index]}
+                    onValueChange={(v) => handleChange('self_perception_index', v[0])}
+                    className="cursor-pointer"
+                  />
+                </div>
+
+                {/* Quick select buttons */}
+                <div className="space-y-1.5">
+                  <span className="text-xs text-stone-600 font-medium">Seleção rápida:</span>
+                  <div className="grid grid-cols-6 sm:grid-cols-11 gap-1">
+                    {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((num) => {
+                      const isSelected = formData.self_perception_index === num
+                      return (
+                        <button
+                          key={num}
+                          type="button"
+                          onClick={() => handleChange('self_perception_index', num)}
+                          className={`h-8 rounded text-xs font-semibold font-mono transition-all ${
+                            isSelected
+                              ? 'bg-emerald-700 text-white shadow-sm ring-2 ring-emerald-500 ring-offset-1'
+                              : 'bg-stone-100 hover:bg-emerald-100 text-stone-700'
+                          }`}
+                        >
+                          {num}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+
+                {/* Qualitative guidance based on the gauge sectors */}
+                <div className="text-xs p-2.5 rounded-lg bg-stone-50 border text-stone-700">
+                  <span className="font-semibold text-emerald-900">Estágio no Velocímetro: </span>
+                  {formData.self_perception_index <= 2 &&
+                    'Faixa Inicial (Verde) — Tomada de consciência e alinhamento de expectativas.'}
+                  {formData.self_perception_index >= 3 &&
+                    formData.self_perception_index <= 5 &&
+                    'Faixa Intermediária (Lima / Amarelo) — Testes práticos, primeiras experimentações e ajustes.'}
+                  {formData.self_perception_index >= 6 &&
+                    formData.self_perception_index <= 8 &&
+                    'Faixa Avançada (Laranja) — Resultados consistentes e aplicação recorrente no dia a dia.'}
+                  {formData.self_perception_index >= 9 &&
+                    'Faixa Alta Potência (Vermelho) — Transformação consolidada e alta potência atingida.'}
+                </div>
+              </div>
+            </div>
+          ) : (
+            /* STANDARD SLIDER FOR OTHER PROGRAMS */
+            <>
+              <div className="flex items-center gap-4">
+                <Slider
+                  min={0}
+                  max={10}
+                  step={1}
+                  value={[formData.self_perception_index]}
+                  onValueChange={(v) => handleChange('self_perception_index', v[0])}
+                  className="flex-1 cursor-pointer"
+                />
+                <div className="flex flex-col items-center">
+                  <Badge
+                    variant="default"
+                    className="text-lg font-bold min-w-[3.5rem] justify-center py-1 bg-primary"
+                  >
+                    {formData.self_perception_index} / 10
+                  </Badge>
+                </div>
+              </div>
+              <div className="flex justify-between text-xs text-muted-foreground px-1">
+                <span>0 - Sem progresso perceptível</span>
+                <span>5 - Progresso moderado / em testes</span>
+                <span>10 - Transformação consolidada</span>
+              </div>
+            </>
+          )}
         </CardContent>
       </Card>
 

@@ -1,8 +1,9 @@
 import { Link } from 'react-router-dom'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ProgramName } from '@/components/ProgramName'
-import { isMetanoiaProgram } from '@/lib/program-utils'
-import { ArrowUpRight, TrendingUp, Users, Info } from 'lucide-react'
+import { isMetanoiaProgram, isAltaPotenciaProgram } from '@/lib/program-utils'
+import { AltaPotenciaSpeedometer } from '@/components/AltaPotenciaSpeedometer'
+import { ArrowUpRight, TrendingUp, Users, Info, Gauge } from 'lucide-react'
 
 export interface ProgramData {
   id: string
@@ -219,13 +220,27 @@ function ProgramPerceptionCard({ stat }: { stat: ProgramStats }) {
     totalEvaluatedConversations,
   } = stat
 
+  const isAltaPotencia = isAltaPotenciaProgram(program.name)
+
   return (
-    <div className="rounded-xl border border-border/70 bg-card p-4 flex flex-col justify-between hover:border-primary/40 hover:shadow-sm transition-all duration-200">
+    <div
+      className={`rounded-xl border bg-card p-4 flex flex-col justify-between transition-all duration-200 ${
+        isAltaPotencia
+          ? 'border-emerald-700/40 bg-gradient-to-b from-emerald-50/20 via-white to-stone-50/30 shadow-sm ring-1 ring-emerald-600/20'
+          : 'border-border/70 hover:border-primary/40 hover:shadow-sm'
+      }`}
+    >
       {/* Card Header: Program name with visual identity and participant count */}
-      <div className="flex items-start justify-between gap-2 mb-4 pb-2.5 border-b border-border/40">
+      <div className="flex items-start justify-between gap-2 mb-3 pb-2.5 border-b border-border/40">
         <div className="min-w-0 flex-1">
-          <div className="text-base font-semibold leading-snug">
+          <div className="text-base font-semibold leading-snug flex items-center gap-1.5 flex-wrap">
             <ProgramName name={program.name} />
+            {isAltaPotencia && (
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-semibold bg-emerald-100 text-emerald-800 rounded border border-emerald-300">
+                <Gauge className="w-3 h-3" />
+                Velocímetro
+              </span>
+            )}
           </div>
           <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-1">
             <Users className="w-3.5 h-3.5 shrink-0" />
@@ -253,7 +268,7 @@ function ProgramPerceptionCard({ stat }: { stat: ProgramStats }) {
         </Link>
       </div>
 
-      {/* Bars or empty state */}
+      {/* Content: Gauge display for Alta Potência OR Bars for other programs */}
       {!hasData || best === null || average === null || worst === null ? (
         <div className="py-7 flex flex-col items-center justify-center text-center text-muted-foreground border border-dashed rounded-lg bg-stone-50/50 my-auto">
           <Info className="w-6 h-6 mb-1.5 text-stone-400" />
@@ -262,7 +277,101 @@ function ProgramPerceptionCard({ stat }: { stat: ProgramStats }) {
             Nenhuma conversa com nota registrada para este programa.
           </p>
         </div>
+      ) : isAltaPotencia ? (
+        /* METANOIA ALTA POTÊNCIA: 3 SPEEDOMETER GAUGES (Melhor, Média, Menor) */
+        <div className="my-auto py-1">
+          <div className="grid grid-cols-3 gap-2">
+            {/* 1. Melhor Percepção */}
+            <div className="flex flex-col items-center p-2 rounded-lg bg-white/80 border border-emerald-100 shadow-2xs">
+              <span className="text-[11px] font-semibold text-emerald-800 text-center uppercase tracking-tight mb-0.5">
+                Melhor
+              </span>
+              <AltaPotenciaSpeedometer
+                value={best}
+                max={10}
+                size="responsive"
+                showNeedle
+                showValueText
+                className="w-full max-w-[90px]"
+              />
+              <div className="mt-1 text-center w-full">
+                <span className="text-xs font-bold text-stone-800 font-mono">
+                  {best.toFixed(1).replace(/\.0$/, '')}
+                  <span className="text-[9px] text-muted-foreground font-normal">/10</span>
+                </span>
+                {bestParticipant && (
+                  <p
+                    className="text-[10px] text-muted-foreground truncate w-full mt-0.5"
+                    title={
+                      bestParticipantsAll.length > 1
+                        ? `Melhor percepção (${best}): ${bestParticipantsAll.join(', ')}`
+                        : `Melhor percepção: ${bestParticipant}`
+                    }
+                  >
+                    {bestParticipant}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* 2. Média */}
+            <div className="flex flex-col items-center p-2 rounded-lg bg-emerald-50/50 border border-emerald-200/80 shadow-2xs">
+              <span className="text-[11px] font-semibold text-primary text-center uppercase tracking-tight mb-0.5">
+                Média
+              </span>
+              <AltaPotenciaSpeedometer
+                value={average}
+                max={10}
+                size="responsive"
+                showNeedle
+                showValueText
+                className="w-full max-w-[90px]"
+              />
+              <div className="mt-1 text-center w-full">
+                <span className="text-xs font-bold text-primary font-mono">
+                  {average.toFixed(1)}
+                  <span className="text-[9px] text-muted-foreground font-normal">/10</span>
+                </span>
+                <p className="text-[10px] text-muted-foreground truncate w-full mt-0.5">Geral</p>
+              </div>
+            </div>
+
+            {/* 3. Menor Percepção */}
+            <div className="flex flex-col items-center p-2 rounded-lg bg-white/80 border border-amber-100 shadow-2xs">
+              <span className="text-[11px] font-semibold text-amber-800 text-center uppercase tracking-tight mb-0.5">
+                Menor
+              </span>
+              <AltaPotenciaSpeedometer
+                value={worst}
+                max={10}
+                size="responsive"
+                showNeedle
+                showValueText
+                className="w-full max-w-[90px]"
+              />
+              <div className="mt-1 text-center w-full">
+                <span className="text-xs font-bold text-stone-800 font-mono">
+                  {worst.toFixed(1).replace(/\.0$/, '')}
+                  <span className="text-[9px] text-muted-foreground font-normal">/10</span>
+                </span>
+                {worstParticipant && (
+                  <p
+                    className="text-[10px] text-muted-foreground truncate w-full mt-0.5"
+                    title={
+                      worstParticipantsAll.length > 1
+                        ? `Menor percepção (${worst}): ${worstParticipantsAll.join(', ')}`
+                        : `Menor percepção: ${worstParticipant}`
+                    }
+                  >
+                    {worstParticipant}
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
       ) : (
+        /* STANDARD HORIZONTAL BARS FOR OTHER PROGRAMS */
         <div className="space-y-3.5 my-auto">
           {/* 1. MELHOR PERCEPÇÃO (MAIOR NOTA) */}
           <BarRow
