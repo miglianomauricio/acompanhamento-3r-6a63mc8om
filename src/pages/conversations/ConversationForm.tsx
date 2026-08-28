@@ -30,6 +30,8 @@ import {
   Check,
   Gauge,
 } from 'lucide-react'
+import { useAuth } from '@/hooks/use-auth'
+import { useEducatorPrograms } from '@/hooks/use-educator-programs'
 import { useToast } from '@/hooks/use-toast'
 import { Slider } from '@/components/ui/slider'
 import { Badge } from '@/components/ui/badge'
@@ -94,6 +96,8 @@ export default function ConversationForm() {
   const { id } = useParams()
   const location = useLocation()
   const navigate = useNavigate()
+  const { user } = useAuth()
+  const educatorProgramIds = useEducatorPrograms()
   const { toast } = useToast()
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -143,16 +147,40 @@ export default function ConversationForm() {
     regiao_de_lucro: '',
   })
 
-  // Load participants list for selector
+  // Load participants list for selector (filtered by educator programs if educator)
   useEffect(() => {
     setLoadingParticipants(true)
+    let participantFilter = ''
+    if (user?.role === 'educador') {
+      if (educatorProgramIds.length === 0) {
+        setParticipantsList([])
+        setLoadingParticipants(false)
+        return
+      }
+      participantFilter = educatorProgramIds.map((pId) => `program_id = "${pId}"`).join(' || ')
+    }
+
     pb.collection('participants')
       .getFullList({
         sort: 'name',
+        filter: participantFilter,
         expand: 'program_id',
       })
       .then((records) => {
         setParticipantsList(records)
+        // If urlParticipantId was passed but does not belong to educator programs, notify and reset
+        if (urlParticipantId && user?.role === 'educador') {
+          const match = records.find((r) => r.id === urlParticipantId)
+          if (!match) {
+            toast({
+              title: 'Acesso Restrito',
+              description:
+                'Você não tem permissão para adicionar conversas para participantes deste programa.',
+              variant: 'destructive',
+            })
+            setSelectedParticipantId('')
+          }
+        }
       })
       .catch((err) => {
         console.error('Error loading participants', err)
@@ -160,7 +188,7 @@ export default function ConversationForm() {
       .finally(() => {
         setLoadingParticipants(false)
       })
-  }, [])
+  }, [user?.role, educatorProgramIds.join(','), urlParticipantId])
 
   useEffect(() => {
     if (urlParticipantId) {
@@ -173,6 +201,16 @@ export default function ConversationForm() {
       pb.collection('conversations')
         .getOne(convId, { expand: 'participant_id' })
         .then((data) => {
+          const pProgId = data.expand?.participant_id?.program_id
+          if (user?.role === 'educador' && pProgId && !educatorProgramIds.includes(pProgId)) {
+            toast({
+              title: 'Acesso Restrito',
+              description: 'Você não tem permissão para editar conversas deste programa.',
+              variant: 'destructive',
+            })
+            navigate('/conversations')
+            return
+          }
           setSelectedParticipantId(data.participant_id || '')
           setFormData({
             date: data.date ? data.date.split('T')[0] : '',
@@ -200,7 +238,7 @@ export default function ConversationForm() {
           })
         })
     }
-  }, [convId, isNew, toast])
+  }, [convId, isNew, toast, user?.role, educatorProgramIds.join(','), navigate])
 
   const handleChange = (field: string, value: any) => {
     setFormData((prev) => ({ ...prev, [field]: value }))

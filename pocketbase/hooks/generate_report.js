@@ -3,11 +3,31 @@ routerAdd(
   '/backend/v1/participants/{id}/report',
   (e) => {
     const id = e.request.pathValue('id')
-    const userId = e.auth ? e.auth.id : ''
+    const auth = e.auth
+    const userId = auth ? auth.id : ''
     if (!userId) return e.unauthorizedError('auth required')
+
+    const userRole = auth.getString('role')
 
     try {
       const participant = $app.findRecordById('participants', id)
+
+      if (userRole === 'educador') {
+        const progId = participant.getString('program_id')
+        const mappings = $app.findRecordsByFilter(
+          'educator_programs',
+          'educador_id = "' + userId + '" && program_id = "' + progId + '"',
+          '',
+          1,
+          0,
+        )
+        if (!mappings || mappings.length === 0) {
+          return e.forbiddenError(
+            'Você não tem permissão para visualizar o relatório deste participante.',
+          )
+        }
+      }
+
       $app.expandRecord(participant, ['program_id', 'educador_id'])
 
       const program = participant.expanded('program_id')

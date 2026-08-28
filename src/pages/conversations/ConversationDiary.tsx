@@ -26,6 +26,7 @@ import {
   Cake,
   Phone,
   Mail,
+  ShieldAlert,
 } from 'lucide-react'
 import { format } from 'date-fns'
 import { ParticipantAvatar } from '@/components/ParticipantAvatar'
@@ -54,6 +55,7 @@ export default function ConversationDiary() {
   const [conversations, setConversations] = useState<any[]>([])
   const [commitments, setCommitments] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+  const [accessDenied, setAccessDenied] = useState(false)
 
   const loadData = async () => {
     if (!id) return
@@ -62,6 +64,18 @@ export default function ConversationDiary() {
         expand: 'program_id,educador_id',
       })
       setParticipant(p)
+
+      // Check educator program access
+      if (user?.role === 'educador') {
+        const pProgramId = p.program_id || p.expand?.program_id?.id
+        if (!pProgramId || !educatorProgramIds.includes(pProgramId)) {
+          setAccessDenied(true)
+          setLoading(false)
+          return
+        }
+      }
+
+      setAccessDenied(false)
 
       // Diário de conversas ordenado por data (mais recente primeiro)
       const convs = await pb.collection('conversations').getFullList({
@@ -75,8 +89,11 @@ export default function ConversationDiary() {
         sort: 'deadline',
       })
       setCommitments(comms)
-    } catch (e) {
+    } catch (e: any) {
       console.error('Error loading diary data:', e)
+      if (e?.status === 403 || e?.status === 404) {
+        setAccessDenied(true)
+      }
     } finally {
       setLoading(false)
     }
@@ -84,7 +101,7 @@ export default function ConversationDiary() {
 
   useEffect(() => {
     loadData()
-  }, [id])
+  }, [id, user?.role, educatorProgramIds.join(',')])
 
   useRealtime('conversations', () => loadData())
   useRealtime('commitments', () => loadData())
@@ -106,6 +123,34 @@ export default function ConversationDiary() {
         <Button className="mt-4" onClick={() => navigate('/conversations')}>
           Voltar para Conversas
         </Button>
+      </div>
+    )
+  }
+
+  if (
+    accessDenied ||
+    (user?.role === 'educador' && !educatorProgramIds.includes(participant.program_id))
+  ) {
+    return (
+      <div className="max-w-2xl mx-auto py-12 px-4">
+        <Card className="border-red-200 bg-red-50/30 p-8 text-center space-y-4">
+          <div className="w-12 h-12 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto">
+            <ShieldAlert className="w-6 h-6" />
+          </div>
+          <div>
+            <h2 className="text-xl font-serif font-bold text-red-950">Acesso Não Autorizado</h2>
+            <p className="text-stone-600 text-sm mt-2 max-w-md mx-auto">
+              Como educador, você só pode acessar o diário de conversas de participantes dos
+              programas onde você está registrado como colaborador.
+            </p>
+          </div>
+          <div className="pt-2 flex justify-center gap-3">
+            <Button variant="outline" onClick={() => navigate('/participants')}>
+              <ArrowLeft className="w-4 h-4 mr-1.5" /> Lista de Participantes
+            </Button>
+            <Button onClick={() => navigate('/conversations')}>Voltar para Conversas</Button>
+          </div>
+        </Card>
       </div>
     )
   }

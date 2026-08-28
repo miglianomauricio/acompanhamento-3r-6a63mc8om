@@ -5,7 +5,17 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { ParticipantProgressChart } from '@/components/ParticipantProgressChart'
 import { getParticipantReport, type ReportData } from '@/services/reports'
-import { ArrowLeft, Printer, Loader2, CheckCircle, Clock, Sparkles } from 'lucide-react'
+import {
+  ArrowLeft,
+  Printer,
+  Loader2,
+  CheckCircle,
+  Clock,
+  Sparkles,
+  ShieldAlert,
+} from 'lucide-react'
+import { useAuth } from '@/hooks/use-auth'
+import { useEducatorPrograms } from '@/hooks/use-educator-programs'
 import { format } from 'date-fns'
 import { ProgramName } from '@/components/ProgramName'
 
@@ -47,6 +57,8 @@ function fmt(dateStr: string): string {
 
 export default function ParticipantReport() {
   const { id } = useParams()
+  const { user } = useAuth()
+  const educatorProgramIds = useEducatorPrograms()
   const [data, setData] = useState<ReportData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -66,7 +78,28 @@ export default function ParticipantReport() {
       </div>
     )
   }
-  if (error) return <div className="text-center py-20 text-red-600">{error}</div>
+  if (error) {
+    return (
+      <div className="max-w-2xl mx-auto py-12 px-4">
+        <Card className="border-red-200 bg-red-50/30 p-8 text-center space-y-4">
+          <div className="w-12 h-12 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto">
+            <ShieldAlert className="w-6 h-6" />
+          </div>
+          <div>
+            <h2 className="text-xl font-serif font-bold text-red-950">Acesso Não Autorizado</h2>
+            <p className="text-stone-600 text-sm mt-2 max-w-md mx-auto">{error}</p>
+          </div>
+          <div className="pt-2 flex justify-center gap-3">
+            <Button variant="outline" asChild>
+              <Link to="/participants">
+                <ArrowLeft className="w-4 h-4 mr-1.5" /> Lista de Participantes
+              </Link>
+            </Button>
+          </div>
+        </Card>
+      </div>
+    )
+  }
   if (!data) return null
 
   const chartConvs = data.conversations.filter((c) => c.self_perception_index != null)
