@@ -92,7 +92,7 @@ export default function ParticipantReport() {
           <div className="pt-2 flex justify-center gap-3">
             <Button variant="outline" asChild>
               <Link to="/participants">
-                <ArrowLeft className="w-4 h-4 mr-1.5" /> Lista de Participantes
+                <ArrowLeft className="w-4 h-4 mr-1.5" /> Lista de Clientes
               </Link>
             </Button>
           </div>

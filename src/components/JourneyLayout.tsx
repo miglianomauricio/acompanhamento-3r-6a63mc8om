@@ -50,7 +50,7 @@ export default function JourneyLayout() {
     { label: 'Minhas Realizações', path: '/jornada/realizacoes', icon: Trophy },
   ]
 
-  const isEducator = user?.role === 'admin' || user?.role === 'educador' || user?.role === 'lider'
+  const isEducator = user?.role === 'admin' || user?.role === 'educador'
 
   return (
     <div className="min-h-screen bg-stone-50/70 flex flex-col font-sans text-stone-900">

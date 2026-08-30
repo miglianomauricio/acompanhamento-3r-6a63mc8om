@@ -22,8 +22,8 @@ import { ChangePasswordDialog } from '@/components/ChangePasswordDialog'
 const roleConfig: Record<string, { label: string; className: string; icon: typeof GraduationCap }> =
   {
     admin: { label: 'Admin', className: 'bg-red-100 text-red-700', icon: Shield },
-    lider: { label: 'Líder', className: 'bg-purple-100 text-purple-700', icon: Shield },
     educador: { label: 'Educador', className: 'bg-amber-100 text-amber-700', icon: GraduationCap },
+    participante: { label: 'Cliente', className: 'bg-sky-100 text-sky-700', icon: Shield },
   }
 
 export default function UsersList() {

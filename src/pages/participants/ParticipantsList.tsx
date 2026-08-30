@@ -90,12 +90,12 @@ export default function ParticipantsList() {
     <div className="space-y-6 max-w-5xl mx-auto">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-serif font-bold text-primary">Participantes</h1>
+          <h1 className="text-3xl font-serif font-bold text-primary">Clientes</h1>
           <p className="text-muted-foreground">Gerencie as jornadas de desenvolvimento</p>
         </div>
         <Button asChild>
           <Link to="/participants/new">
-            <Plus className="w-4 h-4 mr-2" /> Novo Participante
+            <Plus className="w-4 h-4 mr-2" /> Novo Cliente
           </Link>
         </Button>
       </div>
@@ -152,7 +152,7 @@ export default function ParticipantsList() {
             </Link>
             {canDeleteParticipant(user, p, educatorProgramIds) && (
               <DeleteConfirmationDialog
-                title="Excluir Participante"
+                title="Excluir Cliente"
                 description={
                   <>
                     Tem certeza que deseja excluir <strong>{p.name}</strong>? Todas as conversas e
@@ -160,14 +160,14 @@ export default function ParticipantsList() {
                   </>
                 }
                 onConfirm={() => deleteParticipant(p.id)}
-                onSuccessMessage="Participante excluído com sucesso."
+                onSuccessMessage="Cliente excluído com sucesso."
               />
             )}
           </div>
         ))}
         {participants.length === 0 && (
-          <div className="text-center py-12 text-muted-foreground bg-stone-50 border rounded-lg border-dashed">
-            Nenhum participante encontrado.
+          <div className="text-center py-12 text-muted-foreground bg-white rounded-lg border">
+            Nenhum cliente encontrado.
           </div>
         )}
       </div>

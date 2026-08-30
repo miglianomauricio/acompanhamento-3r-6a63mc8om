@@ -187,7 +187,7 @@ export default function UserDetail() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="educador">Educador</SelectItem>
-                  <SelectItem value="lider">Líder</SelectItem>
+                  <SelectItem value="participante">Cliente</SelectItem>
                   <SelectItem value="admin">Admin</SelectItem>
                 </SelectContent>
               </Select>

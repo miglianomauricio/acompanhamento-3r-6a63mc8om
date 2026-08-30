@@ -4,7 +4,7 @@ onRecordCreateRequest((e) => {
     throw new BadRequestError('Autenticação necessária')
   }
   var role = auth.getString('role')
-  if (role === 'admin' || role === 'lider') {
+  if (role === 'admin') {
     return e.next()
   }
   if (role === 'educador') {
@@ -44,7 +44,7 @@ onRecordUpdateRequest((e) => {
     throw new BadRequestError('Autenticação necessária')
   }
   var role = auth.getString('role')
-  if (role === 'admin' || role === 'lider') {
+  if (role === 'admin') {
     return e.next()
   }
   if (role === 'educador') {
@@ -84,7 +84,7 @@ onRecordDeleteRequest((e) => {
     throw new BadRequestError('Autenticação necessária')
   }
   var role = auth.getString('role')
-  if (role === 'admin' || role === 'lider') {
+  if (role === 'admin') {
     return e.next()
   }
   if (role === 'educador') {

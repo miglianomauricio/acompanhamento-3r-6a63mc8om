@@ -172,7 +172,7 @@ export default function ParticipantForm() {
         await pb.collection('participants').create(fd)
         navigate('/participants')
       }
-      toast({ description: 'Participante salvo com sucesso.' })
+      toast({ description: 'Cliente salvo com sucesso.' })
     } catch (e) {
       console.error(e)
       setFieldErrors(extractFieldErrors(e))
@@ -189,7 +189,7 @@ export default function ParticipantForm() {
           <ArrowLeft className="w-5 h-5" />
         </Button>
         <h1 className="text-2xl font-serif font-bold">
-          {isEdit ? 'Editar Participante' : 'Novo Participante'}
+          {isEdit ? 'Editar Cliente' : 'Novo Cliente'}
         </h1>
       </div>
 
@@ -236,7 +236,7 @@ export default function ParticipantForm() {
             <Input
               value={formData.name}
               onChange={(e) => handleChange('name', e.target.value)}
-              placeholder="Nome do participante"
+              placeholder="Nome do cliente"
             />
             {fieldErrors.name && <p className="text-sm text-red-500">{fieldErrors.name}</p>}
           </div>

@@ -152,7 +152,7 @@ export default function Conversations() {
         <div>
           <h1 className="text-3xl font-serif font-bold text-primary">Conversas</h1>
           <p className="text-muted-foreground">
-            Selecione um participante para acessar o seu diário de conversas
+            Selecione um cliente para acessar o seu diário de conversas
           </p>
         </div>
         <Button asChild className="bg-primary hover:bg-primary/90">

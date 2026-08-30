@@ -168,7 +168,12 @@ export function UpcomingBirthdays({ participants, users, loading }: UpcomingBirt
           id: u.id,
           name: u.name || 'Usuário',
           type: 'educator',
-          role: u.role === 'admin' ? 'Administrador' : u.role === 'lider' ? 'Líder' : 'Educador',
+          role:
+            u.role === 'admin'
+              ? 'Administrador'
+              : u.role === 'participante'
+                ? 'Cliente'
+                : 'Educador',
           birthDate: u.birth_date,
           avatar: u.avatar,
           record: u,

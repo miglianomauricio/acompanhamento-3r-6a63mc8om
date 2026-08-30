@@ -56,7 +56,7 @@ export default function Layout() {
 
   const navItems = [
     { label: 'Início', path: '/', icon: LayoutDashboard },
-    { label: 'Participantes', path: '/participants', icon: Users },
+    { label: 'Clientes', path: '/participants', icon: Users },
     ...(user?.role === 'admin'
       ? [
           { label: 'Educadores', path: '/educadores', icon: GraduationCap },

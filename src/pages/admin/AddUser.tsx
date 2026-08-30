@@ -192,9 +192,7 @@ export default function AddUser() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="educador">Educador (Acesso ao Painel 3R)</SelectItem>
-                <SelectItem value="participante">
-                  Participante / Cliente (Exclusivo Minha Jornada)
-                </SelectItem>
+                <SelectItem value="participante">Cliente (Exclusivo Minha Jornada)</SelectItem>
                 <SelectItem value="admin">Administrador Geral</SelectItem>
               </SelectContent>
             </Select>

@@ -4,7 +4,7 @@ export function canEditParticipant(
   educatorProgramIds: string[] = [],
 ): boolean {
   if (!user) return false
-  if (user.role === 'admin' || user.role === 'lider') return true
+  if (user.role === 'admin') return true
   if (user.role === 'educador') {
     const progId = participant?.program_id || participant?.expand?.program_id?.id
     return !!progId && educatorProgramIds.includes(progId)
@@ -18,7 +18,7 @@ export function canDeleteParticipant(
   educatorProgramIds: string[] = [],
 ): boolean {
   if (!user) return false
-  if (user.role === 'admin' || user.role === 'lider') return true
+  if (user.role === 'admin') return true
   if (user.role === 'educador') {
     const progId = participant?.program_id || participant?.expand?.program_id?.id
     return !!progId && educatorProgramIds.includes(progId)
@@ -32,7 +32,7 @@ export function canDeleteConversation(
   educatorProgramIds: string[] = [],
 ): boolean {
   if (!user) return false
-  if (user.role === 'admin' || user.role === 'lider') return true
+  if (user.role === 'admin') return true
   if (user.role === 'educador') {
     const progId = conversation?.expand?.participant_id?.program_id || conversation?.program_id
     return !progId || educatorProgramIds.includes(progId)
@@ -46,7 +46,7 @@ export function canDeleteCommitment(
   educatorProgramIds: string[] = [],
 ): boolean {
   if (!user) return false
-  if (user.role === 'admin' || user.role === 'lider') return true
+  if (user.role === 'admin') return true
   if (user.role === 'educador') {
     const progId = commitment?.expand?.participant_id?.program_id || commitment?.program_id
     return !progId || educatorProgramIds.includes(progId)

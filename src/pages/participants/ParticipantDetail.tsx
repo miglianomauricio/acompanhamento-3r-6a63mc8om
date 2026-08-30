@@ -115,7 +115,7 @@ export default function ParticipantDetail() {
       }
     } catch (e) {
       console.error(e)
-      toast({ description: 'Erro ao carregar participante.', variant: 'destructive' })
+      toast({ description: 'Erro ao carregar cliente.', variant: 'destructive' })
       navigate('/participants')
     } finally {
       setLoading(false)
@@ -182,7 +182,7 @@ export default function ParticipantDetail() {
       }
 
       await pb.collection('participants').update(id!, fd)
-      toast({ description: 'Cadastro do participante atualizado com sucesso.' })
+      toast({ description: 'Cadastro do cliente atualizado com sucesso.' })
       navigate('/participants')
     } catch (e) {
       console.error(e)
@@ -199,7 +199,7 @@ export default function ParticipantDetail() {
     setDeleting(true)
     try {
       await pb.collection('participants').delete(id)
-      toast({ description: 'Participante excluído com sucesso.' })
+      toast({ description: 'Cliente excluído com sucesso.' })
       navigate('/participants')
     } catch (err) {
       console.error(err)
@@ -216,7 +216,7 @@ export default function ParticipantDetail() {
     return (
       <div className="flex items-center justify-center py-24 text-muted-foreground">
         <Loader2 className="w-6 h-6 animate-spin mr-2" />
-        Carregando dados do participante...
+        Carregando dados do cliente...
       </div>
     )
   }
@@ -234,7 +234,7 @@ export default function ParticipantDetail() {
               {formData.name || 'Editar Cadastro'}
             </h1>
             <p className="text-sm text-muted-foreground">
-              Formulário de edição de dados cadastrais do participante
+              Formulário de edição de dados cadastrais do cliente
             </p>
           </div>
         </div>
@@ -263,11 +263,11 @@ export default function ParticipantDetail() {
               </AlertDialogTrigger>
               <AlertDialogContent>
                 <AlertDialogHeader>
-                  <AlertDialogTitle>Excluir Participante</AlertDialogTitle>
+                  <AlertDialogTitle>Excluir Cliente</AlertDialogTitle>
                   <AlertDialogDescription>
-                    Tem certeza que deseja excluir este participante? Todas as conversas e
-                    compromissos serão removidos permanentemente. Esta ação não pode ser desfeita.
-                  </AlertDialogDescription>
+                    Tem certeza que deseja excluir este cliente? Todas as conversas e compromissos
+                    vinculados também serão excluídos. Esta ação não pode ser desfeita.
+                  </AlertDialogDescription>{' '}
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                   <AlertDialogCancel>Cancelar</AlertDialogCancel>
@@ -324,7 +324,7 @@ export default function ParticipantDetail() {
         </CardHeader>
         <CardContent className="space-y-5 pt-5">
           <div className="space-y-2">
-            <Label>Foto do Participante (Avatar)</Label>
+            <Label>Foto do Cliente (Avatar)</Label>
             <div className="flex items-center gap-4">
               {avatarPreview ? (
                 <img
@@ -365,7 +365,7 @@ export default function ParticipantDetail() {
               disabled={!isEditable}
               value={formData.name}
               onChange={(e) => handleChange('name', e.target.value)}
-              placeholder="Nome do participante"
+              placeholder="Nome do cliente"
             />
             {fieldErrors.name && <p className="text-sm text-red-500">{fieldErrors.name}</p>}
           </div>
@@ -411,7 +411,7 @@ export default function ParticipantDetail() {
               />
               {fieldErrors.email && <p className="text-sm text-red-500">{fieldErrors.email}</p>}
               <p className="text-[11px] text-muted-foreground">
-                E-mail utilizado para o login exclusivo do participante na área "Minha Jornada".
+                E-mail utilizado para o login exclusivo do cliente na área "Minha Jornada".
               </p>
             </div>{' '}
           </div>
@@ -425,7 +425,7 @@ export default function ParticipantDetail() {
             <Building className="w-5 h-5 text-primary" /> Informações Profissionais & Programa
           </CardTitle>
           <CardDescription>
-            Empresa, cargo, equipe e programa Metanoia vinculado ao participante.
+            Empresa, cargo, equipe e programa Metanoia vinculado ao cliente.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4 pt-5">
@@ -494,7 +494,7 @@ export default function ParticipantDetail() {
             <Target className="w-5 h-5 text-primary" /> Parâmetros da Jornada
           </CardTitle>
           <CardDescription>
-            Status do participante, periodicidade dos encontros e objetivos de desenvolvimento.
+            Status do cliente, periodicidade dos encontros e objetivos de desenvolvimento.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4 pt-5">
