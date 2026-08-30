@@ -25,7 +25,10 @@ interface ParticipantWithDiaryInfo {
   status?: string
   expand?: any
   totalConversations: number
+  scheduledCount: number
+  completedCount: number
   lastConversationDate?: string | null
+  nextScheduledDate?: string | null
 }
 
 export default function Conversations() {
@@ -36,6 +39,7 @@ export default function Conversations() {
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [selectedProgram, setSelectedProgram] = useState('all')
+  const [statusFilter, setStatusFilter] = useState<'all' | 'realizadas' | 'agendadas'>('all')
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
 
@@ -80,7 +84,13 @@ export default function Conversations() {
 
       const enriched: ParticipantWithDiaryInfo[] = parts.map((p) => {
         const userConvs = convsByParticipant[p.id] || []
-        const lastConv = userConvs[0]
+        const scheduledConvs = userConvs.filter((c) => c.status === 'agendada')
+        const completedConvs = userConvs.filter((c) => c.status !== 'agendada')
+        const lastCompleted = completedConvs[0]
+        const nextScheduled = scheduledConvs.sort(
+          (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
+        )[0]
+
         return {
           id: p.id,
           name: p.name,
@@ -91,7 +101,10 @@ export default function Conversations() {
           status: p.status,
           expand: p.expand,
           totalConversations: userConvs.length,
-          lastConversationDate: lastConv?.date || null,
+          scheduledCount: scheduledConvs.length,
+          completedCount: completedConvs.length,
+          lastConversationDate: lastCompleted?.date || userConvs[0]?.date || null,
+          nextScheduledDate: nextScheduled?.date || null,
         }
       })
 
@@ -112,6 +125,9 @@ export default function Conversations() {
 
   const filtered = useMemo(() => {
     return participants.filter((p) => {
+      if (statusFilter === 'realizadas' && p.completedCount === 0) return false
+      if (statusFilter === 'agendadas' && p.scheduledCount === 0) return false
+
       if (search) {
         const matchName = p.name?.toLowerCase().includes(search.toLowerCase())
         const matchCompany = p.company?.toLowerCase().includes(search.toLowerCase())
@@ -121,14 +137,16 @@ export default function Conversations() {
         if (p.program_id !== selectedProgram) return false
       }
       if (dateFrom || dateTo) {
-        if (!p.lastConversationDate) return false
-        const lastDate = p.lastConversationDate.split('T')[0]
-        if (dateFrom && lastDate < dateFrom) return false
-        if (dateTo && lastDate > dateTo) return false
+        const compareDate =
+          statusFilter === 'agendadas' ? p.nextScheduledDate : p.lastConversationDate
+        if (!compareDate) return false
+        const dateStr = compareDate.split('T')[0]
+        if (dateFrom && dateStr < dateFrom) return false
+        if (dateTo && dateStr > dateTo) return false
       }
       return true
     })
-  }, [participants, search, selectedProgram, dateFrom, dateTo])
+  }, [participants, search, selectedProgram, statusFilter, dateFrom, dateTo])
 
   const handleClear = () => {
     setSearch('')
@@ -150,16 +168,42 @@ export default function Conversations() {
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-serif font-bold text-primary">Conversas</h1>
+          <h1 className="text-3xl font-serif font-bold text-primary">Diário de Conversas</h1>
           <p className="text-muted-foreground">
-            Selecione um cliente para acessar o seu diário de conversas
+            Acompanhe a evolução de cada cliente organizada em diários cronológicos
           </p>
-        </div>
+        </div>{' '}
         <Button asChild className="bg-primary hover:bg-primary/90">
           <Link to="/conversations/new">
             <Plus className="w-4 h-4 mr-2" /> Nova Conversa
           </Link>
         </Button>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-1.5">
+          <Button
+            variant={statusFilter === 'all' ? 'default' : 'outline'}
+            size="sm"
+            onClick={() => setStatusFilter('all')}
+          >
+            Todos os Clientes
+          </Button>
+          <Button
+            variant={statusFilter === 'realizadas' ? 'default' : 'outline'}
+            size="sm"
+            onClick={() => setStatusFilter('realizadas')}
+          >
+            Com Realizadas
+          </Button>
+          <Button
+            variant={statusFilter === 'agendadas' ? 'default' : 'outline'}
+            size="sm"
+            onClick={() => setStatusFilter('agendadas')}
+          >
+            Com Agendadas
+          </Button>
+        </div>
       </div>
 
       <ListFilters
@@ -173,18 +217,18 @@ export default function Conversations() {
         onDateFromChange={setDateFrom}
         onDateToChange={setDateTo}
         onClear={handleClear}
-        searchPlaceholder="Buscar participante por nome ou empresa..."
-        dateLabel="Última conversa"
+        searchPlaceholder="Buscar cliente por nome ou empresa..."
+        dateLabel={statusFilter === 'agendadas' ? 'Data agendada' : 'Última conversa'}
       />
 
       <div className="grid gap-3">
         {loading ? (
           <div className="text-center py-12 text-muted-foreground">
-            Carregando participantes e diários...
+            Carregando clientes e diários...
           </div>
         ) : filtered.length === 0 ? (
           <div className="text-center py-12 text-muted-foreground bg-stone-50 border rounded-lg border-dashed">
-            Nenhum participante encontrado.
+            Nenhum cliente encontrado.
           </div>
         ) : (
           filtered.map((p) => (
@@ -213,6 +257,14 @@ export default function Conversations() {
                         {p.totalConversations}{' '}
                         {p.totalConversations === 1 ? 'conversa' : 'conversas'}
                       </Badge>
+                      {p.scheduledCount > 0 && (
+                        <Badge
+                          variant="outline"
+                          className="text-xs font-medium border-amber-300 bg-amber-50 text-amber-800"
+                        >
+                          {p.scheduledCount} agendada{p.scheduledCount > 1 ? 's' : ''}
+                        </Badge>
+                      )}
                     </div>
 
                     <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1 flex-wrap">
@@ -229,7 +281,16 @@ export default function Conversations() {
                           />
                         </>
                       )}
-                      {p.lastConversationDate && (
+                      {p.nextScheduledDate && (
+                        <>
+                          <span className="hidden sm:inline">•</span>
+                          <span className="hidden sm:flex items-center gap-1 text-xs text-amber-800 font-medium">
+                            <Calendar className="w-3 h-3 text-amber-600" />
+                            Próxima: {format(new Date(p.nextScheduledDate), 'dd/MM/yyyy')}
+                          </span>
+                        </>
+                      )}
+                      {p.lastConversationDate && !p.nextScheduledDate && (
                         <>
                           <span className="hidden sm:inline">•</span>
                           <span className="hidden sm:flex items-center gap-1 text-xs text-stone-500">

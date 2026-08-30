@@ -134,6 +134,7 @@ export default function ConversationForm() {
     date: new Date().toISOString().split('T')[0],
     duration: 60,
     format: 'video',
+    status: 'realizada',
     synthesis: '',
     consciencia: '',
     escolha: '',
@@ -175,7 +176,7 @@ export default function ConversationForm() {
             toast({
               title: 'Acesso Restrito',
               description:
-                'Você não tem permissão para adicionar conversas para participantes deste programa.',
+                'Você não tem permissão para adicionar conversas para clientes deste programa.',
               variant: 'destructive',
             })
             setSelectedParticipantId('')
@@ -216,6 +217,7 @@ export default function ConversationForm() {
             date: data.date ? data.date.split('T')[0] : '',
             duration: data.duration || 60,
             format: data.format || 'video',
+            status: data.status || 'realizada',
             synthesis: data.synthesis || '',
             consciencia: data.consciencia || '',
             escolha: data.escolha || '',
@@ -364,7 +366,7 @@ export default function ConversationForm() {
   const handleSave = async () => {
     if (!selectedParticipantId) {
       return toast({
-        description: 'Selecione um participante antes de salvar a conversa.',
+        description: 'Selecione um cliente antes de salvar a conversa.',
         variant: 'destructive',
       })
     }
@@ -447,7 +449,7 @@ export default function ConversationForm() {
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">
-            <Label className="font-semibold">Participante *</Label>
+            <Label className="font-semibold">Cliente *</Label>
             <Select
               value={selectedParticipantId}
               onValueChange={(val) => setSelectedParticipantId(val)}
@@ -456,7 +458,7 @@ export default function ConversationForm() {
               <SelectTrigger className="w-full">
                 <SelectValue
                   placeholder={
-                    loadingParticipants ? 'Carregando participantes...' : 'Selecione o participante'
+                    loadingParticipants ? 'Carregando clientes...' : 'Selecione o cliente'
                   }
                 />
               </SelectTrigger>
@@ -470,16 +472,27 @@ export default function ConversationForm() {
                 ))}
                 {participantsList.length === 0 && !loadingParticipants && (
                   <SelectItem value="_empty" disabled>
-                    Nenhum participante encontrado
+                    Nenhum cliente encontrado
                   </SelectItem>
                 )}
               </SelectContent>
             </Select>
           </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-4 pt-2">
             <div className="space-y-2">
-              <Label>Data da Conversa</Label>
+              <Label>Status da Conversa *</Label>
+              <Select value={formData.status} onValueChange={(v) => handleChange('status', v)}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="realizada">Conversa Realizada</SelectItem>
+                  <SelectItem value="agendada">Agendada (Futura)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label>{formData.status === 'agendada' ? 'Data Agendada' : 'Data da Conversa'}</Label>
               <Input
                 type="date"
                 value={formData.date}
@@ -509,7 +522,7 @@ export default function ConversationForm() {
                 </SelectContent>
               </Select>
             </div>
-          </div>
+          </div>{' '}
         </CardContent>
       </Card>
 
@@ -595,7 +608,7 @@ export default function ConversationForm() {
               placeholder="Cole aqui o texto completo da transcrição da reunião do Google Meet ou anotações detalhadas...
 Exemplo:
 00:01 Educador: Olá, como foram os testes da metodologia?
-00:15 Participante: Percebi que a equipe precisava de clareza nas metas semanais. Começamos a realizar alinhamentos rápidos nas terças e o engajamento aumentou..."
+00:15 Cliente: Percebi que a equipe precisava de clareza nas metas semanais. Começamos a realizar alinhamentos rápidos nas terças e o engajamento aumentou..."
               rows={6}
               value={transcriptionText}
               onChange={(e) => {
@@ -696,12 +709,12 @@ Exemplo:
               <Label className="text-primary font-bold flex items-center gap-1.5">
                 Revelação
                 <span className="text-xs font-normal text-muted-foreground">
-                  — O que o participante escutou e acolheu?
+                  — O que o cliente escutou e acolheu?
                 </span>
               </Label>
             </div>
             <Textarea
-              placeholder="Descreva o que o participante passou a perceber, acolheu ou tomou consciência durante a conversa..."
+              placeholder="Descreva o que o cliente passou a perceber, acolheu ou tomou consciência durante a conversa..."
               rows={3}
               value={formData.consciencia}
               onChange={(e) => handleChange('consciencia', e.target.value)}
@@ -846,8 +859,8 @@ Exemplo:
                 )}
               </CardTitle>
               <CardDescription>
-                Avaliação do participante sobre o seu próprio avanço na jornada (ou estimativa do
-                educador).
+                Avaliação do cliente sobre o seu próprio avanço na jornada (ou estimativa do
+                educador).{' '}
               </CardDescription>
             </div>
             {isSelectedAltaPotencia && (

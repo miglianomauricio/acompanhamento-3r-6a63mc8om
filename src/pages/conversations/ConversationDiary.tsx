@@ -119,7 +119,7 @@ export default function ConversationDiary() {
   if (!participant) {
     return (
       <div className="text-center py-16 text-muted-foreground bg-stone-50 border rounded-lg border-dashed max-w-2xl mx-auto">
-        <p className="font-semibold text-lg">Participante não encontrado</p>
+        <p className="font-semibold text-lg">Cliente não encontrado</p>
         <Button className="mt-4" onClick={() => navigate('/conversations')}>
           Voltar para Conversas
         </Button>
@@ -140,13 +140,13 @@ export default function ConversationDiary() {
           <div>
             <h2 className="text-xl font-serif font-bold text-red-950">Acesso Não Autorizado</h2>
             <p className="text-stone-600 text-sm mt-2 max-w-md mx-auto">
-              Como educador, você só pode acessar o diário de conversas de participantes dos
-              programas onde você está registrado como colaborador.
+              Como educador, você só pode acessar o diário de conversas de clientes dos programas
+              onde você está registrado como colaborador.
             </p>
           </div>
           <div className="pt-2 flex justify-center gap-3">
             <Button variant="outline" onClick={() => navigate('/participants')}>
-              <ArrowLeft className="w-4 h-4 mr-1.5" /> Lista de Participantes
+              <ArrowLeft className="w-4 h-4 mr-1.5" /> Lista de Clientes
             </Button>
             <Button onClick={() => navigate('/conversations')}>Voltar para Conversas</Button>
           </div>
@@ -188,7 +188,7 @@ export default function ConversationDiary() {
               </Badge>
             </div>
             <p className="text-muted-foreground mt-0.5 text-sm sm:text-base">
-              {participant.role || 'Participante'}
+              {participant.role || 'Cliente'}
               {participant.company ? ` • ${participant.company}` : ''}
               {participant.expand?.program_id?.name ? (
                 <>
@@ -296,7 +296,7 @@ export default function ConversationDiary() {
               <BookOpen className="w-10 h-10 mx-auto text-stone-300 mb-2" />
               <p className="font-medium">Nenhuma conversa registrada no diário ainda.</p>
               <p className="text-sm text-stone-500 mt-1">
-                Clique na caixa acima para adicionar a primeira conversa com este participante.
+                Clique na caixa acima para adicionar a primeira conversa com este cliente.
               </p>
             </div>
           ) : (
@@ -321,6 +321,16 @@ export default function ConversationDiary() {
                               {convDateFormatted}
                             </span>
                           </div>
+                          <Badge
+                            variant={conv.status === 'agendada' ? 'outline' : 'secondary'}
+                            className={`text-xs font-medium ${
+                              conv.status === 'agendada'
+                                ? 'border-amber-400 bg-amber-50 text-amber-800'
+                                : 'bg-stone-100 text-stone-700'
+                            }`}
+                          >
+                            {conv.status === 'agendada' ? 'Agendada' : 'Realizada'}
+                          </Badge>
                           <Badge variant="secondary" className="text-xs">
                             {FORMAT_LABELS[conv.format] || conv.format || 'Conversa'}
                           </Badge>
@@ -584,7 +594,7 @@ export default function ConversationDiary() {
             ))}
             {commitments.length === 0 && (
               <div className="col-span-full text-center py-12 text-muted-foreground bg-stone-50 border rounded-lg border-dashed">
-                Nenhum compromisso registrado para este participante.
+                Nenhum compromisso registrado para este cliente.
               </div>
             )}
           </div>
