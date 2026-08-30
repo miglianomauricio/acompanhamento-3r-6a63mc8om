@@ -6,6 +6,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Users, UserCheck, MessageCircle } from 'lucide-react'
 import { ProgramPerceptionBars } from '@/components/ProgramPerceptionBars'
 import { getPrograms } from '@/services/programs'
+import { getPerceptionStats } from '@/services/conversations'
 
 export default function Dashboard() {
   const { user } = useAuth()
@@ -16,38 +17,57 @@ export default function Dashboard() {
   })
   const [programs, setPrograms] = useState<any[]>([])
   const [allParticipants, setAllParticipants] = useState<any[]>([])
-  const [allConversations, setAllConversations] = useState<any[]>([])
+  const [perceptionConversations, setPerceptionConversations] = useState<any[]>([])
   const [loadingPerception, setLoadingPerception] = useState(true)
 
   const loadData = async () => {
     try {
       // 1. Fetch ALL participants (for general statistics and perception index)
       // 2. Fetch all programs
-      // 3. Fetch all conversations
-      const [participants, progs, convs] = await Promise.all([
-        pb.collection('participants').getFullList({
-          sort: 'name',
-          expand: 'program_id,educador_id',
-        }),
-        getPrograms(),
-        pb.collection('conversations').getFullList({
-          expand: 'participant_id',
-          sort: '-date',
-        }),
-      ])
+      // 3. Fetch user accessible conversations (for educator's myConversations stat)
+      // 4. Fetch perception stats (all programs aggregated perception index)
+      const [participantsSettled, progsSettled, convsSettled, perceptionSettled] =
+        await Promise.allSettled([
+          pb.collection('participants').getFullList({
+            sort: 'name',
+            expand: 'program_id,educador_id',
+          }),
+          getPrograms(),
+          pb.collection('conversations').getFullList({
+            expand: 'participant_id',
+            sort: '-date',
+          }),
+          getPerceptionStats(),
+        ])
+
+      const participants =
+        participantsSettled.status === 'fulfilled' ? participantsSettled.value : []
+      const progs = progsSettled.status === 'fulfilled' ? progsSettled.value : []
+      const convs = convsSettled.status === 'fulfilled' ? convsSettled.value : []
+      const perceptionConvs =
+        perceptionSettled.status === 'fulfilled' && perceptionSettled.value?.conversations
+          ? perceptionSettled.value.conversations
+          : convs
 
       setPrograms(progs)
       setAllParticipants(participants)
-      setAllConversations(convs)
+      setPerceptionConversations(perceptionConvs)
       setLoadingPerception(false)
 
-      // Calculate stats exactly as requested:
+      // Calculate stats:
       // - "Participantes registrados" = total de clientes cadastrados (todos os participantes)
       const registeredCount = participants.length
 
       // - "Participantes ativos" = total de participantes que possuem conversas registradas (pelo menos 1 conversa)
       const participantsWithConversations = new Set<string>()
-      convs.forEach((c) => {
+      // Check from both perception stats and user convs to ensure completeness
+      perceptionConvs.forEach((c: any) => {
+        const pId = c.participant_id || c.expand?.participant_id?.id
+        if (pId) {
+          participantsWithConversations.add(pId)
+        }
+      })
+      convs.forEach((c: any) => {
         const pId = c.participant_id || c.expand?.participant_id?.id
         if (pId) {
           participantsWithConversations.add(pId)
@@ -56,22 +76,19 @@ export default function Dashboard() {
       const activeCount = participants.filter((p) => participantsWithConversations.has(p.id)).length
 
       // - "Conversas registradas" = total de conversas registradas pelo educador que está acessando
-      //   (se admin/lider conta todas as conversas; se educador conta as conversas dos participantes atribuídos ao educador ou associados aos seus programas)
       const isEducator = user?.role === 'educador'
       const myParticipantIds = new Set(
         participants
           .filter((p) => {
             if (!isEducator) return true
-            // Participante cujo educador responsável é o usuário logado
             const educadorId = p.educador_id || p.expand?.educador_id?.id
             return educadorId === user?.id
           })
           .map((p) => p.id),
       )
 
-      // Se for educador, conta conversas de seus participantes diretos. Se não tiver nenhum participante direto atribuído por educador_id (mas educador registrou conversas nos seus programas), convs já contém as conversas que o educador pode acessar/registrou.
       const myConversationsCount = isEducator
-        ? convs.filter((c) => {
+        ? convs.filter((c: any) => {
             const pId = c.participant_id || c.expand?.participant_id?.id
             return pId && myParticipantIds.has(pId)
           }).length
@@ -135,7 +152,7 @@ export default function Dashboard() {
       <ProgramPerceptionBars
         programs={programs}
         participants={allParticipants}
-        conversations={allConversations}
+        conversations={perceptionConversations}
         loading={loadingPerception}
       />
     </div>

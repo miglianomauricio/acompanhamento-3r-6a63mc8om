@@ -52,3 +52,25 @@ export const synthesizeNotes = async (notes: string): Promise<ProcessTranscripti
     }),
   })
 }
+
+export interface PerceptionStatsResponse {
+  conversations: Array<{
+    id: string
+    participant_id: string
+    date?: string
+    self_perception_index: number
+    expand?: {
+      participant_id?: {
+        id: string
+        name: string
+        company?: string
+      }
+    }
+  }>
+}
+
+export const getPerceptionStats = async (): Promise<PerceptionStatsResponse> => {
+  return await pb.send('/backend/v1/dashboard/perception-stats', {
+    method: 'GET',
+  })
+}
