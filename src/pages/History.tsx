@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import pb from '@/lib/pocketbase/client'
 import { useRealtime } from '@/hooks/use-realtime'
-import { Card, CardContent } from '@/components/ui/card'
+import { Card, CardContent, CardHeader } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
 import {
   Select,
   SelectContent,
@@ -10,33 +12,77 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Loader2, BookOpen, GraduationCap } from 'lucide-react'
+import {
+  Loader2,
+  BookOpen,
+  GraduationCap,
+  Calendar,
+  Clock,
+  Sparkles,
+  TrendingUp,
+  Target,
+  Briefcase,
+  Lightbulb,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  User,
+  Search,
+  ArrowUpRight,
+} from 'lucide-react'
 import { getPrograms } from '@/services/programs'
 import { isMetanoiaProgram, isAltaPotenciaProgram } from '@/lib/program-utils'
 import { ParticipantAvatar } from '@/components/ParticipantAvatar'
 import { ProgramName } from '@/components/ProgramName'
 import { AltaPotenciaSpeedometer } from '@/components/AltaPotenciaSpeedometer'
+import { format } from 'date-fns'
 
-interface ParticipantData {
+interface ConversationItem {
+  id: string
+  date: string | null
+  duration?: number
+  format?: string
+  synthesis?: string
+  realizacoes?: string
+  resultados?: string
+  self_perception_index?: number | null
+  consciencia?: string
+  escolha?: string
+  realizacao?: string
+  impacto?: string
+  continuidade?: string
+  regiao_de_lucro?: string
+}
+
+interface ParticipantHistory {
   id: string
   name: string
   company: string
+  role: string
   educador: string
-  latestResultados: string
-  latestRealizacoes: string
-  latestConsciencia: string
-  latestSynthesis: string
-  latestDate: string | null
   avatarUrl: string | null
-  selfPerceptionIndex: number | null
+  status: string
+  conversations: ConversationItem[]
+  totalConversations: number
+  latestScore: number | null
+  avgScore: number | null
+}
+
+const FORMAT_LABELS: Record<string, string> = {
+  presencial: 'Presencial',
+  video: 'Vídeo',
+  telefone: 'Telefone',
 }
 
 export default function History() {
   const [programs, setPrograms] = useState<any[]>([])
   const [selectedProgram, setSelectedProgram] = useState('')
-  const [participants, setParticipants] = useState<ParticipantData[]>([])
+  const [participants, setParticipants] = useState<ParticipantHistory[]>([])
   const [loading, setLoading] = useState(false)
+  const [searchTerm, setSearchTerm] = useState('')
+  const [expandedParticipants, setExpandedParticipants] = useState<Record<string, boolean>>({})
 
+  // 1. Acesso Global: Carregar todos os programas Metanoia sem restrição para nenhum educador
   useEffect(() => {
     getPrograms()
       .then((progs) => {
@@ -46,43 +92,82 @@ export default function History() {
           setSelectedProgram(filtered[0].id)
         }
       })
-      .catch(() => {})
+      .catch((err) => {
+        console.error('Error fetching programs for history:', err)
+      })
   }, [])
 
+  // 5. Fonte de Dados: Buscar participantes do programa e suas conversas diretamente da collection 'conversations'
   const loadData = async () => {
     if (!selectedProgram) return
     setLoading(true)
     try {
+      // Buscar todos os participantes vinculados ao programa
       const parts = await pb.collection('participants').getFullList({
         filter: `program_id = "${selectedProgram}"`,
         expand: 'educador_id',
         sort: 'name',
       })
-      const enriched = await Promise.all(
+
+      // Buscar conversas de todos os participantes do programa (ordenadas por data descendente)
+      const enriched: ParticipantHistory[] = await Promise.all(
         parts.map(async (p) => {
           const convs = await pb.collection('conversations').getFullList({
             filter: `participant_id = "${p.id}"`,
-            sort: 'date',
+            sort: '-date,-created',
           })
-          const latestConv = [...convs].reverse()[0]
+
+          const validScores = convs
+            .map((c) => c.self_perception_index)
+            .filter((s): s is number => typeof s === 'number' && !isNaN(s) && s >= 0)
+
+          const avgScore =
+            validScores.length > 0
+              ? validScores.reduce((acc, curr) => acc + curr, 0) / validScores.length
+              : null
+
+          const latestScore = convs[0]?.self_perception_index ?? null
+
           return {
             id: p.id,
             name: p.name,
             company: p.company || '',
+            role: p.role || '',
+            status: p.status || 'ativo',
             educador: p.expand?.educador_id?.name || 'Sem educador',
-            latestResultados: latestConv?.resultados || '',
-            latestRealizacoes: latestConv?.realizacoes || '',
-            latestConsciencia: latestConv?.consciencia || '',
-            latestSynthesis: latestConv?.synthesis || '',
-            latestDate: latestConv?.date || null,
             avatarUrl: p.avatar ? pb.files.getUrl(p, p.avatar) : null,
-            selfPerceptionIndex: latestConv?.self_perception_index ?? null,
+            conversations: convs.map((c) => ({
+              id: c.id,
+              date: c.date || null,
+              duration: c.duration,
+              format: c.format,
+              synthesis: c.synthesis || '',
+              realizacoes: c.realizacoes || '',
+              resultados: c.resultados || '',
+              self_perception_index: c.self_perception_index ?? null,
+              consciencia: c.consciencia || '',
+              escolha: c.escolha || '',
+              realizacao: c.realizacao || '',
+              impacto: c.impacto || '',
+              continuidade: c.continuidade || '',
+              regiao_de_lucro: c.regiao_de_lucro || '',
+            })),
+            totalConversations: convs.length,
+            latestScore,
+            avgScore,
           }
         }),
       )
+
       setParticipants(enriched)
+      // Expand all by default to show complete chronological diary
+      const initialExpanded: Record<string, boolean> = {}
+      enriched.forEach((p) => {
+        initialExpanded[p.id] = true
+      })
+      setExpandedParticipants(initialExpanded)
     } catch (e) {
-      console.error(e)
+      console.error('Error loading history data:', e)
     } finally {
       setLoading(false)
     }
@@ -91,157 +176,562 @@ export default function History() {
   useEffect(() => {
     loadData()
   }, [selectedProgram])
+
   useRealtime('conversations', () => loadData(), !!selectedProgram)
   useRealtime('participants', () => loadData(), !!selectedProgram)
 
   const currentProgramObj = programs.find((p) => p.id === selectedProgram)
   const isAltaPotenciaSelected = isAltaPotenciaProgram(currentProgramObj?.name)
 
+  const toggleParticipantExpanded = (id: string) => {
+    setExpandedParticipants((prev) => ({
+      ...prev,
+      [id]: !prev[id],
+    }))
+  }
+
+  const expandAll = () => {
+    const next: Record<string, boolean> = {}
+    participants.forEach((p) => {
+      next[p.id] = true
+    })
+    setExpandedParticipants(next)
+  }
+
+  const collapseAll = () => {
+    const next: Record<string, boolean> = {}
+    participants.forEach((p) => {
+      next[p.id] = false
+    })
+    setExpandedParticipants(next)
+  }
+
+  const filteredParticipants = useMemo(() => {
+    if (!searchTerm.trim()) return participants
+    const q = searchTerm.toLowerCase().trim()
+    return participants.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        p.company.toLowerCase().includes(q) ||
+        p.educador.toLowerCase().includes(q) ||
+        p.role.toLowerCase().includes(q),
+    )
+  }, [participants, searchTerm])
+
+  const totalConversationsInProgram = useMemo(() => {
+    return participants.reduce((acc, p) => acc + p.totalConversations, 0)
+  }, [participants])
+
   return (
-    <div className="space-y-6 max-w-6xl mx-auto pb-12">
-      <div>
-        <h1 className="text-3xl font-serif font-bold text-primary mb-2">História</h1>
-        <p className="text-muted-foreground">
-          Visualize a evolução do Índice de Percepção do Progresso e os resumos de cada programa.
-        </p>
+    <div className="space-y-6 max-w-6xl mx-auto pb-16">
+      {/* Header */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-serif font-bold text-primary mb-1">História</h1>
+          <p className="text-muted-foreground text-sm sm:text-base">
+            Evolução cronológica detalhada por participante e diário de conversas do programa.
+          </p>
+        </div>
       </div>
 
-      <Card>
+      {/* Program Selector Card */}
+      <Card className="border-stone-200 shadow-sm bg-white">
         <CardContent className="pt-6">
-          <div className="space-y-2 max-w-md">
-            <label className="text-sm font-medium">Selecionar Programa</label>
-            <Select value={selectedProgram} onValueChange={setSelectedProgram}>
-              <SelectTrigger>
-                <SelectValue placeholder="Escolha um programa..." />
-              </SelectTrigger>
-              <SelectContent>
-                {programs.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    <ProgramName name={p.name} />
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div className="space-y-2 w-full md:max-w-md">
+              <label className="text-sm font-semibold text-stone-800 flex items-center gap-1.5">
+                <span>Selecionar Programa</span>
+                <span className="text-xs font-normal text-muted-foreground">
+                  (Acesso global a todos os programas)
+                </span>
+              </label>
+              <Select value={selectedProgram} onValueChange={setSelectedProgram}>
+                <SelectTrigger className="w-full bg-white font-medium">
+                  <SelectValue placeholder="Escolha um programa..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {programs.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      <ProgramName name={p.name} />
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {selectedProgram && participants.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 w-full md:w-auto justify-between md:justify-end">
+                <div className="relative flex-1 md:w-56">
+                  <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                  <input
+                    type="text"
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    placeholder="Filtrar participante..."
+                    className="w-full pl-8 pr-3 py-1.5 text-xs bg-stone-50 border border-stone-200 rounded-md focus:outline-none focus:ring-1 focus:ring-primary focus:bg-white"
+                  />
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={expandAll}
+                    className="text-xs h-8 px-2.5"
+                  >
+                    Expandir Todos
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={collapseAll}
+                    className="text-xs h-8 px-2.5 text-stone-600"
+                  >
+                    Recolher
+                  </Button>
+                </div>
+              </div>
+            )}
           </div>
+
+          {/* Program Quick Summary Bar */}
+          {selectedProgram && currentProgramObj && (
+            <div className="mt-4 pt-4 border-t border-stone-100 flex flex-wrap items-center justify-between gap-3 text-xs text-stone-600">
+              <div className="flex items-center gap-2">
+                <span className="font-semibold text-stone-700">Programa atual:</span>
+                <ProgramName name={currentProgramObj.name} className="text-sm" />
+                {isAltaPotenciaSelected && (
+                  <Badge
+                    variant="outline"
+                    className="text-[10px] bg-emerald-50 text-emerald-800 border-emerald-300"
+                  >
+                    Velocímetro Ativo
+                  </Badge>
+                )}
+              </div>
+              <div className="flex items-center gap-4">
+                <span>
+                  <strong>{participants.length}</strong>{' '}
+                  {participants.length === 1 ? 'participante' : 'participantes'}
+                </span>
+                <span>•</span>
+                <span>
+                  <strong>{totalConversationsInProgram}</strong>{' '}
+                  {totalConversationsInProgram === 1
+                    ? 'conversa registrada'
+                    : 'conversas registradas'}
+                </span>
+              </div>
+            </div>
+          )}
         </CardContent>
       </Card>
 
       {!selectedProgram && (
         <div className="text-center py-16 text-muted-foreground bg-stone-50 border rounded-lg border-dashed">
           <BookOpen className="w-12 h-12 mx-auto mb-3 opacity-20" />
-          <p>Selecione um programa para visualizar o histórico e os resumos dos participantes.</p>
+          <p>Selecione um programa para visualizar o histórico detalhado dos participantes.</p>
         </div>
       )}
 
       {loading && (
-        <div className="flex justify-center py-12">
-          <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+        <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
+          <Loader2 className="w-8 h-8 animate-spin text-primary mb-2" />
+          <p className="text-sm">Carregando histórico do programa e conversas...</p>
         </div>
       )}
 
       {!loading && selectedProgram && participants.length === 0 && (
         <div className="text-center py-16 text-muted-foreground bg-stone-50 border rounded-lg border-dashed">
-          <p>Nenhum participante encontrado neste programa.</p>
+          <User className="w-10 h-10 mx-auto mb-2 text-stone-300" />
+          <p className="font-medium text-stone-700">
+            Nenhum participante encontrado neste programa.
+          </p>
+          <p className="text-xs text-muted-foreground mt-1">
+            Os participantes vinculados a este programa aparecerão aqui com sua linha do tempo
+            completa.
+          </p>
         </div>
       )}
 
-      {!loading && participants.length > 0 && (
-        <div className="grid gap-4">
-          {participants.map((p) => {
-            const displaySummary =
-              p.latestResultados ||
-              p.latestRealizacoes ||
-              p.latestSynthesis ||
-              p.latestConsciencia ||
-              'Nenhum resumo registrado ainda.'
+      {!loading &&
+        selectedProgram &&
+        participants.length > 0 &&
+        filteredParticipants.length === 0 && (
+          <div className="text-center py-12 text-muted-foreground bg-stone-50 border rounded-lg border-dashed">
+            <p>Nenhum participante corresponde à busca "{searchTerm}".</p>
+            <Button variant="link" size="sm" onClick={() => setSearchTerm('')} className="mt-1">
+              Limpar filtro
+            </Button>
+          </div>
+        )}
+
+      {/* 2. Estrutura de Diário: Lista de Participantes e Timeline de Conversas (mais recente para mais antiga) */}
+      {!loading && filteredParticipants.length > 0 && (
+        <div className="space-y-6">
+          {filteredParticipants.map((p) => {
+            const isExpanded = expandedParticipants[p.id] ?? true
+            const hasConversations = p.conversations.length > 0
 
             return (
-              <Card key={p.id} className="overflow-hidden border-stone-200">
-                <CardContent className="pt-6">
-                  <div className="flex flex-col lg:flex-row gap-6 items-start">
-                    <div className="lg:w-60 shrink-0">
-                      <div className="flex items-center gap-3">
-                        <ParticipantAvatar name={p.name} avatarUrl={p.avatarUrl} size="sm" />
-                        <Link to={`/participants/${p.id}`}>
-                          <h3 className="font-semibold text-lg hover:text-primary transition-colors">
-                            {p.name}
-                          </h3>
+              <Card
+                key={p.id}
+                className="overflow-hidden border-stone-200 shadow-sm transition-all hover:shadow-md"
+              >
+                {/* Participant Header (Collapsible) */}
+                <div
+                  onClick={() => toggleParticipantExpanded(p.id)}
+                  className="p-5 sm:p-6 bg-white hover:bg-stone-50/70 transition-colors cursor-pointer border-b border-stone-100 flex flex-col md:flex-row md:items-center justify-between gap-4"
+                >
+                  <div className="flex items-start sm:items-center gap-4">
+                    <ParticipantAvatar name={p.name} avatarUrl={p.avatarUrl} size="md" />
+                    <div>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <Link
+                          to={`/participants/${p.id}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="font-serif font-bold text-lg sm:text-xl text-stone-900 hover:text-primary transition-colors inline-flex items-center gap-1 group"
+                        >
+                          <span>{p.name}</span>
+                          <ArrowUpRight className="w-4 h-4 opacity-0 group-hover:opacity-100 text-primary transition-opacity" />
                         </Link>
-                      </div>
-                      <div className="flex items-center gap-2 text-sm text-muted-foreground mt-2">
-                        <GraduationCap className="w-4 h-4 shrink-0" />
-                        <span className="truncate">{p.educador}</span>
-                      </div>
-                      {p.company && (
-                        <p className="text-xs text-muted-foreground mt-1 truncate">{p.company}</p>
-                      )}
-                    </div>
-
-                    <div className="flex-1 w-full space-y-4">
-                      <div className="p-3.5 bg-stone-50/80 rounded-lg border-l-4 border-stone-300 text-sm text-stone-700">
-                        <div className="flex items-center justify-between gap-2 mb-1">
-                          <p className="font-semibold text-xs text-stone-600 uppercase tracking-wider">
-                            Resumo de Resultados / Realizações
-                          </p>
-                        </div>
-                        <p className="italic text-stone-800 leading-relaxed">{displaySummary}</p>
+                        <Badge
+                          variant="outline"
+                          className={
+                            p.status === 'ativo'
+                              ? 'border-green-300 bg-green-50 text-green-700 text-xs'
+                              : p.status === 'concluido'
+                                ? 'border-blue-300 bg-blue-50 text-blue-700 text-xs'
+                                : 'border-stone-300 bg-stone-50 text-stone-700 text-xs'
+                          }
+                        >
+                          {p.status === 'ativo'
+                            ? 'Ativo'
+                            : p.status === 'concluido'
+                              ? 'Concluído'
+                              : 'Pausado'}
+                        </Badge>
                       </div>
 
-                      {p.selfPerceptionIndex != null && (
-                        <div className="pt-1">
-                          {isAltaPotenciaSelected ? (
-                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-3.5 bg-emerald-50/30 rounded-lg border border-emerald-100">
-                              <div>
-                                <span className="text-xs font-bold text-emerald-900 uppercase tracking-wide block">
-                                  Índice de Percepção de Progresso (Alta Potência)
-                                </span>
-                                <p className="text-xs text-stone-500 mt-0.5">
-                                  Avaliação de progresso na escala de 0 a 10
-                                </p>
-                              </div>
-                              <div className="flex items-center gap-3 self-center sm:self-auto">
-                                <AltaPotenciaSpeedometer
-                                  value={p.selfPerceptionIndex}
-                                  max={10}
-                                  size="sm"
-                                  showNeedle
-                                  showValueText
-                                  showScaleLabels
-                                  className="w-32"
-                                />
-                                <span className="text-base font-bold text-emerald-950 font-mono">
-                                  {p.selfPerceptionIndex}/10
-                                </span>
-                              </div>
-                            </div>
-                          ) : (
-                            <div className="space-y-1.5 p-3.5 bg-stone-50/40 rounded-lg border border-stone-200/60">
-                              <div className="flex items-center justify-between text-xs">
-                                <span className="font-semibold text-stone-700">
-                                  Índice de Percepção de Progresso
-                                </span>
-                                <span className="font-bold text-primary font-mono">
-                                  {p.selfPerceptionIndex}/10
-                                </span>
-                              </div>
-                              <div className="relative w-full h-2.5 bg-stone-200 rounded-full overflow-hidden">
-                                <div
-                                  className="h-full bg-primary rounded-full transition-all duration-300"
-                                  style={{ width: `${(p.selfPerceptionIndex / 10) * 100}%` }}
-                                />
-                              </div>
-                              <div className="flex justify-between text-[10px] text-muted-foreground">
-                                <span>0</span>
-                                <span>5 (Moderado)</span>
-                                <span>10</span>
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      )}
+                      <div className="flex flex-wrap items-center gap-y-1 gap-x-3 text-xs sm:text-sm text-muted-foreground mt-1">
+                        {p.role && <span className="text-stone-700">{p.role}</span>}
+                        {p.company && (
+                          <>
+                            <span>•</span>
+                            <span className="text-stone-700 font-medium">{p.company}</span>
+                          </>
+                        )}
+                        <span>•</span>
+                        <span className="flex items-center gap-1 text-stone-600">
+                          <GraduationCap className="w-3.5 h-3.5 text-primary shrink-0" />
+                          {p.educador}
+                        </span>
+                      </div>
                     </div>
                   </div>
-                </CardContent>
+
+                  {/* Summary Indicators & Expand Toggle */}
+                  <div className="flex items-center justify-between md:justify-end gap-4 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-stone-100">
+                    <div className="flex items-center gap-3 text-xs">
+                      <div className="px-2.5 py-1 rounded-md bg-stone-100 text-stone-700 font-medium">
+                        {p.totalConversations}{' '}
+                        {p.totalConversations === 1 ? 'conversa' : 'conversas'}
+                      </div>
+                      {p.avgScore != null && (
+                        <div className="flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-medium">
+                          <span>Média:</span>
+                          <span className="font-bold font-mono">{p.avgScore.toFixed(1)}/10</span>
+                        </div>
+                      )}
+                    </div>
+
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-8 w-8 p-0 text-stone-500 hover:text-stone-900"
+                      aria-label={isExpanded ? 'Recolher diário' : 'Expandir diário'}
+                    >
+                      {isExpanded ? (
+                        <ChevronUp className="w-5 h-5" />
+                      ) : (
+                        <ChevronDown className="w-5 h-5" />
+                      )}
+                    </Button>
+                  </div>
+                </div>
+
+                {/* Timeline Body (Organized from newest to oldest) */}
+                {isExpanded && (
+                  <CardContent className="p-5 sm:p-6 bg-stone-50/40">
+                    {!hasConversations ? (
+                      <div className="text-center py-8 text-muted-foreground bg-white border rounded-lg border-dashed">
+                        <BookOpen className="w-8 h-8 mx-auto text-stone-300 mb-2" />
+                        <p className="text-sm font-medium text-stone-600">
+                          Nenhuma conversa registrada para {p.name}.
+                        </p>
+                        <p className="text-xs text-stone-400 mt-0.5">
+                          As conversas adicionadas aparecerão aqui em ordem cronológica.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="relative pl-4 sm:pl-6 space-y-6 before:absolute before:left-2 sm:before:left-3 before:top-3 before:bottom-3 before:w-0.5 before:bg-stone-300">
+                        {p.conversations.map((conv, index) => {
+                          const convDateFormatted = conv.date
+                            ? format(new Date(conv.date), 'dd/MM/yyyy')
+                            : 'Data não definida'
+
+                          return (
+                            <div key={conv.id} className="relative group">
+                              {/* Timeline bullet dot */}
+                              <div
+                                className={`absolute -left-4 sm:-left-6 top-4 w-3.5 h-3.5 rounded-full border-2 border-white shadow-xs transition-colors ${
+                                  index === 0
+                                    ? isAltaPotenciaSelected
+                                      ? 'bg-emerald-700 ring-2 ring-emerald-200'
+                                      : 'bg-primary ring-2 ring-primary/20'
+                                    : 'bg-stone-400'
+                                }`}
+                              />
+
+                              <Card className="bg-white border-stone-200/90 shadow-2xs hover:shadow-sm transition-all overflow-hidden">
+                                {/* Header: Date, Format, Duration */}
+                                <CardHeader className="bg-stone-50/70 border-b border-stone-100 py-3 px-4 sm:px-5">
+                                  <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+                                    <div className="flex items-center gap-2.5 flex-wrap">
+                                      <div className="flex items-center gap-1.5 font-serif font-bold text-stone-900 text-base">
+                                        <Calendar className="w-4 h-4 text-primary" />
+                                        <span>{convDateFormatted}</span>
+                                      </div>
+                                      {index === 0 && (
+                                        <Badge
+                                          variant="outline"
+                                          className="text-[10px] font-semibold bg-primary/10 text-primary border-primary/20 px-1.5 py-0"
+                                        >
+                                          Mais recente
+                                        </Badge>
+                                      )}
+                                      <Badge variant="secondary" className="text-xs">
+                                        {FORMAT_LABELS[conv.format || ''] ||
+                                          conv.format ||
+                                          'Conversa'}
+                                      </Badge>
+                                      {conv.duration ? (
+                                        <span className="text-xs text-muted-foreground flex items-center gap-1">
+                                          <Clock className="w-3 h-3" /> {conv.duration} min
+                                        </span>
+                                      ) : null}
+                                    </div>
+
+                                    <div className="flex items-center gap-2 text-xs">
+                                      <Link
+                                        to={`/conversations/${conv.id}/edit`}
+                                        className="text-muted-foreground hover:text-primary transition-colors"
+                                      >
+                                        Editar
+                                      </Link>
+                                    </div>
+                                  </div>
+                                </CardHeader>
+
+                                <CardContent className="p-4 sm:p-5 space-y-4">
+                                  {/* Síntese (se houver) */}
+                                  {conv.synthesis && (
+                                    <div className="p-3 bg-amber-50/40 rounded-lg text-stone-800 border-l-4 border-amber-400 text-sm">
+                                      <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 block mb-0.5">
+                                        Síntese da Conversa
+                                      </span>
+                                      <p className="italic leading-relaxed">"{conv.synthesis}"</p>
+                                    </div>
+                                  )}
+
+                                  {/* 3. Conteúdo por Registro: Exibir OBRIGATORIAMENTE 'Realizações', 'Resultados' e 'Índice de Percepção do Progresso' */}
+                                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                                    {/* Campo Obrigatório 1: Realizações */}
+                                    <div className="p-3.5 rounded-lg bg-emerald-50/30 border border-emerald-100 space-y-1">
+                                      <div className="flex items-center gap-1.5 text-emerald-950 font-semibold text-xs sm:text-sm">
+                                        <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+                                        <span>Realizações</span>
+                                      </div>
+                                      <p className="text-xs sm:text-sm text-stone-700 whitespace-pre-wrap leading-relaxed">
+                                        {conv.realizacoes || conv.realizacao || (
+                                          <span className="text-stone-400 italic">
+                                            Não informado
+                                          </span>
+                                        )}
+                                      </p>
+                                    </div>
+
+                                    {/* Campo Obrigatório 2: Resultados */}
+                                    <div className="p-3.5 rounded-lg bg-emerald-50/30 border border-emerald-100 space-y-1">
+                                      <div className="flex items-center gap-1.5 text-emerald-950 font-semibold text-xs sm:text-sm">
+                                        <Briefcase className="w-4 h-4 text-emerald-700 shrink-0" />
+                                        <span>Resultados</span>
+                                      </div>
+                                      <p className="text-xs sm:text-sm text-stone-700 whitespace-pre-wrap leading-relaxed">
+                                        {conv.resultados || (
+                                          <span className="text-stone-400 italic">
+                                            Não informado
+                                          </span>
+                                        )}
+                                      </p>
+                                    </div>
+                                  </div>
+
+                                  {/* Campo Obrigatório 3: Índice de Percepção do Progresso */}
+                                  {/* 4. Identidade Visual: Se METANOIA ALTA POTÊNCIA, usar o gauge (velocímetro) */}
+                                  <div className="pt-1">
+                                    {isAltaPotenciaSelected ? (
+                                      /* METANOIA ALTA POTÊNCIA: Componente Velocímetro */
+                                      <div className="p-4 bg-emerald-50/40 rounded-lg border border-emerald-200/80 flex flex-col sm:flex-row items-center justify-between gap-4">
+                                        <div className="text-center sm:text-left">
+                                          <span className="text-xs font-bold text-emerald-950 uppercase tracking-wide block">
+                                            Índice de Percepção do Progresso
+                                          </span>
+                                          <span className="text-[11px] font-semibold text-emerald-800">
+                                            Programa Alta Potência
+                                          </span>
+                                          <p className="text-xs text-stone-500 mt-0.5">
+                                            Avaliação na escala de 0 a 10
+                                          </p>
+                                        </div>
+
+                                        {conv.self_perception_index != null ? (
+                                          <div className="flex items-center gap-4">
+                                            <AltaPotenciaSpeedometer
+                                              value={conv.self_perception_index}
+                                              max={10}
+                                              size="sm"
+                                              showNeedle
+                                              showScaleLabels
+                                              showValueText
+                                              className="w-32"
+                                            />
+                                            <div className="text-right font-mono">
+                                              <span className="text-lg font-bold text-emerald-950">
+                                                {conv.self_perception_index}
+                                              </span>
+                                              <span className="text-xs text-muted-foreground">
+                                                /10
+                                              </span>
+                                            </div>
+                                          </div>
+                                        ) : (
+                                          <span className="text-xs text-stone-400 italic">
+                                            Não avaliado nesta conversa
+                                          </span>
+                                        )}
+                                      </div>
+                                    ) : (
+                                      /* Outros Programas (RIQUEZAS, DEVIR, MAESTRIA, Sing.): Barra com identidade visual */
+                                      <div className="p-3.5 bg-stone-50/70 rounded-lg border border-stone-200/80 space-y-2">
+                                        <div className="flex items-center justify-between text-xs">
+                                          <span className="font-semibold text-stone-800">
+                                            Índice de Percepção do Progresso
+                                          </span>
+                                          {conv.self_perception_index != null ? (
+                                            <span className="font-bold text-primary font-mono text-sm">
+                                              {conv.self_perception_index}
+                                              <span className="text-xs text-muted-foreground font-normal">
+                                                /10
+                                              </span>
+                                            </span>
+                                          ) : (
+                                            <span className="text-stone-400 italic">
+                                              Não informado
+                                            </span>
+                                          )}
+                                        </div>
+
+                                        {conv.self_perception_index != null && (
+                                          <>
+                                            <div className="relative w-full h-2.5 bg-stone-200 rounded-full overflow-hidden">
+                                              <div
+                                                className="h-full bg-primary rounded-full transition-all duration-300"
+                                                style={{
+                                                  width: `${Math.min(100, Math.max(0, (conv.self_perception_index / 10) * 100))}%`,
+                                                }}
+                                              />
+                                            </div>
+                                            <div className="flex justify-between text-[10px] text-muted-foreground">
+                                              <span>0</span>
+                                              <span>5 (Moderado)</span>
+                                              <span>10</span>
+                                            </div>
+                                          </>
+                                        )}
+                                      </div>
+                                    )}
+                                  </div>
+
+                                  {/* Detalhes Complementares da Metodologia se existirem */}
+                                  {(conv.consciencia ||
+                                    conv.escolha ||
+                                    conv.impacto ||
+                                    conv.continuidade ||
+                                    conv.regiao_de_lucro) && (
+                                    <div className="pt-2 border-t border-stone-100">
+                                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs text-stone-600">
+                                        {conv.consciencia && (
+                                          <div className="p-2.5 bg-stone-50 rounded border border-stone-200/60">
+                                            <span className="font-semibold text-primary block mb-0.5 flex items-center gap-1">
+                                              <Sparkles className="w-3 h-3" /> Revelação
+                                            </span>
+                                            <p className="line-clamp-3 text-stone-700">
+                                              {conv.consciencia}
+                                            </p>
+                                          </div>
+                                        )}
+                                        {conv.escolha && (
+                                          <div className="p-2.5 bg-stone-50 rounded border border-stone-200/60">
+                                            <span className="font-semibold text-primary block mb-0.5 flex items-center gap-1">
+                                              <Lightbulb className="w-3 h-3" /> Significação
+                                            </span>
+                                            <p className="line-clamp-3 text-stone-700">
+                                              {conv.escolha}
+                                            </p>
+                                          </div>
+                                        )}
+                                        {conv.impacto && (
+                                          <div className="p-2.5 bg-stone-50 rounded border border-stone-200/60">
+                                            <span className="font-semibold text-amber-700 block mb-0.5 flex items-center gap-1">
+                                              <TrendingUp className="w-3 h-3" /> Incorporação
+                                            </span>
+                                            <p className="line-clamp-3 text-stone-700">
+                                              {conv.impacto}
+                                            </p>
+                                          </div>
+                                        )}
+                                        {conv.regiao_de_lucro && (
+                                          <div className="p-2.5 bg-stone-50 rounded border border-stone-200/60">
+                                            <span className="font-semibold text-emerald-800 block mb-0.5 flex items-center gap-1">
+                                              <Target className="w-3 h-3" /> Região de Lucro (3R)
+                                            </span>
+                                            <p className="line-clamp-3 text-stone-700">
+                                              {conv.regiao_de_lucro}
+                                            </p>
+                                          </div>
+                                        )}
+                                        {conv.continuidade && (
+                                          <div className="p-2.5 bg-stone-50 rounded border border-stone-200/60 sm:col-span-2">
+                                            <span className="font-semibold text-stone-800 block mb-0.5">
+                                              Continuidade & Próximos Passos
+                                            </span>
+                                            <p className="line-clamp-3 text-stone-700">
+                                              {conv.continuidade}
+                                            </p>
+                                          </div>
+                                        )}
+                                      </div>
+                                    </div>
+                                  )}
+                                </CardContent>
+                              </Card>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    )}
+                  </CardContent>
+                )}
               </Card>
             )
           })}
