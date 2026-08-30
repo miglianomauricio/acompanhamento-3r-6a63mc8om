@@ -20,8 +20,6 @@ import {
   CheckSquare,
   BookOpen,
   LogOut,
-  UserPlus,
-  GraduationCap,
   Sparkles,
   Compass,
 } from 'lucide-react'
@@ -56,13 +54,11 @@ export default function Layout() {
 
   const navItems = [
     { label: 'Início', path: '/', icon: LayoutDashboard },
-    { label: 'Clientes', path: '/participants', icon: Users },
-    ...(user?.role === 'admin'
-      ? [
-          { label: 'Educadores', path: '/educadores', icon: GraduationCap },
-          { label: 'Usuários', path: '/usuarios', icon: UserPlus },
-        ]
-      : []),
+    {
+      label: 'Nossas pessoas',
+      path: user?.role === 'admin' ? '/usuarios' : '/participants',
+      icon: Users,
+    },
     { label: 'Conversas', path: '/conversations', icon: MessageCircle },
     { label: 'Compromissos', path: '/commitments', icon: CheckSquare },
     { label: 'Conteúdos (Para Aprofundar)', path: '/admin/conteudos', icon: Sparkles },

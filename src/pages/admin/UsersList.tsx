@@ -84,7 +84,7 @@ export default function UsersList() {
     <div className="space-y-6 max-w-5xl mx-auto">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-3xl font-serif font-bold text-primary">Usuários</h1>
+          <h1 className="text-3xl font-serif font-bold text-primary">Nossas pessoas</h1>
           <p className="text-muted-foreground">Gerencie usuários do sistema</p>
         </div>
         <Button asChild>
