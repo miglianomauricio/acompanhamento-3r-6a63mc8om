@@ -22,6 +22,8 @@ import {
   LogOut,
   UserPlus,
   GraduationCap,
+  Sparkles,
+  Compass,
 } from 'lucide-react'
 import { isMetanoiaProgram } from '@/lib/program-utils'
 import { ProgramName } from '@/components/ProgramName'
@@ -63,6 +65,7 @@ export default function Layout() {
       : []),
     { label: 'Conversas', path: '/conversations', icon: MessageCircle },
     { label: 'Compromissos', path: '/commitments', icon: CheckSquare },
+    { label: 'Conteúdos (Para Aprofundar)', path: '/admin/conteudos', icon: Sparkles },
     { label: 'História', path: '/historia', icon: BookOpen },
   ]
 
@@ -98,6 +101,17 @@ export default function Layout() {
                 </SidebarMenuItem>
               ))}
             </SidebarMenu>
+
+            <div className="px-4 py-2">
+              <Link
+                to="/jornada"
+                target="_blank"
+                className="flex items-center gap-2 p-2.5 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 text-xs font-semibold transition-colors"
+              >
+                <Compass className="w-4 h-4" />
+                <span>Visualizar "Minha Jornada"</span>
+              </Link>
+            </div>
 
             {programs.length > 0 && (
               <>

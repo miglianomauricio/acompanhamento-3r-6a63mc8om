@@ -30,6 +30,7 @@ export default function AddUser() {
     birth_date: '',
     password: '',
     passwordConfirm: '',
+    role: 'educador',
   })
 
   if (user?.role !== 'admin') {
@@ -69,7 +70,7 @@ export default function AddUser() {
         celular: formData.celular,
         password: formData.password,
         passwordConfirm: formData.passwordConfirm,
-        role: 'educador',
+        role: formData.role || 'educador',
         active: true,
       }
       if (formData.birth_date) {
@@ -86,6 +87,7 @@ export default function AddUser() {
         birth_date: '',
         password: '',
         passwordConfirm: '',
+        role: 'educador',
       })
     } catch (err) {
       const errors = extractFieldErrors(err)
@@ -180,13 +182,20 @@ export default function AddUser() {
             </div>
           </div>
           <div className="space-y-2">
-            <Label>Função</Label>
-            <Select value="educador" disabled>
+            <Label>Função / Perfil de Acesso</Label>
+            <Select
+              value={formData.role || 'educador'}
+              onValueChange={(v) => handleChange('role', v)}
+            >
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="educador">Educador</SelectItem>
+                <SelectItem value="educador">Educador (Acesso ao Painel 3R)</SelectItem>
+                <SelectItem value="participante">
+                  Participante / Cliente (Exclusivo Minha Jornada)
+                </SelectItem>
+                <SelectItem value="admin">Administrador Geral</SelectItem>
               </SelectContent>
             </Select>
           </div>

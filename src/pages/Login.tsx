@@ -30,7 +30,12 @@ export default function Login() {
       const err = signInError as any
       setError(err?.response?.error || 'Credenciais inválidas.')
     } else {
-      navigate('/')
+      const authRecord = pb.authStore.record as any
+      if (authRecord?.role === 'participante') {
+        navigate('/jornada')
+      } else {
+        navigate('/')
+      }
     }
   }
 
@@ -161,8 +166,9 @@ export default function Login() {
         </Card>
       )}
 
-      <div className="mt-8 text-sm text-muted-foreground">
-        Demo: miglioriano.mauricio@gmail.com / Skip@Pass
+      <div className="mt-8 text-xs text-muted-foreground text-center space-y-1">
+        <div>Demo Educador/Admin: migliano.mauricio@gmail.com / Skip@Pass</div>
+        <div>Demo Participante: participante@metanoia.com.br / Skip@Pass</div>
       </div>
     </div>
   )

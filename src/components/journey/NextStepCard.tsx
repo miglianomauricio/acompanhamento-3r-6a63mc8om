@@ -1,0 +1,160 @@
+import { useState } from 'react'
+import { CheckCircle2, Clock, Calendar, AlertCircle, Loader2 } from 'lucide-react'
+import { Card, CardContent } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { format } from 'date-fns'
+import { updateCommitment } from '@/services/commitments'
+import { useToast } from '@/hooks/use-toast'
+
+interface NextStepCardProps {
+  commitment?: any
+  onStatusChange?: () => void
+  showTitle?: boolean
+}
+
+export function NextStepCard({ commitment, onStatusChange, showTitle = true }: NextStepCardProps) {
+  const { toast } = useToast()
+  const [updating, setUpdating] = useState(false)
+
+  if (!commitment) {
+    return (
+      <Card className="border-dashed border-stone-200 bg-stone-50/50">
+        <CardContent className="p-6 text-center text-stone-500">
+          <Clock className="w-8 h-8 mx-auto text-stone-300 mb-2" />
+          <p className="text-sm font-medium">Nenhum próximo passo definido no momento.</p>
+          <p className="text-xs text-stone-400 mt-1">
+            Seus próximos compromissos e experimentações acordados nas conversas aparecerão aqui.
+          </p>
+        </CardContent>
+      </Card>
+    )
+  }
+
+  const isCompleted = commitment.status === 'realizado'
+  const isPending = commitment.status === 'agendado' || commitment.status === 'em_andamento'
+
+  const handleToggleStatus = async () => {
+    setUpdating(true)
+    const newStatus = isCompleted ? 'em_andamento' : 'realizado'
+    try {
+      await updateCommitment(commitment.id, {
+        status: newStatus,
+        completion_date: newStatus === 'realizado' ? new Date().toISOString() : null,
+      })
+      toast({
+        description:
+          newStatus === 'realizado' ? 'Parabéns! Passo marcado como realizado.' : 'Passo reaberto.',
+      })
+      if (onStatusChange) onStatusChange()
+    } catch (err) {
+      console.error(err)
+      toast({ description: 'Erro ao atualizar status do compromisso.', variant: 'destructive' })
+    } finally {
+      setUpdating(false)
+    }
+  }
+
+  const originLabel =
+    commitment.origin_type === 'conversa'
+      ? 'Última conversa'
+      : commitment.origin_type === 'encontro'
+        ? 'Encontro do programa'
+        : 'Conversa de acompanhamento'
+
+  return (
+    <div className="space-y-3">
+      {showTitle && (
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-serif font-bold text-stone-900 flex items-center gap-2">
+            <span className="w-2.5 h-2.5 rounded-full bg-primary" /> Meu Próximo Passo
+          </h2>
+          <Badge
+            variant="outline"
+            className={
+              isCompleted
+                ? 'border-green-300 bg-green-50 text-green-700 font-medium'
+                : commitment.status === 'em_andamento'
+                  ? 'border-amber-300 bg-amber-50 text-amber-700 font-medium'
+                  : 'border-stone-300 bg-stone-50 text-stone-700 font-medium'
+            }
+          >
+            {isCompleted
+              ? 'Realizado'
+              : commitment.status === 'em_andamento'
+                ? 'Em andamento'
+                : 'Ainda não iniciado'}
+          </Badge>
+        </div>
+      )}
+
+      <Card
+        className={`overflow-hidden transition-all border-l-4 ${
+          isCompleted
+            ? 'border-l-emerald-500 bg-emerald-50/20 border-stone-200'
+            : 'border-l-primary bg-white shadow-sm hover:shadow border-stone-200'
+        }`}
+      >
+        <CardContent className="p-5 sm:p-6 space-y-4">
+          <div className="flex items-start justify-between gap-4">
+            <div className="space-y-1.5 flex-1">
+              <div className="flex items-center gap-2 text-xs text-stone-500">
+                <span className="font-medium text-stone-700">Origem: {originLabel}</span>
+                {commitment.deadline && (
+                  <>
+                    <span>•</span>
+                    <span className="flex items-center gap-1">
+                      <Calendar className="w-3.5 h-3.5 text-stone-400" />
+                      Prazo: {format(new Date(commitment.deadline), 'dd/MM/yyyy')}
+                    </span>
+                  </>
+                )}
+              </div>
+
+              <p
+                className={`text-base sm:text-lg font-medium leading-snug ${
+                  isCompleted ? 'text-stone-500 line-through' : 'text-stone-900 font-serif'
+                }`}
+              >
+                {commitment.description}
+              </p>
+
+              {commitment.result_expected && (
+                <p className="text-xs sm:text-sm text-stone-600 italic bg-stone-50/80 p-2.5 rounded border border-stone-100">
+                  <strong className="not-italic text-stone-700">Resultado esperado: </strong>
+                  {commitment.result_expected}
+                </p>
+              )}
+            </div>
+
+            <Button
+              variant={isCompleted ? 'outline' : 'default'}
+              size="sm"
+              onClick={handleToggleStatus}
+              disabled={updating}
+              className={`shrink-0 transition-all ${
+                isCompleted
+                  ? 'border-emerald-300 text-emerald-700 hover:bg-emerald-50'
+                  : 'bg-primary hover:bg-primary/90 text-white'
+              }`}
+            >
+              {updating ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : isCompleted ? (
+                <>
+                  <CheckCircle2 className="w-4 h-4 mr-1.5 text-emerald-600" />
+                  Concluído
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="w-4 h-4 mr-1.5" />
+                  Marcar como realizado
+                </>
+              )}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  )
+}

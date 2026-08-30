@@ -4,6 +4,7 @@ import { Toaster as Sonner } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { AuthProvider, useAuth } from '@/hooks/use-auth'
 import Layout from './components/Layout'
+import JourneyLayout from './components/JourneyLayout'
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
 import ParticipantsList from './pages/participants/ParticipantsList'
@@ -22,12 +23,25 @@ import Conversations from './pages/Conversations'
 import AddUser from './pages/admin/AddUser'
 import UsersList from './pages/admin/UsersList'
 import UserDetail from './pages/admin/UserDetail'
+import ContentsAdmin from './pages/admin/ContentsAdmin'
+import JourneyHome from './pages/journey/JourneyHome'
+import JourneyConversations from './pages/journey/JourneyConversations'
+import JourneyDeepen from './pages/journey/JourneyDeepen'
+import JourneyRealizations from './pages/journey/JourneyRealizations'
 import NotFound from './pages/NotFound'
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
   const { isAuthenticated, loading } = useAuth()
-  if (loading) return <div>Carregando...</div>
+  if (loading) return <div className="p-8 text-center text-muted-foreground">Carregando...</div>
   if (!isAuthenticated) return <Navigate to="/login" replace />
+  return <>{children}</>
+}
+
+const EducatorRoute = ({ children }: { children: React.ReactNode }) => {
+  const { user, isAuthenticated, loading } = useAuth()
+  if (loading) return <div className="p-8 text-center text-muted-foreground">Carregando...</div>
+  if (!isAuthenticated) return <Navigate to="/login" replace />
+  if (user?.role === 'participante') return <Navigate to="/jornada" replace />
   return <>{children}</>
 }
 
@@ -39,14 +53,32 @@ const App = () => (
         <Sonner />
         <Routes>
           <Route path="/login" element={<Login />} />
+
+          {/* Área Exclusiva do Participante: Minha Jornada */}
           <Route
+            path="/jornada"
             element={
               <ProtectedRoute>
-                <Layout />
+                <JourneyLayout />
               </ProtectedRoute>
             }
           >
-            <Route path="/" element={<Dashboard />} />
+            <Route index element={<JourneyHome />} />
+            <Route path="conversas" element={<JourneyConversations />} />
+            <Route path="aprofundar" element={<JourneyDeepen />} />
+            <Route path="realizacoes" element={<JourneyRealizations />} />
+          </Route>
+
+          {/* Painel do Educador / Administrador */}
+          <Route
+            element={
+              <EducatorRoute>
+                <Layout />
+              </EducatorRoute>
+            }
+          >
+            <Route path="/" element={<HomeRedirect />} />
+            <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/participants/new" element={<ParticipantForm />} />
             <Route path="/participants" element={<ParticipantsList />} />
             <Route path="/participants/:id" element={<ParticipantDetail />} />
@@ -58,6 +90,8 @@ const App = () => (
             <Route path="/conversations/:id" element={<ConversationForm />} />
             <Route path="/conversations/new" element={<ConversationForm />} />
             <Route path="/conversations" element={<Conversations />} />
+            <Route path="/admin/conteudos" element={<ContentsAdmin />} />
+            <Route path="/conteudos" element={<Navigate to="/admin/conteudos" replace />} />
             <Route path="/educadores" element={<EducatorsList />} />
             <Route path="/educadores/new" element={<EducatorForm />} />
             <Route path="/educadores/:id/edit" element={<EducatorEdit />} />
@@ -72,11 +106,20 @@ const App = () => (
             <Route path="/meu-perfil" element={<Settings />} />
             <Route path="/settings" element={<Navigate to="/meu-perfil" replace />} />
           </Route>
+
           <Route path="*" element={<NotFound />} />
         </Routes>
       </TooltipProvider>
     </AuthProvider>
   </BrowserRouter>
 )
+
+function HomeRedirect() {
+  const { user } = useAuth()
+  if (user?.role === 'participante') {
+    return <Navigate to="/jornada" replace />
+  }
+  return <Dashboard />
+}
 
 export default App

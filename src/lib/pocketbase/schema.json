@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-08-30T13:33:05.956Z",
+  "generatedAt": "2026-08-30T13:41:41.260Z",
   "collections": [
     {
       "name": "users",
@@ -39,13 +39,6 @@
           "autodateTriggers": ["onCreate", "onUpdate"]
         },
         {
-          "name": "role",
-          "type": "select",
-          "required": false,
-          "system": false,
-          "selectValues": ["educador", "lider", "admin"]
-        },
-        {
           "name": "company_id",
           "type": "text",
           "required": false,
@@ -68,6 +61,13 @@
           "type": "date",
           "required": false,
           "system": false
+        },
+        {
+          "name": "role",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["educador", "lider", "admin", "participante"]
         }
       ],
       "indexes": [
@@ -119,8 +119,8 @@
       "name": "participants",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
+        "list": "@request.auth.id != '' && (@request.auth.role = 'admin' || @request.auth.role = 'lider' || @request.auth.role = 'educador' || user_id = @request.auth.id || email = @request.auth.email)",
+        "view": "@request.auth.id != '' && (@request.auth.role = 'admin' || @request.auth.role = 'lider' || @request.auth.role = 'educador' || user_id = @request.auth.id || email = @request.auth.email)",
         "create": "@request.auth.role = 'admin' || @request.auth.role = 'lider' || (@request.auth.role = 'educador' && @collection.educator_programs.educador_id ?= @request.auth.id && @collection.educator_programs.program_id ?= program_id)",
         "update": "@request.auth.role = 'admin' || @request.auth.role = 'lider' || (@request.auth.role = 'educador' && @collection.educator_programs.educador_id ?= @request.auth.id && @collection.educator_programs.program_id ?= program_id)",
         "delete": "@request.auth.role = 'admin' || @request.auth.role = 'lider' || (@request.auth.role = 'educador' && @collection.educator_programs.educador_id ?= @request.auth.id && @collection.educator_programs.program_id ?= program_id)"
@@ -250,6 +250,13 @@
           "type": "email",
           "required": false,
           "system": false
+        },
+        {
+          "name": "user_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
         }
       ],
       "indexes": ["CREATE INDEX `idx_participants_program` ON `participants` (program_id)"]
@@ -258,8 +265,8 @@
       "name": "conversations",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.role = 'admin' || @request.auth.role = 'lider' || (@request.auth.role = 'educador' && @collection.educator_programs.educador_id ?= @request.auth.id && @collection.educator_programs.program_id ?= participant_id.program_id)",
-        "view": "@request.auth.role = 'admin' || @request.auth.role = 'lider' || (@request.auth.role = 'educador' && @collection.educator_programs.educador_id ?= @request.auth.id && @collection.educator_programs.program_id ?= participant_id.program_id)",
+        "list": "@request.auth.role = 'admin' || @request.auth.role = 'lider' || (@request.auth.role = 'educador' && @collection.educator_programs.educador_id ?= @request.auth.id && @collection.educator_programs.program_id ?= participant_id.program_id) || (@request.auth.role = 'participante' && (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email))",
+        "view": "@request.auth.role = 'admin' || @request.auth.role = 'lider' || (@request.auth.role = 'educador' && @collection.educator_programs.educador_id ?= @request.auth.id && @collection.educator_programs.program_id ?= participant_id.program_id) || (@request.auth.role = 'participante' && (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email))",
         "create": "@request.auth.role = 'admin' || @request.auth.role = 'lider' || (@request.auth.role = 'educador' && @collection.educator_programs.educador_id ?= @request.auth.id && @collection.educator_programs.program_id ?= participant_id.program_id)",
         "update": "@request.auth.role = 'admin' || @request.auth.role = 'lider' || (@request.auth.role = 'educador' && @collection.educator_programs.educador_id ?= @request.auth.id && @collection.educator_programs.program_id ?= participant_id.program_id)",
         "delete": "@request.auth.role = 'admin' || @request.auth.role = 'lider' || (@request.auth.role = 'educador' && @collection.educator_programs.educador_id ?= @request.auth.id && @collection.educator_programs.program_id ?= participant_id.program_id)"
@@ -406,10 +413,10 @@
       "name": "commitments",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.id != ''",
-        "view": "@request.auth.id != ''",
+        "list": "@request.auth.role = 'admin' || @request.auth.role = 'lider' || @request.auth.role = 'educador' || (@request.auth.role = 'participante' && (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email))",
+        "view": "@request.auth.role = 'admin' || @request.auth.role = 'lider' || @request.auth.role = 'educador' || (@request.auth.role = 'participante' && (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email))",
         "create": "@request.auth.id != ''",
-        "update": "@request.auth.id != ''",
+        "update": "@request.auth.role = 'admin' || @request.auth.role = 'lider' || @request.auth.role = 'educador' || (@request.auth.role = 'participante' && (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email))",
         "delete": "@request.auth.id != ''"
       },
       "fields": [
@@ -470,7 +477,14 @@
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": ["agendado", "cancelado", "realizado"]
+          "selectValues": ["agendado", "em_andamento", "realizado", "cancelado"]
+        },
+        {
+          "name": "origin_type",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["conversa", "encontro", "outro"]
         }
       ],
       "indexes": []
@@ -518,6 +532,131 @@
       "indexes": [
         "CREATE UNIQUE INDEX idx_educator_programs_unique ON educator_programs (educador_id, program_id)"
       ]
+    },
+    {
+      "name": "contents",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || @request.auth.role = 'lider'",
+        "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || @request.auth.role = 'lider'",
+        "delete": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || @request.auth.role = 'lider'"
+      },
+      "fields": [
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "category",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["livrete", "audiobook", "podcast", "video", "filme"]
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cover_image",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cover_url",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "link_url",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "audio_file",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "duration",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "theme",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "why_watch",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "program_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "programs"
+        },
+        {
+          "name": "stage",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": [
+            "todos",
+            "sem_aplicacao",
+            "consciencia",
+            "escolha",
+            "experimentacao",
+            "realizacao",
+            "impacto",
+            "evidencia",
+            "expansao"
+          ]
+        },
+        {
+          "name": "is_featured",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "recommendation_reason",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": []
     }
   ]
 }

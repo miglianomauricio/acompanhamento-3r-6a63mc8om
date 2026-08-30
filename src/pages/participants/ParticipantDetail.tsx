@@ -400,7 +400,7 @@ export default function ParticipantDetail() {
             </div>
             <div className="space-y-2">
               <Label className="flex items-center gap-1.5">
-                <Mail className="w-3.5 h-3.5 text-muted-foreground" /> E-mail
+                <Mail className="w-3.5 h-3.5 text-muted-foreground" /> E-mail (Acesso Minha Jornada)
               </Label>
               <Input
                 disabled={!isEditable}
@@ -410,7 +410,10 @@ export default function ParticipantDetail() {
                 placeholder="participante@exemplo.com"
               />
               {fieldErrors.email && <p className="text-sm text-red-500">{fieldErrors.email}</p>}
-            </div>
+              <p className="text-[11px] text-muted-foreground">
+                E-mail utilizado para o login exclusivo do participante na área "Minha Jornada".
+              </p>
+            </div>{' '}
           </div>
         </CardContent>
       </Card>
