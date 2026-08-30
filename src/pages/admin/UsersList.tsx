@@ -16,8 +16,19 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { Plus, Mail, Loader2, KeyRound, Trash2, Shield, GraduationCap } from 'lucide-react'
+import {
+  Plus,
+  Mail,
+  Loader2,
+  KeyRound,
+  Trash2,
+  Shield,
+  GraduationCap,
+  Sparkles,
+} from 'lucide-react'
 import { ChangePasswordDialog } from '@/components/ChangePasswordDialog'
+import { displayProgramName } from '@/lib/program-utils'
+import { ProgramName } from '@/components/ProgramName'
 
 const roleConfig: Record<string, { label: string; className: string; icon: typeof GraduationCap }> =
   {
@@ -26,18 +37,74 @@ const roleConfig: Record<string, { label: string; className: string; icon: typeo
     participante: { label: 'Cliente', className: 'bg-sky-100 text-sky-700', icon: Shield },
   }
 
+interface UserProgramInfo {
+  id: string
+  name: string
+}
+
 export default function UsersList() {
   const { user: currentUser } = useAuth()
   const [users, setUsers] = useState<any[]>([])
+  const [userProgramsMap, setUserProgramsMap] = useState<Record<string, UserProgramInfo[]>>({})
   const [loading, setLoading] = useState(true)
   const [passwordTarget, setPasswordTarget] = useState<{ id: string; name: string } | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null)
   const [deleting, setDeleting] = useState(false)
 
-  const loadUsers = async () => {
+  const loadData = async () => {
     try {
-      const records = await pb.collection('users').getFullList({ sort: 'name' })
+      const [records, eduPrograms, participants] = await Promise.all([
+        pb.collection('users').getFullList({ sort: 'name' }),
+        pb.collection('educator_programs').getFullList({ expand: 'program_id' }),
+        pb.collection('participants').getFullList({ expand: 'program_id' }),
+      ])
       setUsers(records)
+
+      const map: Record<string, UserProgramInfo[]> = {}
+
+      // Mapear programas de educadores
+      for (const ep of eduPrograms) {
+        const eduId = ep.educador_id
+        if (!eduId) continue
+        if (!map[eduId]) map[eduId] = []
+        const progName = ep.expand?.program_id?.name
+        if (progName && !map[eduId].some((p) => p.id === ep.program_id)) {
+          map[eduId].push({ id: ep.program_id, name: displayProgramName(progName) })
+        }
+      }
+
+      // Mapear programas de participantes (clientes) por user_id ou email
+      for (const part of participants) {
+        const progName = part.expand?.program_id?.name
+        if (!progName || !part.program_id) continue
+        const item: UserProgramInfo = {
+          id: part.program_id,
+          name: displayProgramName(progName),
+        }
+
+        // Vincular pelo user_id
+        if (part.user_id) {
+          if (!map[part.user_id]) map[part.user_id] = []
+          if (!map[part.user_id].some((p) => p.id === item.id)) {
+            map[part.user_id].push(item)
+          }
+        }
+
+        // Vincular também pelos usuários correspondentes por e-mail (caso user_id ainda não esteja preenchido)
+        if (part.email) {
+          const matchedUser = records.find(
+            (u) => u.email && u.email.toLowerCase() === part.email.toLowerCase(),
+          )
+          if (matchedUser) {
+            if (!map[matchedUser.id]) map[matchedUser.id] = []
+            if (!map[matchedUser.id].some((p) => p.id === item.id)) {
+              map[matchedUser.id].push(item)
+            }
+          }
+        }
+      }
+
+      setUserProgramsMap(map)
     } catch (e) {
       console.error(e)
     } finally {
@@ -46,10 +113,12 @@ export default function UsersList() {
   }
 
   useEffect(() => {
-    loadUsers()
+    loadData()
   }, [])
 
-  useRealtime('users', () => loadUsers())
+  useRealtime('users', () => loadData())
+  useRealtime('educator_programs', () => loadData())
+  useRealtime('participants', () => loadData())
 
   const handleDelete = async () => {
     if (!deleteTarget) return
@@ -122,6 +191,30 @@ export default function UsersList() {
                     <Mail className="w-3 h-3 shrink-0" />
                     <span className="truncate">{u.email}</span>
                   </p>
+                  {(u.role === 'participante' || u.role === 'educador') && (
+                    <div className="flex flex-wrap items-center gap-1.5 mt-2">
+                      {userProgramsMap[u.id] && userProgramsMap[u.id].length > 0 ? (
+                        userProgramsMap[u.id].map((prog) => (
+                          <Badge
+                            key={prog.id}
+                            variant="secondary"
+                            className={
+                              u.role === 'participante'
+                                ? 'bg-sky-50 text-sky-800 border border-sky-200 text-xs font-normal'
+                                : 'bg-amber-50 text-amber-800 border border-amber-200 text-xs font-normal'
+                            }
+                          >
+                            <ProgramName name={prog.name} display={false} />
+                          </Badge>
+                        ))
+                      ) : (
+                        <span className="text-xs text-muted-foreground italic flex items-center gap-1">
+                          <Sparkles className="w-3 h-3 text-muted-foreground/60" /> Nenhum programa
+                          vinculado
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
               </Link>
               <div className="flex items-center gap-2 shrink-0">
