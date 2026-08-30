@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-08-30T13:05:59.524Z",
+  "generatedAt": "2026-08-30T13:12:41.687Z",
   "collections": [
     {
       "name": "users",
       "type": "auth",
       "apiRules": {
-        "list": "@request.auth.role = 'admin' || @request.auth.role = 'lider' || id = @request.auth.id",
-        "view": "@request.auth.role = 'admin' || @request.auth.role = 'lider' || id = @request.auth.id",
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
         "create": "@request.auth.role = 'admin'",
         "update": "id = @request.auth.id || @request.auth.role = 'admin' || @request.auth.role = 'lider'",
         "delete": "id = @request.auth.id || @request.auth.role = 'admin'"
@@ -60,6 +60,12 @@
         {
           "name": "active",
           "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "birth_date",
+          "type": "date",
           "required": false,
           "system": false
         }

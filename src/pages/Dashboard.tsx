@@ -5,6 +5,7 @@ import { useRealtime } from '@/hooks/use-realtime'
 import { Card, CardContent } from '@/components/ui/card'
 import { Users, UserCheck, MessageCircle } from 'lucide-react'
 import { ProgramPerceptionBars } from '@/components/ProgramPerceptionBars'
+import { UpcomingBirthdays } from '@/components/UpcomingBirthdays'
 import { getPrograms } from '@/services/programs'
 import { getPerceptionStats } from '@/services/conversations'
 
@@ -17,16 +18,18 @@ export default function Dashboard() {
   })
   const [programs, setPrograms] = useState<any[]>([])
   const [allParticipants, setAllParticipants] = useState<any[]>([])
+  const [allUsers, setAllUsers] = useState<any[]>([])
   const [perceptionConversations, setPerceptionConversations] = useState<any[]>([])
   const [loadingPerception, setLoadingPerception] = useState(true)
 
   const loadData = async () => {
     try {
-      // 1. Fetch ALL participants (for general statistics and perception index)
+      // 1. Fetch ALL participants (for general statistics, birthdays and perception index)
       // 2. Fetch all programs
       // 3. Fetch user accessible conversations (for educator's myConversations stat)
       // 4. Fetch perception stats (all programs aggregated perception index)
-      const [participantsSettled, progsSettled, convsSettled, perceptionSettled] =
+      // 5. Fetch all users (for educator/team birthdays)
+      const [participantsSettled, progsSettled, convsSettled, perceptionSettled, usersSettled] =
         await Promise.allSettled([
           pb.collection('participants').getFullList({
             sort: 'name',
@@ -38,6 +41,9 @@ export default function Dashboard() {
             sort: '-date',
           }),
           getPerceptionStats(),
+          pb.collection('users').getFullList({
+            sort: 'name',
+          }),
         ])
 
       const participants =
@@ -48,9 +54,11 @@ export default function Dashboard() {
         perceptionSettled.status === 'fulfilled' && perceptionSettled.value?.conversations
           ? perceptionSettled.value.conversations
           : convs
+      const usersList = usersSettled.status === 'fulfilled' ? usersSettled.value : []
 
       setPrograms(progs)
       setAllParticipants(participants)
+      setAllUsers(usersList)
       setPerceptionConversations(perceptionConvs)
       setLoadingPerception(false)
 
@@ -112,6 +120,7 @@ export default function Dashboard() {
   useRealtime('participants', () => loadData())
   useRealtime('conversations', () => loadData())
   useRealtime('programs', () => loadData())
+  useRealtime('users', () => loadData())
 
   return (
     <div className="space-y-6">
@@ -147,6 +156,13 @@ export default function Dashboard() {
           bg="bg-teal-50"
         />
       </div>
+
+      {/* Bloco de Próximos Aniversariantes */}
+      <UpcomingBirthdays
+        participants={allParticipants}
+        users={allUsers}
+        loading={loadingPerception}
+      />
 
       {/* Caixa de Indicadores: Índice de Percepção de Progresso por Programa (visível para todos os educadores) */}
       <ProgramPerceptionBars

@@ -20,7 +20,7 @@ function formatPhone(value: string): string {
 export default function Settings() {
   const { user } = useAuth()
   const { toast } = useToast()
-  const [profileData, setProfileData] = useState({ name: '', celular: '' })
+  const [profileData, setProfileData] = useState({ name: '', celular: '', birth_date: '' })
   const [passwordData, setPasswordData] = useState({ current: '', newPass: '', confirm: '' })
   const [savingProfile, setSavingProfile] = useState(false)
   const [savingPassword, setSavingPassword] = useState(false)
@@ -28,7 +28,11 @@ export default function Settings() {
 
   useEffect(() => {
     if (user) {
-      setProfileData({ name: user.name || '', celular: user.celular || '' })
+      setProfileData({
+        name: user.name || '',
+        celular: user.celular || '',
+        birth_date: user.birth_date ? user.birth_date.split('T')[0] : '',
+      })
     }
   }, [user?.id])
 
@@ -43,6 +47,11 @@ export default function Settings() {
       const updated = await pb.collection('users').update(user.id, {
         name: profileData.name,
         celular: profileData.celular,
+        birth_date: profileData.birth_date
+          ? profileData.birth_date.includes('T')
+            ? profileData.birth_date
+            : `${profileData.birth_date} 12:00:00.000Z`
+          : '',
       })
       pb.authStore.save(pb.authStore.token, updated)
       toast({ description: 'Perfil atualizado com sucesso.' })
@@ -145,16 +154,31 @@ export default function Settings() {
               className="bg-muted cursor-not-allowed"
             />
           </div>
-          <div className="space-y-2">
-            <Label>Celular</Label>
-            <Input
-              value={profileData.celular}
-              onChange={(e) =>
-                setProfileData((prev) => ({ ...prev, celular: formatPhone(e.target.value) }))
-              }
-              placeholder="(00) 00000-0000"
-            />
-            {fieldErrors.celular && <p className="text-sm text-red-500">{fieldErrors.celular}</p>}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label>Celular</Label>
+              <Input
+                value={profileData.celular}
+                onChange={(e) =>
+                  setProfileData((prev) => ({ ...prev, celular: formatPhone(e.target.value) }))
+                }
+                placeholder="(00) 00000-0000"
+              />
+              {fieldErrors.celular && <p className="text-sm text-red-500">{fieldErrors.celular}</p>}
+            </div>
+            <div className="space-y-2">
+              <Label>Data de Nascimento</Label>
+              <Input
+                type="date"
+                value={profileData.birth_date}
+                onChange={(e) =>
+                  setProfileData((prev) => ({ ...prev, birth_date: e.target.value }))
+                }
+              />
+              {fieldErrors.birth_date && (
+                <p className="text-sm text-red-500">{fieldErrors.birth_date}</p>
+              )}
+            </div>
           </div>
           <div className="flex justify-end">
             <Button onClick={handleProfileSave} disabled={savingProfile}>

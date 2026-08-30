@@ -30,6 +30,7 @@ export default function EducatorEdit() {
     name: '',
     email: '',
     celular: '',
+    birth_date: '',
     password: '',
     passwordConfirm: '',
   })
@@ -46,6 +47,7 @@ export default function EducatorEdit() {
           name: user.name || '',
           email: user.email || '',
           celular: user.celular || '',
+          birth_date: user.birth_date ? user.birth_date.split('T')[0] : '',
           password: '',
           passwordConfirm: '',
         })
@@ -89,6 +91,11 @@ export default function EducatorEdit() {
         name: formData.name,
         email: formData.email,
         celular: formData.celular,
+        birth_date: formData.birth_date
+          ? formData.birth_date.includes('T')
+            ? formData.birth_date
+            : `${formData.birth_date} 12:00:00.000Z`
+          : '',
       }
       if (formData.password) {
         updateData.password = formData.password
@@ -135,14 +142,27 @@ export default function EducatorEdit() {
             <Input value={formData.name} onChange={(e) => handleChange('name', e.target.value)} />
             {fieldErrors.name && <p className="text-sm text-red-500">{fieldErrors.name}</p>}
           </div>
-          <div className="space-y-2">
-            <Label>Telefone celular *</Label>
-            <Input
-              value={formData.celular}
-              onChange={(e) => handleChange('celular', e.target.value)}
-              placeholder="(00) 00000-0000"
-            />
-            {fieldErrors.celular && <p className="text-sm text-red-500">{fieldErrors.celular}</p>}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label>Telefone celular *</Label>
+              <Input
+                value={formData.celular}
+                onChange={(e) => handleChange('celular', e.target.value)}
+                placeholder="(00) 00000-0000"
+              />
+              {fieldErrors.celular && <p className="text-sm text-red-500">{fieldErrors.celular}</p>}
+            </div>
+            <div className="space-y-2">
+              <Label>Data de Nascimento</Label>
+              <Input
+                type="date"
+                value={formData.birth_date}
+                onChange={(e) => handleChange('birth_date', e.target.value)}
+              />
+              {fieldErrors.birth_date && (
+                <p className="text-sm text-red-500">{fieldErrors.birth_date}</p>
+              )}
+            </div>
           </div>
           <div className="space-y-2">
             <Label>E-mail *</Label>

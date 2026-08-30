@@ -30,6 +30,7 @@ export default function UserDetail() {
   const [formData, setFormData] = useState({
     name: '',
     celular: '',
+    birth_date: '',
     role: 'educador',
   })
 
@@ -46,6 +47,7 @@ export default function UserDetail() {
         setFormData({
           name: record.name || '',
           celular: record.celular || '',
+          birth_date: record.birth_date ? record.birth_date.split('T')[0] : '',
           role: record.role || 'educador',
         })
       })
@@ -80,6 +82,11 @@ export default function UserDetail() {
       const data: Record<string, any> = {
         name: formData.name,
         celular: formData.celular,
+        birth_date: formData.birth_date
+          ? formData.birth_date.includes('T')
+            ? formData.birth_date
+            : `${formData.birth_date} 12:00:00.000Z`
+          : '',
       }
       if (isAdmin) data.role = formData.role
       await pb.collection('users').update(id, data)
@@ -137,14 +144,27 @@ export default function UserDetail() {
             />
             {fieldErrors.name && <p className="text-sm text-red-500">{fieldErrors.name}</p>}
           </div>
-          <div className="space-y-2">
-            <Label>Celular</Label>
-            <Input
-              value={formData.celular}
-              onChange={(e) => setFormData((prev) => ({ ...prev, celular: e.target.value }))}
-              placeholder="(00) 00000-0000"
-            />
-            {fieldErrors.celular && <p className="text-sm text-red-500">{fieldErrors.celular}</p>}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label>Celular</Label>
+              <Input
+                value={formData.celular}
+                onChange={(e) => setFormData((prev) => ({ ...prev, celular: e.target.value }))}
+                placeholder="(00) 00000-0000"
+              />
+              {fieldErrors.celular && <p className="text-sm text-red-500">{fieldErrors.celular}</p>}
+            </div>
+            <div className="space-y-2">
+              <Label>Data de Nascimento</Label>
+              <Input
+                type="date"
+                value={formData.birth_date}
+                onChange={(e) => setFormData((prev) => ({ ...prev, birth_date: e.target.value }))}
+              />
+              {fieldErrors.birth_date && (
+                <p className="text-sm text-red-500">{fieldErrors.birth_date}</p>
+              )}
+            </div>
           </div>
           <div className="space-y-2">
             <Label>E-mail</Label>
