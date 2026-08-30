@@ -18,17 +18,14 @@ import {
   GraduationCap,
   Calendar,
   Clock,
-  Sparkles,
-  TrendingUp,
-  Target,
   Briefcase,
-  Lightbulb,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   User,
   Search,
   ArrowUpRight,
+  ArrowRightCircle,
 } from 'lucide-react'
 import { getPrograms } from '@/services/programs'
 import { isMetanoiaProgram, isAltaPotenciaProgram } from '@/lib/program-utils'
@@ -46,12 +43,8 @@ interface ConversationItem {
   realizacoes?: string
   resultados?: string
   self_perception_index?: number | null
-  consciencia?: string
-  escolha?: string
   realizacao?: string
-  impacto?: string
   continuidade?: string
-  regiao_de_lucro?: string
 }
 
 interface ParticipantHistory {
@@ -145,12 +138,8 @@ export default function History() {
               realizacoes: c.realizacoes || '',
               resultados: c.resultados || '',
               self_perception_index: c.self_perception_index ?? null,
-              consciencia: c.consciencia || '',
-              escolha: c.escolha || '',
               realizacao: c.realizacao || '',
-              impacto: c.impacto || '',
               continuidade: c.continuidade || '',
-              regiao_de_lucro: c.regiao_de_lucro || '',
             })),
             totalConversations: convs.length,
             latestScore,
@@ -662,65 +651,16 @@ export default function History() {
                                     )}
                                   </div>
 
-                                  {/* Detalhes Complementares da Metodologia se existirem */}
-                                  {(conv.consciencia ||
-                                    conv.escolha ||
-                                    conv.impacto ||
-                                    conv.continuidade ||
-                                    conv.regiao_de_lucro) && (
-                                    <div className="pt-2 border-t border-stone-100">
-                                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs text-stone-600">
-                                        {conv.consciencia && (
-                                          <div className="p-2.5 bg-stone-50 rounded border border-stone-200/60">
-                                            <span className="font-semibold text-primary block mb-0.5 flex items-center gap-1">
-                                              <Sparkles className="w-3 h-3" /> Revelação
-                                            </span>
-                                            <p className="line-clamp-3 text-stone-700">
-                                              {conv.consciencia}
-                                            </p>
-                                          </div>
-                                        )}
-                                        {conv.escolha && (
-                                          <div className="p-2.5 bg-stone-50 rounded border border-stone-200/60">
-                                            <span className="font-semibold text-primary block mb-0.5 flex items-center gap-1">
-                                              <Lightbulb className="w-3 h-3" /> Significação
-                                            </span>
-                                            <p className="line-clamp-3 text-stone-700">
-                                              {conv.escolha}
-                                            </p>
-                                          </div>
-                                        )}
-                                        {conv.impacto && (
-                                          <div className="p-2.5 bg-stone-50 rounded border border-stone-200/60">
-                                            <span className="font-semibold text-amber-700 block mb-0.5 flex items-center gap-1">
-                                              <TrendingUp className="w-3 h-3" /> Incorporação
-                                            </span>
-                                            <p className="line-clamp-3 text-stone-700">
-                                              {conv.impacto}
-                                            </p>
-                                          </div>
-                                        )}
-                                        {conv.regiao_de_lucro && (
-                                          <div className="p-2.5 bg-stone-50 rounded border border-stone-200/60">
-                                            <span className="font-semibold text-emerald-800 block mb-0.5 flex items-center gap-1">
-                                              <Target className="w-3 h-3" /> Região de Lucro (3R)
-                                            </span>
-                                            <p className="line-clamp-3 text-stone-700">
-                                              {conv.regiao_de_lucro}
-                                            </p>
-                                          </div>
-                                        )}
-                                        {conv.continuidade && (
-                                          <div className="p-2.5 bg-stone-50 rounded border border-stone-200/60 sm:col-span-2">
-                                            <span className="font-semibold text-stone-800 block mb-0.5">
-                                              Continuidade & Próximos Passos
-                                            </span>
-                                            <p className="line-clamp-3 text-stone-700">
-                                              {conv.continuidade}
-                                            </p>
-                                          </div>
-                                        )}
+                                  {/* Continuidade & Próximos Passos (se houver) */}
+                                  {conv.continuidade && (
+                                    <div className="p-3.5 rounded-lg bg-stone-50/90 border border-stone-200/80 space-y-1">
+                                      <div className="flex items-center gap-1.5 text-stone-800 font-semibold text-xs sm:text-sm">
+                                        <ArrowRightCircle className="w-4 h-4 text-stone-600 shrink-0" />
+                                        <span>Continuidade & Próximos Passos</span>
                                       </div>
+                                      <p className="text-xs sm:text-sm text-stone-700 whitespace-pre-wrap leading-relaxed">
+                                        {conv.continuidade}
+                                      </p>
                                     </div>
                                   )}
                                 </CardContent>
