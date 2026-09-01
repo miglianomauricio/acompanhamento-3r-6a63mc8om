@@ -180,16 +180,18 @@ export default function UserDetail() {
   }, [id])
 
   // Determinar se o usuário logado tem permissão para editar esta página
-  let isEditable = false
-  if (isAdmin || isSelf) {
-    isEditable = true
-  } else if (currentUser?.role === 'educador' && targetUser?.role === 'participante') {
-    const linkedProgId = participantRecord?.program_id || programId
-    if (linkedProgId && educatorProgramIds.includes(linkedProgId)) {
-      isEditable = true
-    }
-  }
+  // Admin: permissão total de edição sem restrições.
+  // Educador: pode editar apenas clientes (participantes) vinculados aos programas sob sua gestão.
+  // Próprio usuário: pode editar dados do seu próprio perfil.
+  const isEducatorAuthorizedForClient =
+    currentUser?.role === 'educador' &&
+    targetUser?.role === 'participante' &&
+    Boolean(
+      (participantRecord?.program_id || programId) &&
+      educatorProgramIds.includes(participantRecord?.program_id || programId),
+    )
 
+  const isEditable = isAdmin || isSelf || isEducatorAuthorizedForClient
   if (loading) {
     return (
       <div className="flex justify-center py-16">
@@ -860,76 +862,85 @@ export default function UserDetail() {
           )}
 
           {/* Redefinição de Senha */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
-            {/* Bloco 1: Enviar link por e-mail */}
-            <div className="p-4 rounded-lg border bg-stone-50/40 space-y-3 flex flex-col justify-between">
-              <div className="space-y-1">
-                <h4 className="font-semibold text-sm flex items-center gap-1.5">
-                  <Mail className="w-4 h-4 text-primary" /> Enviar Link de Recuperação
-                </h4>
-                <p className="text-xs text-muted-foreground">
-                  Envia um e-mail com instruções para o usuário redefinir a própria senha com
-                  segurança.
-                </p>
+          {(isAdmin || isSelf) && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
+              {/* Bloco 1: Enviar link por e-mail */}
+              <div className="p-4 rounded-lg border bg-stone-50/40 space-y-3 flex flex-col justify-between">
+                <div className="space-y-1">
+                  <h4 className="font-semibold text-sm flex items-center gap-1.5">
+                    <Mail className="w-4 h-4 text-primary" /> Enviar Link de Recuperação
+                  </h4>
+                  <p className="text-xs text-muted-foreground">
+                    Envia um e-mail com instruções para o usuário redefinir a própria senha com
+                    segurança.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={handleSendResetEmail}
+                  disabled={sendingResetEmail}
+                  className="w-full"
+                >
+                  {sendingResetEmail ? (
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  ) : (
+                    <Send className="w-4 h-4 mr-2" />
+                  )}
+                  Enviar e-mail de redefinição
+                </Button>
               </div>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={handleSendResetEmail}
-                disabled={sendingResetEmail}
-                className="w-full"
-              >
-                {sendingResetEmail ? (
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                ) : (
-                  <Send className="w-4 h-4 mr-2" />
-                )}
-                Enviar e-mail de redefinição
-              </Button>
+
+              {/* Bloco 2: Definir nova senha manualmente */}
+              <div className="p-4 rounded-lg border bg-stone-50/40 space-y-3">
+                <div className="space-y-1">
+                  <h4 className="font-semibold text-sm flex items-center gap-1.5">
+                    <KeyRound className="w-4 h-4 text-primary" /> Definir Nova Senha Manualmente
+                  </h4>
+                  <p className="text-xs text-muted-foreground">
+                    Defina imediatamente uma nova senha de acesso para o usuário (mínimo 8 dígitos).
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <Input
+                    type="password"
+                    placeholder="Nova senha (min. 8 caracteres)"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                  />
+                  <Input
+                    type="password"
+                    placeholder="Confirmar nova senha"
+                    value={newPasswordConfirm}
+                    onChange={(e) => setNewPasswordConfirm(e.target.value)}
+                  />
+                </div>
+
+                <Button
+                  type="button"
+                  variant="secondary"
+                  onClick={handleChangePassword}
+                  disabled={changingPassword || !newPassword}
+                  className="w-full"
+                >
+                  {changingPassword ? (
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  ) : (
+                    <Sparkles className="w-4 h-4 mr-2" />
+                  )}
+                  Atualizar Senha
+                </Button>
+              </div>
             </div>
+          )}
 
-            {/* Bloco 2: Definir nova senha manualmente */}
-            <div className="p-4 rounded-lg border bg-stone-50/40 space-y-3">
-              <div className="space-y-1">
-                <h4 className="font-semibold text-sm flex items-center gap-1.5">
-                  <KeyRound className="w-4 h-4 text-primary" /> Definir Nova Senha Manualmente
-                </h4>
-                <p className="text-xs text-muted-foreground">
-                  Defina imediatamente uma nova senha de acesso para o usuário (mínimo 8 dígitos).
-                </p>
-              </div>
-
-              <div className="space-y-2">
-                <Input
-                  type="password"
-                  placeholder="Nova senha (min. 8 caracteres)"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                />
-                <Input
-                  type="password"
-                  placeholder="Confirmar nova senha"
-                  value={newPasswordConfirm}
-                  onChange={(e) => setNewPasswordConfirm(e.target.value)}
-                />
-              </div>
-
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={handleChangePassword}
-                disabled={changingPassword || !newPassword}
-                className="w-full"
-              >
-                {changingPassword ? (
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                ) : (
-                  <Sparkles className="w-4 h-4 mr-2" />
-                )}
-                Atualizar Senha
-              </Button>
+          {!isAdmin && !isSelf && (
+            <div className="p-4 rounded-lg border bg-stone-50/40 text-sm text-muted-foreground">
+              Apenas administradores e o próprio usuário podem gerenciar as credenciais de acesso e
+              redefinir senhas.
             </div>
-          </div>
+          )}
         </CardContent>
       </Card>
 
