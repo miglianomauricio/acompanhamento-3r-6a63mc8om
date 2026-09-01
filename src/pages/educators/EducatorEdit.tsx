@@ -120,8 +120,12 @@ export default function EducatorEdit() {
     setSaving(true)
     try {
       const fd = new FormData()
+      const trimmedEmail = formData.email.trim()
       fd.append('name', formData.name)
-      fd.append('email', formData.email)
+      fd.append('email', trimmedEmail)
+      if (trimmedEmail) {
+        fd.append('emailConfirm', trimmedEmail)
+      }
       fd.append('celular', formData.celular)
       if (formData.birth_date) {
         fd.append(

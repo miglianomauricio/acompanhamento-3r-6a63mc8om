@@ -338,13 +338,20 @@ export default function UserDetail() {
         : ''
 
       // 1. Atualizar registro do usuário
+      const trimmedEmail = email.trim()
       const userPayload: Record<string, any> = {
         name: name.trim(),
-        email: email.trim(),
+        email: trimmedEmail,
         celular: celular.trim(),
         birth_date: formattedBirthDate,
         active: isActive,
       }
+
+      // PocketBase auth collections require emailConfirm when email is provided/changed
+      if (trimmedEmail) {
+        userPayload.emailConfirm = trimmedEmail
+      }
+
       if (isAdmin) {
         userPayload.role = role
       }

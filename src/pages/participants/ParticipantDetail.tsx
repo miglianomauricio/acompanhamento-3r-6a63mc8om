@@ -214,13 +214,18 @@ export default function ParticipantDetail() {
           userUpdateData.avatar = avatarFile
         }
         if (targetUserId) {
-          if (targetEmail) userUpdateData.email = targetEmail.trim()
+          if (targetEmail) {
+            userUpdateData.email = targetEmail.trim()
+            userUpdateData.emailConfirm = targetEmail.trim()
+          }
           await pb.collection('users').update(targetUserId, userUpdateData)
         } else if (targetEmail) {
           const matchedUser = await pb
             .collection('users')
             .getFirstListItem(`email = "${targetEmail.trim()}"`)
           if (matchedUser?.id) {
+            userUpdateData.email = targetEmail.trim()
+            userUpdateData.emailConfirm = targetEmail.trim()
             await pb.collection('users').update(matchedUser.id, userUpdateData)
             await pb.collection('participants').update(id!, { user_id: matchedUser.id })
           }
