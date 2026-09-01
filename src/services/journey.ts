@@ -62,7 +62,7 @@ export async function getParticipantJourneyData(
     const conversations = await pb.collection('conversations').getFullList({
       filter: `participant_id = "${participantId}"`,
       sort: '-date,-created',
-      expand: 'participant_id',
+      expand: 'participant_id,participant_id.educador_id',
     })
 
     // Compromissos do participante
