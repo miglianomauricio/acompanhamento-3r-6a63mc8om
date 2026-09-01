@@ -569,7 +569,7 @@ export default function UserDetail() {
                 <Mail className="w-3.5 h-3.5 text-muted-foreground" /> E-mail de Acesso *
               </Label>
               <Input
-                disabled={!isEditable || (!isAdmin && !isSelf)}
+                disabled={!isEditable}
                 type="email"
                 value={email}
                 onChange={(e) => {
