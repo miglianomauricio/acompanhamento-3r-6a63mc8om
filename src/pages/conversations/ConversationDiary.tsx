@@ -398,11 +398,11 @@ export default function ConversationDiary() {
                           </p>
                         </div>
 
-                        {/* Significação */}
+                        {/* Significado */}
                         <div className="p-4 rounded-lg bg-stone-50/50 border border-stone-200/80 space-y-1.5">
                           <div className="flex items-center gap-1.5 text-primary font-semibold text-sm">
                             <Lightbulb className="w-4 h-4" />
-                            <span>Significação</span>
+                            <span>Significado</span>
                           </div>
                           <p className="text-sm text-stone-700 whitespace-pre-wrap leading-relaxed">
                             {conv.escolha || (

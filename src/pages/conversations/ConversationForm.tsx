@@ -779,16 +779,11 @@ Exemplo:
         </CardHeader>
         <CardContent className="space-y-5 pt-4">
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label className="text-primary font-bold flex items-center gap-1.5">
-                Revelação
-                <span className="text-xs font-normal text-muted-foreground">
-                  — O que o cliente escutou e acolheu?
-                </span>
-              </Label>
-            </div>
+            <Label className="font-semibold text-stone-900 leading-snug">
+              Revelação - O que chamou minha atenção, o que enxerguei que ainda não havia visto, o
+              que foi uma nova percepção?
+            </Label>
             <Textarea
-              placeholder="Descreva o que o cliente passou a perceber, acolheu ou tomou consciência durante a conversa..."
               rows={3}
               value={formData.consciencia}
               onChange={(e) => handleChange('consciencia', e.target.value)}
@@ -796,16 +791,11 @@ Exemplo:
           </div>
 
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label className="text-primary font-bold flex items-center gap-1.5">
-                Significado
-                <span className="text-xs font-normal text-muted-foreground">
-                  — O que passou a fazer sentido para ele?
-                </span>
-              </Label>
-            </div>
+            <Label className="font-semibold text-stone-900 leading-snug">
+              Significado - O que fez sentido, por que, qual foi a mudança de consciência ou a
+              ressignificação que surgiu?
+            </Label>
             <Textarea
-              placeholder="Que decisão, ressignificação ou novo posicionamento surgiu para ele?"
               rows={3}
               value={formData.escolha}
               onChange={(e) => handleChange('escolha', e.target.value)}
@@ -813,16 +803,10 @@ Exemplo:
           </div>
 
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label className="text-metanoia-orange-700 font-bold flex items-center gap-1.5">
-                Experimentação
-                <span className="text-xs font-normal text-muted-foreground">
-                  — O que ele já tentou fazer?
-                </span>
-              </Label>
-            </div>
+            <Label className="font-semibold text-stone-900 leading-snug">
+              Experimentação - A partir daqui, busquei fazer... implantar...
+            </Label>
             <Textarea
-              placeholder="O que foi feito ou testado de concreto na prática?"
               rows={3}
               value={formData.realizacao}
               onChange={(e) => handleChange('realizacao', e.target.value)}
@@ -830,16 +814,10 @@ Exemplo:
           </div>
 
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label className="text-metanoia-orange-700 font-bold flex items-center gap-1.5">
-                Incorporação
-                <span className="text-xs font-normal text-muted-foreground">
-                  — O que se tornou natural?
-                </span>
-              </Label>
-            </div>
+            <Label className="font-semibold text-stone-900 leading-snug">
+              Incorporação - Depois de experimentar, notei que repeti um novo comportamento...
+            </Label>
             <Textarea
-              placeholder="O que passou a ser rotina orgânica e o que isso produziu no negócio ou na cultura?"
               rows={3}
               value={formData.impacto}
               onChange={(e) => handleChange('impacto', e.target.value)}
@@ -863,14 +841,11 @@ Exemplo:
         </CardHeader>
         <CardContent className="space-y-5 pt-4">
           <div className="space-y-2">
-            <Label className="font-bold flex items-center gap-1.5">
-              Realizações (3R)
-              <span className="text-xs font-normal text-muted-foreground">
-                — O que foi concretamente realizado?
-              </span>
+            <Label className="font-semibold text-stone-900 leading-snug">
+              Realizações - O que concretamente foi realizado? (listar realizações, entregas e
+              conquistas)
             </Label>
             <Textarea
-              placeholder="Liste as realizações, entregas e conquistas do período..."
               rows={3}
               value={formData.realizacoes}
               onChange={(e) => handleChange('realizacoes', e.target.value)}
@@ -878,14 +853,12 @@ Exemplo:
           </div>
 
           <div className="space-y-2">
-            <Label className="font-bold flex items-center gap-1.5">
-              Resultados (3R)
-              <span className="text-xs font-normal text-muted-foreground">
-                — Quais os resultados obtidos?
-              </span>
+            <Label className="font-semibold text-stone-900 leading-snug">
+              Resultados - Quais resultados obtidos? (quantitativos: faturamento, redução de tempo
+              de processo, diminuição de turn over e absenteísmo, melhoria de IGCR, NPS ou outros
+              índices)
             </Label>
             <Textarea
-              placeholder="Quais foram os impactos quantitativos ou qualitativos alcançados?"
               rows={3}
               value={formData.resultados}
               onChange={(e) => handleChange('resultados', e.target.value)}
@@ -893,14 +866,11 @@ Exemplo:
           </div>
 
           <div className="space-y-2">
-            <Label className="font-bold flex items-center gap-1.5">
-              Região de Lucro (3R)
-              <span className="text-xs font-normal text-muted-foreground">
-                — Qual a região de lucro identificada?
-              </span>
+            <Label className="font-semibold text-stone-900 leading-snug">
+              Região de lucro - Qual a região de lucro identificada, oportunidade de novos negócios
+              do cliente com a metanoia, de indicação de sócios, colaboradores ou amigos)
             </Label>
             <Textarea
-              placeholder="Onde está a maior geração de valor e retorno estratégico/financeiro?"
               rows={3}
               value={formData.regiao_de_lucro}
               onChange={(e) => handleChange('regiao_de_lucro', e.target.value)}
@@ -1111,7 +1081,6 @@ Exemplo:
         </CardHeader>
         <CardContent className="space-y-4">
           <Textarea
-            placeholder="Observações de bastidores, sensibilidade comportamental ou detalhes confidenciais..."
             rows={4}
             value={formData.confidential_notes}
             onChange={(e) => handleChange('confidential_notes', e.target.value)}
