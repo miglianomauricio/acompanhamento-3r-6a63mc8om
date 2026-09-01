@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-01T18:12:05.805Z",
+  "generatedAt": "2026-09-01T18:27:30.922Z",
   "collections": [
     {
       "name": "users",
@@ -8,7 +8,7 @@
         "list": "@request.auth.id != ''",
         "view": "@request.auth.id != ''",
         "create": "@request.auth.role = 'admin'",
-        "update": "id = @request.auth.id || @request.auth.role = 'admin'",
+        "update": "id = @request.auth.id || @request.auth.role = 'admin' || (@request.auth.role = 'educador' && @collection.participants.user_id ?= id && @collection.educator_programs.educador_id ?= @request.auth.id && @collection.educator_programs.program_id ?= @collection.participants.program_id)",
         "delete": "id = @request.auth.id || @request.auth.role = 'admin'"
       },
       "fields": [

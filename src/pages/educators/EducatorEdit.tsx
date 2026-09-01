@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import pb from '@/lib/pocketbase/client'
 import { Button } from '@/components/ui/button'
@@ -7,11 +7,12 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { Save, ArrowLeft, Loader2 } from 'lucide-react'
+import { Save, ArrowLeft, Loader2, Upload } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { extractFieldErrors, type FieldErrors } from '@/lib/pocketbase/errors'
 import { isMetanoiaProgram } from '@/lib/program-utils'
 import { ProgramName } from '@/components/ProgramName'
+import { ImageCropDialog } from '@/components/ImageCropDialog'
 import {
   deleteEducatorProgramsByEducator,
   createEducatorProgram,
@@ -35,6 +36,12 @@ export default function EducatorEdit() {
     passwordConfirm: '',
   })
 
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const [rawImageSrc, setRawImageSrc] = useState<string | null>(null)
+  const [cropModalOpen, setCropModalOpen] = useState(false)
+  const [avatarFile, setAvatarFile] = useState<File | null>(null)
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null)
+
   useEffect(() => {
     if (!id) return
     Promise.all([
@@ -42,24 +49,48 @@ export default function EducatorEdit() {
       pb.collection('programs').getFullList({ sort: 'name' }),
       pb.collection('educator_programs').getFullList({ filter: `educador_id = "${id}"` }),
     ])
-      .then(([user, progs, eduProgs]) => {
+      .then(([educator, progs, educatorPrograms]) => {
+        setPrograms(progs.filter((p) => isMetanoiaProgram(p.name)))
         setFormData({
-          name: user.name || '',
-          email: user.email || '',
-          celular: user.celular || '',
-          birth_date: user.birth_date ? user.birth_date.split('T')[0] : '',
+          name: educator.name || '',
+          email: educator.email || '',
+          celular: educator.celular || '',
+          birth_date: educator.birth_date ? educator.birth_date.split('T')[0] : '',
           password: '',
           passwordConfirm: '',
         })
-        setPrograms(progs.filter((p: any) => isMetanoiaProgram(p.name)))
-        setSelectedPrograms(eduProgs.map((ep: any) => ep.program_id))
-      })
-      .catch(() => {
+        if (educator.avatar) {
+          setAvatarPreview(pb.files.getUrl(educator, educator.avatar))
+        }
+        setSelectedPrograms(educatorPrograms.map((ep: any) => ep.program_id))
+      })      .catch(() => {
         toast({ description: 'Educador não encontrado.', variant: 'destructive' })
         navigate('/educadores')
       })
       .finally(() => setLoading(false))
   }, [id])
+
+  const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = () => {
+      setRawImageSrc(reader.result as string)
+      setCropModalOpen(true)
+    }
+    reader.readAsDataURL(file)
+    e.target.value = ''
+  }
+
+  const handleCropComplete = (croppedBlob: Blob, croppedUrl: string) => {
+    if (avatarPreview && avatarPreview.startsWith('blob:')) {
+      URL.revokeObjectURL(avatarPreview)
+    }
+    const file = new File([croppedBlob], 'avatar.jpg', { type: 'image/jpeg' })
+    setAvatarFile(file)
+    setAvatarPreview(croppedUrl)
+    setFieldErrors((prev) => ({ ...prev, avatar: '' }))
+  }
 
   const handleChange = (field: string, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }))
@@ -87,21 +118,28 @@ export default function EducatorEdit() {
 
     setSaving(true)
     try {
-      const updateData: Record<string, any> = {
-        name: formData.name,
-        email: formData.email,
-        celular: formData.celular,
-        birth_date: formData.birth_date
-          ? formData.birth_date.includes('T')
+      const fd = new FormData()
+      fd.append('name', formData.name)
+      fd.append('email', formData.email)
+      fd.append('celular', formData.celular)
+      if (formData.birth_date) {
+        fd.append(
+          'birth_date',
+          formData.birth_date.includes('T')
             ? formData.birth_date
-            : `${formData.birth_date} 12:00:00.000Z`
-          : '',
+            : `${formData.birth_date} 12:00:00.000Z`,
+        )
+      } else {
+        fd.append('birth_date', '')
       }
       if (formData.password) {
-        updateData.password = formData.password
-        updateData.passwordConfirm = formData.passwordConfirm
+        fd.append('password', formData.password)
+        fd.append('passwordConfirm', formData.passwordConfirm)
       }
-      await pb.collection('users').update(id, updateData)
+      if (avatarFile) {
+        fd.append('avatar', avatarFile)
+      }
+      await pb.collection('users').update(id, fd)
       await deleteEducatorProgramsByEducator(id)
       await Promise.all(selectedPrograms.map((pid) => createEducatorProgram(id, pid)))
       toast({ description: 'Educador atualizado com sucesso.' })
@@ -137,6 +175,40 @@ export default function EducatorEdit() {
           <CardTitle className="text-lg">Dados do Educador</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label>Foto do Educador</Label>
+            <div className="flex items-center gap-4">
+              <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-xl overflow-hidden border-2 border-stone-200 shadow-sm shrink-0">
+                {avatarPreview ? (
+                  <img
+                    src={avatarPreview}
+                    alt=""
+                    className="w-full h-full object-cover object-center"
+                  />
+                ) : (
+                  <span className="uppercase">{formData.name?.charAt(0) || 'E'}</span>
+                )}
+              </div>
+              <input
+                type="file"
+                accept="image/*"
+                ref={fileInputRef}
+                onChange={handleAvatarChange}
+                className="hidden"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <Upload className="w-4 h-4 mr-2" />
+                {avatarPreview ? 'Trocar foto' : 'Adicionar foto'}
+              </Button>
+            </div>
+            {fieldErrors.avatar && <p className="text-sm text-red-500">{fieldErrors.avatar}</p>}
+          </div>
+
           <div className="space-y-2">
             <Label>Nome completo *</Label>
             <Input value={formData.name} onChange={(e) => handleChange('name', e.target.value)} />
@@ -248,6 +320,13 @@ export default function EducatorEdit() {
           Salvar
         </Button>
       </div>
+
+      <ImageCropDialog
+        open={cropModalOpen}
+        imageSrc={rawImageSrc}
+        onClose={() => setCropModalOpen(false)}
+        onCropComplete={handleCropComplete}
+      />
     </div>
   )
 }

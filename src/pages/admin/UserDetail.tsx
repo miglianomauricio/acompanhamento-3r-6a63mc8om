@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
-import { useParams, useNavigate, Navigate } from 'react-router-dom'
+import { useParams, useNavigate, Navigate, Link } from 'react-router-dom'
 import { useAuth } from '@/hooks/use-auth'
+import { useEducatorPrograms } from '@/hooks/use-educator-programs'
 import pb from '@/lib/pocketbase/client'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
@@ -11,6 +12,7 @@ import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
 import { ScrollArea } from '@/components/ui/scroll-area'
+import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert'
 import {
   Select,
   SelectContent,
@@ -35,6 +37,8 @@ import {
   Calendar,
   Send,
   Power,
+  Lock,
+  BookOpen,
 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { extractFieldErrors, getErrorMessage, type FieldErrors } from '@/lib/pocketbase/errors'
@@ -50,6 +54,7 @@ import {
 export default function UserDetail() {
   const { id } = useParams<{ id: string }>()
   const { user: currentUser } = useAuth()
+  const educatorProgramIds = useEducatorPrograms()
   const navigate = useNavigate()
   const { toast } = useToast()
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -96,13 +101,10 @@ export default function UserDetail() {
   const [goals, setGoals] = useState('')
 
   const isAdmin = currentUser?.role === 'admin'
+  const isSelf = currentUser?.id === id
 
   useEffect(() => {
     if (!id) return
-    if (currentUser?.role !== 'admin' && currentUser?.id !== id) {
-      setLoading(false)
-      return
-    }
 
     const loadUserData = async () => {
       try {
@@ -120,8 +122,9 @@ export default function UserDetail() {
         setRole(userRecord.role || 'educador')
         setIsActive(userRecord.active !== false)
 
+        let initialAvatarPreview: string | null = null
         if (userRecord.avatar) {
-          setAvatarPreview(pb.files.getUrl(userRecord, userRecord.avatar))
+          initialAvatarPreview = pb.files.getUrl(userRecord, userRecord.avatar)
         }
 
         // Se for educador, carregar educator_programs
@@ -132,12 +135,11 @@ export default function UserDetail() {
           setSelectedEducatorPrograms(eduProgs.map((ep: any) => ep.program_id))
         }
 
-        // Se for participante (ou mesmo educador/admin), verificar se existe registro de participante associado
+        // Se houver registro de participante associado
         let pRec: any = null
         try {
           pRec = await pb.collection('participants').getFirstListItem(`user_id = "${id}"`)
         } catch (_) {
-          // Se não encontrou por user_id, tentar por email
           if (userRecord.email) {
             try {
               pRec = await pb
@@ -159,24 +161,33 @@ export default function UserDetail() {
           setPeriodicityDays(pRec.periodicity_days || 15)
           setNextDate(pRec.next_date ? pRec.next_date.split('T')[0] : '')
           setGoals(pRec.goals || '')
-          if (!avatarPreview && pRec.avatar) {
-            setAvatarPreview(pb.files.getUrl(pRec, pRec.avatar))
+          if (!initialAvatarPreview && pRec.avatar) {
+            initialAvatarPreview = pb.files.getUrl(pRec, pRec.avatar)
           }
         }
+
+        setAvatarPreview(initialAvatarPreview)
       } catch (e) {
         console.error(e)
         toast({ description: 'Usuário não encontrado.', variant: 'destructive' })
-        navigate(currentUser?.role === 'admin' ? '/usuarios' : '/meu-perfil')
+        navigate('/usuarios')
       } finally {
         setLoading(false)
       }
     }
 
     loadUserData()
-  }, [id, currentUser?.role, currentUser?.id])
+  }, [id])
 
-  if (currentUser && currentUser.role !== 'admin' && currentUser.id !== id) {
-    return <Navigate to="/meu-perfil" replace />
+  // Determinar se o usuário logado tem permissão para editar esta página
+  let isEditable = false
+  if (isAdmin || isSelf) {
+    isEditable = true
+  } else if (currentUser?.role === 'educador' && targetUser?.role === 'participante') {
+    const linkedProgId = participantRecord?.program_id || programId
+    if (linkedProgId && educatorProgramIds.includes(linkedProgId)) {
+      isEditable = true
+    }
   }
 
   if (loading) {
@@ -459,22 +470,37 @@ export default function UserDetail() {
 
         <div className="flex items-center gap-2">
           <Button variant="outline" onClick={() => navigate('/usuarios')} disabled={saving}>
-            Cancelar
+            Voltar
           </Button>
-          <Button
-            onClick={handleSave}
-            disabled={saving}
-            className="bg-primary hover:bg-primary/90 font-semibold shadow"
-          >
-            {saving ? (
-              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-            ) : (
-              <Save className="w-4 h-4 mr-2" />
-            )}
-            Salvar Alterações
-          </Button>
+          {isEditable && (
+            <Button
+              onClick={handleSave}
+              disabled={saving}
+              className="bg-primary hover:bg-primary/90 font-semibold shadow"
+            >
+              {saving ? (
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              ) : (
+                <Save className="w-4 h-4 mr-2" />
+              )}
+              Salvar Alterações
+            </Button>
+          )}
         </div>
       </div>
+
+      {!isEditable && (
+        <Alert className="border-metanoia-orange-200 bg-metanoia-orange-50/80 text-metanoia-orange-950">
+          <Lock className="h-4 w-4 text-metanoia-orange-700" />
+          <AlertTitle className="font-semibold text-metanoia-orange-950">
+            Modo de Apenas Visualização
+          </AlertTitle>
+          <AlertDescription className="text-metanoia-orange-800 text-sm">
+            Você tem permissão para visualizar este perfil. A edição é autorizada para
+            administradores, o próprio usuário ou educadores responsáveis pelo programa vinculado.
+          </AlertDescription>
+        </Alert>
+      )}
 
       {/* Card 1: Informações Principais e Foto */}
       <Card>
@@ -494,10 +520,10 @@ export default function UserDetail() {
                 <img
                   src={avatarPreview}
                   alt="Avatar"
-                  className="w-20 h-20 rounded-full object-cover border-2 border-stone-200 shadow-sm"
+                  className="w-20 h-20 rounded-full object-cover object-center border-2 border-stone-200 shadow-sm"
                 />
               ) : (
-                <div className="w-20 h-20 rounded-full bg-stone-100 flex items-center justify-center text-stone-400 text-2xl font-bold border border-stone-200">
+                <div className="w-20 h-20 rounded-full bg-stone-100 flex items-center justify-center text-stone-400 text-2xl font-bold border border-stone-200 uppercase">
                   {name ? name.charAt(0).toUpperCase() : 'U'}
                 </div>
               )}
@@ -508,15 +534,17 @@ export default function UserDetail() {
                 onChange={handleAvatarChange}
                 className="hidden"
               />
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <Upload className="w-4 h-4 mr-2" />
-                {avatarPreview ? 'Trocar foto' : 'Adicionar foto'}
-              </Button>
+              {isEditable && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <Upload className="w-4 h-4 mr-2" />
+                  {avatarPreview ? 'Trocar foto' : 'Adicionar foto'}
+                </Button>
+              )}
             </div>
             {fieldErrors.avatar && <p className="text-sm text-red-500">{fieldErrors.avatar}</p>}
           </div>
@@ -525,6 +553,7 @@ export default function UserDetail() {
             <div className="space-y-2">
               <Label>Nome Completo *</Label>
               <Input
+                disabled={!isEditable}
                 value={name}
                 onChange={(e) => {
                   setName(e.target.value)
@@ -540,6 +569,7 @@ export default function UserDetail() {
                 <Mail className="w-3.5 h-3.5 text-muted-foreground" /> E-mail de Acesso *
               </Label>
               <Input
+                disabled={!isEditable || (!isAdmin && !isSelf)}
                 type="email"
                 value={email}
                 onChange={(e) => {
@@ -558,6 +588,7 @@ export default function UserDetail() {
                 <Phone className="w-3.5 h-3.5 text-muted-foreground" /> Celular / WhatsApp
               </Label>
               <Input
+                disabled={!isEditable}
                 type="tel"
                 value={celular}
                 onChange={(e) => {
@@ -574,6 +605,7 @@ export default function UserDetail() {
                 <Calendar className="w-3.5 h-3.5 text-muted-foreground" /> Data de Nascimento
               </Label>
               <Input
+                disabled={!isEditable}
                 type="date"
                 value={birthDate}
                 onChange={(e) => {
@@ -592,6 +624,7 @@ export default function UserDetail() {
                   <ShieldCheck className="w-3.5 h-3.5 text-primary" /> Perfil de Acesso (Função) *
                 </Label>
                 <Select
+                  disabled={!isAdmin}
                   value={role}
                   onValueChange={(val: 'admin' | 'educador' | 'participante') => {
                     setRole(val)
@@ -613,7 +646,6 @@ export default function UserDetail() {
           </div>
         </CardContent>
       </Card>
-
       {/* SE FOR EDUCADOR: Gestão dos Múltiplos Programas Vinculados */}
       {role === 'educador' && (
         <Card>
@@ -671,6 +703,7 @@ export default function UserDetail() {
                 <div className="space-y-2">
                   <Label>Empresa</Label>
                   <Input
+                    disabled={!isEditable}
                     value={company}
                     onChange={(e) => setCompany(e.target.value)}
                     placeholder="Nome da empresa"
@@ -679,6 +712,7 @@ export default function UserDetail() {
                 <div className="space-y-2">
                   <Label>Cargo / Função</Label>
                   <Input
+                    disabled={!isEditable}
                     value={clientRole}
                     onChange={(e) => setClientRole(e.target.value)}
                     placeholder="Cargo ou função na organização"
@@ -690,6 +724,7 @@ export default function UserDetail() {
                 <div className="space-y-2">
                   <Label>Programa Metanoia *</Label>
                   <Select
+                    disabled={!isEditable}
                     value={programId}
                     onValueChange={(v) => {
                       setProgramId(v)
@@ -714,6 +749,7 @@ export default function UserDetail() {
                 <div className="space-y-2">
                   <Label>Equipe / Unidade</Label>
                   <Input
+                    disabled={!isEditable}
                     value={team}
                     onChange={(e) => setTeam(e.target.value)}
                     placeholder="Nome da equipe, filial ou unidade"
@@ -737,7 +773,7 @@ export default function UserDetail() {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="space-y-2">
                   <Label>Status</Label>
-                  <Select value={status} onValueChange={(v) => setStatus(v)}>
+                  <Select disabled={!isEditable} value={status} onValueChange={(v) => setStatus(v)}>
                     <SelectTrigger>
                       <SelectValue />
                     </SelectTrigger>
@@ -751,6 +787,7 @@ export default function UserDetail() {
                 <div className="space-y-2">
                   <Label>Periodicidade (dias)</Label>
                   <Input
+                    disabled={!isEditable}
                     type="number"
                     value={periodicityDays}
                     onChange={(e) => setPeriodicityDays(Number(e.target.value))}
@@ -759,6 +796,7 @@ export default function UserDetail() {
                 <div className="space-y-2">
                   <Label>Próxima Data Prevista</Label>
                   <Input
+                    disabled={!isEditable}
                     type="date"
                     value={nextDate}
                     onChange={(e) => setNextDate(e.target.value)}
@@ -769,6 +807,7 @@ export default function UserDetail() {
               <div className="space-y-2">
                 <Label>Objetivos da Jornada</Label>
                 <Textarea
+                  disabled={!isEditable}
                   rows={4}
                   value={goals}
                   onChange={(e) => setGoals(e.target.value)}
@@ -897,20 +936,22 @@ export default function UserDetail() {
       {/* Bottom Actions */}
       <div className="flex items-center justify-between pt-4 border-t">
         <Button variant="outline" onClick={() => navigate('/usuarios')} disabled={saving}>
-          <ArrowLeft className="w-4 h-4 mr-2" /> Voltar para a lista
+          <ArrowLeft className="w-4 h-4 mr-2" /> Voltar para Nossas pessoas
         </Button>
-        <Button
-          onClick={handleSave}
-          disabled={saving}
-          className="bg-primary hover:bg-primary/90 px-8 font-semibold shadow"
-        >
-          {saving ? (
-            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-          ) : (
-            <Save className="w-4 h-4 mr-2" />
-          )}
-          Salvar Alterações
-        </Button>
+        {isEditable && (
+          <Button
+            onClick={handleSave}
+            disabled={saving}
+            className="bg-primary hover:bg-primary/90 px-8 font-semibold shadow"
+          >
+            {saving ? (
+              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+            ) : (
+              <Save className="w-4 h-4 mr-2" />
+            )}
+            Salvar Alterações
+          </Button>
+        )}
       </div>
 
       {/* Modal de recorte / enquadramento da foto */}

@@ -229,13 +229,18 @@ export default function ParticipantForm() {
               await pb
                 .collection('participants')
                 .update(createdParticipant.id, { user_id: matchedUser.id })
+              if (avatarFile) {
+                const uFd = new FormData()
+                uFd.append('avatar', avatarFile)
+                await pb.collection('users').update(matchedUser.id, uFd)
+              }
             }
           } catch {
             /* intentionally ignored */
           }
         }
 
-        navigate('/participants')
+        navigate('/usuarios')
       }
       toast({ description: 'Cliente salvo com sucesso.' })
     } catch (e) {
@@ -269,14 +274,14 @@ export default function ParticipantForm() {
               {avatarPreview ? (
                 <img
                   src={avatarPreview}
-                  alt="Preview"
-                  className="w-20 h-20 rounded-full object-cover border-2 border-stone-200"
+                  alt="Avatar"
+                  className="w-20 h-20 rounded-full object-cover object-center border-2 border-stone-200 shadow-sm"
                 />
               ) : (
-                <div className="w-20 h-20 rounded-full bg-stone-100 flex items-center justify-center text-stone-400 text-2xl font-bold">
+                <div className="w-20 h-20 rounded-full bg-stone-100 flex items-center justify-center text-stone-400 text-2xl font-bold border border-stone-200 uppercase">
                   {formData.name.charAt(0).toUpperCase() || '?'}
                 </div>
-              )}
+              )}{' '}
               <input
                 type="file"
                 accept="image/*"

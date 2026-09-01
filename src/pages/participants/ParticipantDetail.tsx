@@ -210,6 +210,9 @@ export default function ParticipantDetail() {
       }
 
       try {
+        if (avatarFile) {
+          userUpdateData.avatar = avatarFile
+        }
         if (targetUserId) {
           if (targetEmail) userUpdateData.email = targetEmail.trim()
           await pb.collection('users').update(targetUserId, userUpdateData)
@@ -227,7 +230,7 @@ export default function ParticipantDetail() {
       }
 
       toast({ description: 'Cadastro do cliente atualizado com sucesso.' })
-      navigate('/participants')
+      navigate('/usuarios')
     } catch (e) {
       console.error(e)
       setFieldErrors(extractFieldErrors(e))
@@ -270,7 +273,7 @@ export default function ParticipantDetail() {
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={() => navigate('/participants')}>
+          <Button variant="ghost" size="icon" onClick={() => navigate('/usuarios')}>
             <ArrowLeft className="w-5 h-5" />
           </Button>
           <div>
@@ -376,10 +379,10 @@ export default function ParticipantDetail() {
                 <img
                   src={avatarPreview}
                   alt="Avatar"
-                  className="w-20 h-20 rounded-full object-cover border-2 border-stone-200 shadow-sm"
+                  className="w-20 h-20 rounded-full object-cover object-center border-2 border-stone-200 shadow-sm"
                 />
               ) : (
-                <div className="w-20 h-20 rounded-full bg-stone-100 flex items-center justify-center text-stone-400 text-2xl font-bold border border-stone-200">
+                <div className="w-20 h-20 rounded-full bg-stone-100 flex items-center justify-center text-stone-400 text-2xl font-bold border border-stone-200 uppercase">
                   {formData.name.charAt(0).toUpperCase() || '?'}
                 </div>
               )}
@@ -597,8 +600,8 @@ export default function ParticipantDetail() {
 
       {/* Bottom Actions */}
       <div className="flex items-center justify-between pt-4 border-t">
-        <Button variant="outline" onClick={() => navigate('/participants')} disabled={saving}>
-          <ArrowLeft className="w-4 h-4 mr-2" /> Voltar para a lista
+        <Button variant="outline" onClick={() => navigate('/usuarios')} disabled={saving}>
+          <ArrowLeft className="w-4 h-4 mr-2" /> Voltar para Nossas pessoas
         </Button>
         {isEditable && (
           <Button

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import pb from '@/lib/pocketbase/client'
 import { Button } from '@/components/ui/button'
@@ -7,11 +7,12 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { Save, ArrowLeft, Loader2 } from 'lucide-react'
+import { Save, ArrowLeft, Loader2, Upload } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { extractFieldErrors, type FieldErrors } from '@/lib/pocketbase/errors'
 import { isMetanoiaProgram } from '@/lib/program-utils'
 import { ProgramName } from '@/components/ProgramName'
+import { ImageCropDialog } from '@/components/ImageCropDialog'
 
 export default function EducatorForm() {
   const navigate = useNavigate()
@@ -29,12 +30,40 @@ export default function EducatorForm() {
     passwordConfirm: '',
   })
 
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const [rawImageSrc, setRawImageSrc] = useState<string | null>(null)
+  const [cropModalOpen, setCropModalOpen] = useState(false)
+  const [avatarFile, setAvatarFile] = useState<File | null>(null)
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null)
+
   useEffect(() => {
     pb.collection('programs')
       .getFullList({ sort: 'name' })
       .then((progs) => setPrograms(progs.filter((p) => isMetanoiaProgram(p.name))))
       .catch(() => {})
   }, [])
+
+  const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    const reader = new FileReader()
+    reader.onload = () => {
+      setRawImageSrc(reader.result as string)
+      setCropModalOpen(true)
+    }
+    reader.readAsDataURL(file)
+    e.target.value = ''
+  }
+
+  const handleCropComplete = (croppedBlob: Blob, croppedUrl: string) => {
+    if (avatarPreview && avatarPreview.startsWith('blob:')) {
+      URL.revokeObjectURL(avatarPreview)
+    }
+    const file = new File([croppedBlob], 'avatar.jpg', { type: 'image/jpeg' })
+    setAvatarFile(file)
+    setAvatarPreview(croppedUrl)
+    setFieldErrors((prev) => ({ ...prev, avatar: '' }))
+  }
 
   const handleChange = (field: string, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }))
@@ -77,21 +106,26 @@ export default function EducatorForm() {
 
     setLoading(true)
     try {
-      const createData: Record<string, any> = {
-        name: formData.name,
-        email: formData.email,
-        celular: formData.celular,
-        password: formData.password,
-        passwordConfirm: formData.passwordConfirm,
-        role: 'educador',
-        active: true,
-      }
+      const fd = new FormData()
+      fd.append('name', formData.name)
+      fd.append('email', formData.email)
+      fd.append('celular', formData.celular)
+      fd.append('password', formData.password)
+      fd.append('passwordConfirm', formData.passwordConfirm)
+      fd.append('role', 'educador')
+      fd.append('active', 'true')
       if (formData.birth_date) {
-        createData.birth_date = formData.birth_date.includes('T')
-          ? formData.birth_date
-          : `${formData.birth_date} 12:00:00.000Z`
+        fd.append(
+          'birth_date',
+          formData.birth_date.includes('T')
+            ? formData.birth_date
+            : `${formData.birth_date} 12:00:00.000Z`,
+        )
       }
-      const userRecord = await pb.collection('users').create(createData)
+      if (avatarFile) {
+        fd.append('avatar', avatarFile)
+      }
+      const userRecord = await pb.collection('users').create(fd)
       await Promise.all(
         selectedPrograms.map((programId) =>
           pb.collection('educator_programs').create({
@@ -128,6 +162,40 @@ export default function EducatorForm() {
           <CardTitle className="text-lg">Dados do Educador</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label>Foto do Educador</Label>
+            <div className="flex items-center gap-4">
+              <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-xl overflow-hidden border-2 border-stone-200 shadow-sm shrink-0">
+                {avatarPreview ? (
+                  <img
+                    src={avatarPreview}
+                    alt=""
+                    className="w-full h-full object-cover object-center"
+                  />
+                ) : (
+                  <span className="uppercase">{formData.name?.charAt(0) || 'E'}</span>
+                )}
+              </div>
+              <input
+                type="file"
+                accept="image/*"
+                ref={fileInputRef}
+                onChange={handleAvatarChange}
+                className="hidden"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <Upload className="w-4 h-4 mr-2" />
+                {avatarPreview ? 'Trocar foto' : 'Adicionar foto'}
+              </Button>
+            </div>
+            {fieldErrors.avatar && <p className="text-sm text-red-500">{fieldErrors.avatar}</p>}
+          </div>
+
           <div className="space-y-2">
             <Label>Nome completo *</Label>
             <Input
@@ -244,6 +312,13 @@ export default function EducatorForm() {
           Salvar
         </Button>
       </div>
+
+      <ImageCropDialog
+        open={cropModalOpen}
+        imageSrc={rawImageSrc}
+        onClose={() => setCropModalOpen(false)}
+        onCropComplete={handleCropComplete}
+      />
     </div>
   )
 }

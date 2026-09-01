@@ -94,6 +94,34 @@ export default function Settings() {
       }
 
       pb.authStore.save(pb.authStore.token, updated)
+
+      // Se houver alteração de avatar, sincronizar também na tabela participants se houver participante vinculado
+      if (avatarFile) {
+        try {
+          let pRec: any = null
+          try {
+            pRec = await pb.collection('participants').getFirstListItem(`user_id = "${user.id}"`)
+          } catch {
+            if (user.email) {
+              try {
+                pRec = await pb
+                  .collection('participants')
+                  .getFirstListItem(`email = "${user.email}"`)
+              } catch {
+                /* intentionally ignored */
+              }
+            }
+          }
+          if (pRec) {
+            const pFd = new FormData()
+            pFd.append('avatar', avatarFile)
+            await pb.collection('participants').update(pRec.id, pFd)
+          }
+        } catch (syncErr) {
+          console.warn('Aviso: Não foi possível sincronizar foto com participante:', syncErr)
+        }
+      }
+
       toast({ description: 'Perfil atualizado com sucesso.' })
     } catch (err) {
       const errors = extractFieldErrors(err)
@@ -148,11 +176,11 @@ export default function Settings() {
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-serif font-bold">Meu Perfil</h1>
         <Link
-          to="/participants"
+          to={user.role === 'participante' ? '/meu-perfil' : '/usuarios'}
           className="flex items-center gap-2 text-sm font-medium text-primary hover:underline"
         >
           <Users className="w-4 h-4" />
-          Participantes
+          {user.role === 'participante' ? 'Minha Jornada' : 'Nossas pessoas'}
         </Link>
       </div>
 
@@ -168,9 +196,13 @@ export default function Settings() {
             <div className="flex items-center gap-4">
               <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-xl overflow-hidden border-2 border-stone-200 shadow-sm shrink-0">
                 {avatarPreview ? (
-                  <img src={avatarPreview} alt="" className="w-full h-full object-cover" />
+                  <img
+                    src={avatarPreview}
+                    alt=""
+                    className="w-full h-full object-cover object-center"
+                  />
                 ) : (
-                  user.name?.charAt(0) || 'U'
+                  <span className="uppercase">{user.name?.charAt(0) || 'U'}</span>
                 )}
               </div>
               <input
