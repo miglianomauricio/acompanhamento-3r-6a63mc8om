@@ -369,7 +369,7 @@ export default function ContentsAdmin() {
                         {CATEGORY_LABELS[item.category]}
                       </Badge>
                       {item.is_featured && (
-                        <Badge className="bg-amber-500 text-white font-medium flex items-center gap-1 shadow-sm">
+                        <Badge className="bg-metanoia-orange-500 text-white font-medium flex items-center gap-1 shadow-sm">
                           <Sparkles className="w-3 h-3" /> Destaque
                         </Badge>
                       )}
@@ -409,7 +409,7 @@ export default function ContentsAdmin() {
                     )}
 
                     {item.category === 'filme' && item.why_watch && (
-                      <div className="p-2.5 bg-amber-50/80 rounded-md border border-amber-200/60 text-xs text-amber-900">
+                      <div className="p-2.5 bg-metanoia-orange-50/80 rounded-md border border-metanoia-orange-200/60 text-xs text-metanoia-orange-950">
                         <span className="font-semibold block mb-0.5">Por que assistir:</span>
                         <p className="line-clamp-2 italic">{item.why_watch}</p>
                       </div>
@@ -539,8 +539,8 @@ export default function ContentsAdmin() {
 
             {/* Se for filme: Por que assistir */}
             {category === 'filme' && (
-              <div className="space-y-1.5 p-3.5 bg-amber-50/60 rounded-lg border border-amber-200">
-                <Label className="text-amber-900 font-semibold">
+              <div className="space-y-1.5 p-3.5 bg-metanoia-orange-50/60 rounded-lg border border-metanoia-orange-200">
+                <Label className="text-metanoia-orange-950 font-semibold">
                   Por que assistir? (Conexão com o desenvolvimento)
                 </Label>
                 <Textarea

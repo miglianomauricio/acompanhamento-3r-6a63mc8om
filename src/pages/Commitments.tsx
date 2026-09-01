@@ -18,9 +18,9 @@ import { displayProgramName, isMetanoiaProgram } from '@/lib/program-utils'
 import { ListFilters } from '@/components/ListFilters'
 
 const statusColors: Record<string, string> = {
-  agendado: 'bg-amber-100 text-amber-700',
+  agendado: 'bg-metanoia-orange-100 text-metanoia-orange-700',
   cancelado: 'bg-stone-100 text-stone-500',
-  realizado: 'bg-green-100 text-green-700',
+  realizado: 'bg-metanoia-green-100 text-metanoia-green-800',
 }
 
 function dateOnly(value?: string): string | null {

@@ -174,7 +174,7 @@ export default function ConversationDiary() {
                 variant="outline"
                 className={
                   participant.status === 'ativo'
-                    ? 'border-green-300 bg-green-50 text-green-700'
+                    ? 'border-metanoia-green-300 bg-metanoia-green-50 text-metanoia-green-800'
                     : participant.status === 'concluido'
                       ? 'border-blue-300 bg-blue-50 text-blue-700'
                       : 'border-stone-300 bg-stone-50 text-stone-700'
@@ -325,7 +325,7 @@ export default function ConversationDiary() {
                             variant={conv.status === 'agendada' ? 'outline' : 'secondary'}
                             className={`text-xs font-medium ${
                               conv.status === 'agendada'
-                                ? 'border-amber-400 bg-amber-50 text-amber-800'
+                                ? 'border-metanoia-orange-400 bg-metanoia-orange-50 text-metanoia-orange-800'
                                 : 'bg-stone-100 text-stone-700'
                             }`}
                           >
@@ -368,8 +368,8 @@ export default function ConversationDiary() {
                     <CardContent className="p-6 space-y-6">
                       {/* Síntese Geral Box */}
                       {conv.synthesis && (
-                        <div className="p-4 bg-amber-50/50 rounded-lg text-stone-800 border-l-4 border-amber-400">
-                          <span className="text-xs font-bold uppercase tracking-wider text-amber-800 block mb-1">
+                        <div className="p-4 bg-metanoia-orange-50/50 rounded-lg text-stone-800 border-l-4 border-metanoia-orange-400">
+                          <span className="text-xs font-bold uppercase tracking-wider text-metanoia-orange-800 block mb-1">
                             Síntese da Conversa
                           </span>
                           <p className="italic text-sm sm:text-base leading-relaxed">
@@ -408,7 +408,7 @@ export default function ConversationDiary() {
 
                         {/* Experimentação */}
                         <div className="p-4 rounded-lg bg-stone-50/50 border border-stone-200/80 space-y-1.5">
-                          <div className="flex items-center gap-1.5 text-amber-700 font-semibold text-sm">
+                          <div className="flex items-center gap-1.5 text-metanoia-orange-700 font-semibold text-sm">
                             <Target className="w-4 h-4" />
                             <span>Experimentação</span>
                           </div>
@@ -421,7 +421,7 @@ export default function ConversationDiary() {
 
                         {/* Incorporação */}
                         <div className="p-4 rounded-lg bg-stone-50/50 border border-stone-200/80 space-y-1.5">
-                          <div className="flex items-center gap-1.5 text-amber-700 font-semibold text-sm">
+                          <div className="flex items-center gap-1.5 text-metanoia-orange-700 font-semibold text-sm">
                             <TrendingUp className="w-4 h-4" />
                             <span>Incorporação</span>
                           </div>
@@ -435,7 +435,7 @@ export default function ConversationDiary() {
                         {/* Realizações (3R) */}
                         <div className="p-4 rounded-lg bg-stone-50/50 border border-stone-200/80 space-y-1.5">
                           <div className="flex items-center gap-1.5 text-stone-900 font-semibold text-sm">
-                            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                            <CheckCircle2 className="w-4 h-4 text-metanoia-green-600" />
                             <span>Realizações (3R)</span>
                           </div>
                           <p className="text-sm text-stone-700 whitespace-pre-wrap leading-relaxed">
@@ -448,7 +448,7 @@ export default function ConversationDiary() {
                         {/* Resultados (3R) */}
                         <div className="p-4 rounded-lg bg-stone-50/50 border border-stone-200/80 space-y-1.5">
                           <div className="flex items-center gap-1.5 text-stone-900 font-semibold text-sm">
-                            <Briefcase className="w-4 h-4 text-emerald-600" />
+                            <Briefcase className="w-4 h-4 text-metanoia-green-600" />
                             <span>Resultados (3R)</span>
                           </div>
                           <p className="text-sm text-stone-700 whitespace-pre-wrap leading-relaxed">
@@ -461,7 +461,7 @@ export default function ConversationDiary() {
                         {/* Região de Lucro (3R) */}
                         <div className="p-4 rounded-lg bg-stone-50/50 border border-stone-200/80 space-y-1.5">
                           <div className="flex items-center gap-1.5 text-stone-900 font-semibold text-sm">
-                            <TrendingUp className="w-4 h-4 text-emerald-600" />
+                            <TrendingUp className="w-4 h-4 text-metanoia-green-600" />
                             <span>Região de Lucro (3R)</span>
                           </div>
                           <p className="text-sm text-stone-700 whitespace-pre-wrap leading-relaxed">
@@ -482,7 +482,7 @@ export default function ConversationDiary() {
                                 variant="default"
                                 className={
                                   isAltaPotenciaProgram(participant?.expand?.program_id?.name)
-                                    ? 'bg-emerald-700 text-xs font-bold'
+                                    ? 'bg-metanoia-green-500 text-xs font-bold'
                                     : 'bg-primary text-xs font-bold'
                                 }
                               >
@@ -550,7 +550,7 @@ export default function ConversationDiary() {
               <Card key={c.id} className={c.status === 'realizado' ? 'bg-stone-50 opacity-70' : ''}>
                 <CardContent className="p-4 flex gap-3">
                   <CheckCircle
-                    className={`w-5 h-5 shrink-0 ${c.status === 'realizado' ? 'text-green-500' : 'text-stone-300'}`}
+                    className={`w-5 h-5 shrink-0 ${c.status === 'realizado' ? 'text-metanoia-green-600' : 'text-stone-300'}`}
                   />
                   <div className="flex-1">
                     <p

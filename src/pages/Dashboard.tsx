@@ -152,8 +152,8 @@ export default function Dashboard() {
           title="Conversas registradas"
           value={stats.myConversations}
           icon={MessageCircle}
-          color="text-teal-600"
-          bg="bg-teal-50"
+          color="text-metanoia-green-500"
+          bg="bg-metanoia-green-50"
         />
       </div>
 

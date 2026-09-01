@@ -260,7 +260,7 @@ export default function Conversations() {
                       {p.scheduledCount > 0 && (
                         <Badge
                           variant="outline"
-                          className="text-xs font-medium border-amber-300 bg-amber-50 text-amber-800"
+                          className="text-xs font-medium border-metanoia-orange-300 bg-metanoia-orange-50 text-metanoia-orange-700"
                         >
                           {p.scheduledCount} agendada{p.scheduledCount > 1 ? 's' : ''}
                         </Badge>
@@ -284,8 +284,8 @@ export default function Conversations() {
                       {p.nextScheduledDate && (
                         <>
                           <span className="hidden sm:inline">•</span>
-                          <span className="hidden sm:flex items-center gap-1 text-xs text-amber-800 font-medium">
-                            <Calendar className="w-3 h-3 text-amber-600" />
+                          <span className="hidden sm:flex items-center gap-1 text-xs text-metanoia-orange-700 font-medium">
+                            <Calendar className="w-3 h-3 text-metanoia-orange-500" />
                             Próxima: {format(new Date(p.nextScheduledDate), 'dd/MM/yyyy')}
                           </span>
                         </>

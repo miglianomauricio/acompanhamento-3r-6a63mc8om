@@ -58,7 +58,7 @@ export function JourneyMilestonesLine({
             {nextDate && (
               <Badge
                 variant="outline"
-                className="bg-amber-50/70 border-amber-200 text-amber-900 py-1 px-2.5"
+                className="bg-metanoia-orange-50/70 border-metanoia-orange-200 text-metanoia-orange-950 py-1 px-2.5"
               >
                 Próximo momento: <strong>{nextDate}</strong>
               </Badge>

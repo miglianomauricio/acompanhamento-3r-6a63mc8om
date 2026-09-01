@@ -62,7 +62,7 @@ export function ProgramGauge({
   const needleLength = 58
 
   const needleEnd = polarToCartesian(cx, cy, needleLength, valueAngle)
-  const color = clampedValue >= 7 ? '#10b981' : clampedValue >= 4 ? '#f59e0b' : '#ef4444'
+  const color = clampedValue >= 7 ? '#004538' : clampedValue >= 4 ? '#D76B00' : '#ef4444'
 
   return (
     <div className="flex flex-col items-center">

@@ -39,7 +39,7 @@ export function RecommendedSection({
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
         <div>
           <h2 className="text-xl font-serif font-bold text-stone-900 flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-amber-500" />
+            <Sparkles className="w-5 h-5 text-metanoia-orange-500" />
             {title}
           </h2>
           {subtitle && <p className="text-xs sm:text-sm text-stone-500 mt-0.5">{subtitle}</p>}
@@ -93,7 +93,7 @@ export function RecommendedSection({
 
                   {/* Recommendation context explanation */}
                   {item.recommendation_reason ? (
-                    <div className="p-2.5 rounded-md bg-amber-50/70 border border-amber-200/50 text-xs text-stone-700 leading-relaxed">
+                    <div className="p-2.5 rounded-md bg-metanoia-orange-50/70 border border-metanoia-orange-200/50 text-xs text-stone-700 leading-relaxed">
                       <p className="italic">"{item.recommendation_reason}"</p>
                     </div>
                   ) : item.description ? (

@@ -302,10 +302,12 @@ export default function ParticipantDetail() {
       </div>
 
       {!isEditable && user?.role === 'educador' && (
-        <Alert className="border-amber-200 bg-amber-50/80 text-amber-900">
-          <Lock className="h-4 w-4 text-amber-700" />
-          <AlertTitle className="font-semibold text-amber-900">Modo de Apenas Leitura</AlertTitle>
-          <AlertDescription className="text-amber-800 text-sm">
+        <Alert className="border-metanoia-orange-200 bg-metanoia-orange-50/80 text-metanoia-orange-950">
+          <Lock className="h-4 w-4 text-metanoia-orange-700" />
+          <AlertTitle className="font-semibold text-metanoia-orange-950">
+            Modo de Apenas Leitura
+          </AlertTitle>
+          <AlertDescription className="text-metanoia-orange-800 text-sm">
             Como educador, você tem permissão para visualizar o cadastro deste cliente. A edição é
             permitida apenas para participantes dos programas em que você está vinculado.
           </AlertDescription>

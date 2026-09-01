@@ -5,8 +5,8 @@ import { cn } from '@/lib/utils'
 /**
  * Returns the visual identity class for a program based on its name.
  *
- * - METANOIA RIQUEZAS      → bold + orange
- * - METANOIA ALTA POTÊNCIA → bold + dark green
+ * - METANOIA RIQUEZAS      → bold + Metanoia orange (Pantone 2019C: #D76B00)
+ * - METANOIA ALTA POTÊNCIA → bold + Metanoia dark green (Pantone 3308C: #004538)
  * - Other programs (DEVIR, MAESTRIA, Sing.) → no special styling (standard)
  *
  * Detection works on both the raw stored name ("METANOIA RIQUEZAS") and the
@@ -16,9 +16,9 @@ import { cn } from '@/lib/utils'
 export function programNameClass(name: string): string {
   if (!name) return ''
   const lower = name.toLowerCase()
-  if (lower.includes('riquezas')) return 'font-bold text-orange-600'
+  if (lower.includes('riquezas')) return 'font-bold text-metanoia-orange-500'
   if (lower.includes('alta potência') || lower.includes('alta potencia')) {
-    return 'font-bold text-green-800'
+    return 'font-bold text-metanoia-green-500'
   }
   return ''
 }

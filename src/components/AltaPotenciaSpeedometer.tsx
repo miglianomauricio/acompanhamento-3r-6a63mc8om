@@ -1,22 +1,25 @@
 import React, { useId } from 'react'
 
 /**
- * Palette matching the reference image exactly (6 segments clockwise from 180° to 360°/0°):
- * - Segment 0 (0-1.67): Dark Green / Forest Green (#008a38)
- * - Segment 1 (1.67-3.33): Vibrant Green (#16b237)
- * - Segment 2 (3.33-5.0): Yellow-Green / Lime (#88c21a)
- * - Segment 3 (5.0-6.67): Yellow (#fedd00)
- * - Segment 4 (6.67-8.33): Amber / Gold (#f59e0b)
- * - Segment 5 (8.33-10): Orange / Red-Orange (#f25c05)
- * - Segment 6 / extreme (or 6 equal slices: Dark Green, Vibrant Green, Lime Green, Yellow, Orange, Red)
+ * Palette matching the Metanoia brand identity:
+ * - Green segments based on Metanoia Green (Pantone 3308C: #004538)
+ * - Orange/Amber segments based on Metanoia Orange (Pantone 2019C: #D76B00)
+ * Preserves a smooth tonal progression across the 6 segments from #004538 to #D76B00.
+ *
+ * - Segment 0 (0-1.67): Verde Escuro Metanoia (#004538 - Pantone 3308C)
+ * - Segment 1 (1.67-3.33): Verde Médio Metanoia (#1b6656)
+ * - Segment 2 (3.33-5.0): Verde Transição Metanoia (#488b77)
+ * - Segment 3 (5.0-6.67): Âmbar / Ouro Transição (#d49033)
+ * - Segment 4 (6.67-8.33): Laranja Médio Metanoia (#dc7816)
+ * - Segment 5 (8.33-10): Laranja Metanoia (#D76B00 - Pantone 2019C)
  */
 export const ALTA_POTENCIA_SEGMENTS = [
-  { color: '#008a38', label: 'Início / Verde Escuro' },
-  { color: '#00b140', label: 'Verde Médio' },
-  { color: '#8cc63f', label: 'Verde Claro / Lima' },
-  { color: '#fedd00', label: 'Amarelo' },
-  { color: '#f58220', label: 'Laranja' },
-  { color: '#ed1c24', label: 'Vermelho' },
+  { color: '#004538', label: 'Início / Verde Metanoia (Pantone 3308C)' },
+  { color: '#1b6656', label: 'Verde Médio' },
+  { color: '#488b77', label: 'Verde Transição' },
+  { color: '#d49033', label: 'Âmbar Transição' },
+  { color: '#dc7816', label: 'Laranja Médio' },
+  { color: '#D76B00', label: 'Laranja Metanoia (Pantone 2019C)' },
 ]
 
 export interface SpeedometerGaugeProps {

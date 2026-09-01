@@ -73,9 +73,9 @@ export function NextStepCard({ commitment, onStatusChange, showTitle = true }: N
             variant="outline"
             className={
               isCompleted
-                ? 'border-green-300 bg-green-50 text-green-700 font-medium'
+                ? 'border-metanoia-green-300 bg-metanoia-green-50 text-metanoia-green-800 font-medium'
                 : commitment.status === 'em_andamento'
-                  ? 'border-amber-300 bg-amber-50 text-amber-700 font-medium'
+                  ? 'border-metanoia-orange-300 bg-metanoia-orange-50 text-metanoia-orange-700 font-medium'
                   : 'border-stone-300 bg-stone-50 text-stone-700 font-medium'
             }
           >
@@ -91,7 +91,7 @@ export function NextStepCard({ commitment, onStatusChange, showTitle = true }: N
       <Card
         className={`overflow-hidden transition-all border-l-4 ${
           isCompleted
-            ? 'border-l-emerald-500 bg-emerald-50/20 border-stone-200'
+            ? 'border-l-metanoia-green-500 bg-metanoia-green-50/30 border-stone-200'
             : 'border-l-primary bg-white shadow-sm hover:shadow border-stone-200'
         }`}
       >
@@ -134,7 +134,7 @@ export function NextStepCard({ commitment, onStatusChange, showTitle = true }: N
               disabled={updating}
               className={`shrink-0 transition-all ${
                 isCompleted
-                  ? 'border-emerald-300 text-emerald-700 hover:bg-emerald-50'
+                  ? 'border-metanoia-green-300 text-metanoia-green-800 hover:bg-metanoia-green-50'
                   : 'bg-primary hover:bg-primary/90 text-white'
               }`}
             >
@@ -142,7 +142,7 @@ export function NextStepCard({ commitment, onStatusChange, showTitle = true }: N
                 <Loader2 className="w-4 h-4 animate-spin" />
               ) : isCompleted ? (
                 <>
-                  <CheckCircle2 className="w-4 h-4 mr-1.5 text-emerald-600" />
+                  <CheckCircle2 className="w-4 h-4 mr-1.5 text-metanoia-green-600" />
                   Concluído
                 </>
               ) : (

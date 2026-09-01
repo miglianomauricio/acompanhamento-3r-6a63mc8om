@@ -304,7 +304,7 @@ export default function JourneyHome() {
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-xl font-serif font-bold text-stone-900 flex items-center gap-2">
-              <Trophy className="w-5 h-5 text-emerald-600" />
+              <Trophy className="w-5 h-5 text-metanoia-green-600" />
               Minhas Realizações Recentes
             </h2>
             <p className="text-xs sm:text-sm text-stone-500">
@@ -323,11 +323,11 @@ export default function JourneyHome() {
             {recentRealizations.map((c, i) => (
               <Card
                 key={c.id || i}
-                className="border-stone-200 bg-white hover:border-emerald-300 transition-all"
+                className="border-stone-200 bg-white hover:border-metanoia-green-300 transition-all"
               >
                 <CardContent className="p-5 space-y-2">
                   <div className="flex items-center justify-between text-xs text-muted-foreground">
-                    <span className="flex items-center gap-1 font-medium text-emerald-700">
+                    <span className="flex items-center gap-1 font-medium text-metanoia-green-800">
                       <CheckCircle2 className="w-3.5 h-3.5" /> Realização
                     </span>
                     <span>{c.date ? format(new Date(c.date), 'dd/MM/yyyy') : 'Na jornada'}</span>

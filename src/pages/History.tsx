@@ -291,7 +291,7 @@ export default function History() {
                 {isAltaPotenciaSelected && (
                   <Badge
                     variant="outline"
-                    className="text-[10px] bg-emerald-50 text-emerald-800 border-emerald-300"
+                    className="text-[10px] bg-metanoia-green-50 text-metanoia-green-800 border-metanoia-green-300"
                   >
                     Velocímetro Ativo
                   </Badge>
@@ -387,7 +387,7 @@ export default function History() {
                           variant="outline"
                           className={
                             p.status === 'ativo'
-                              ? 'border-green-300 bg-green-50 text-green-700 text-xs'
+                              ? 'border-metanoia-green-300 bg-metanoia-green-50 text-metanoia-green-800 text-xs'
                               : p.status === 'concluido'
                                 ? 'border-blue-300 bg-blue-50 text-blue-700 text-xs'
                                 : 'border-stone-300 bg-stone-50 text-stone-700 text-xs'
@@ -426,7 +426,7 @@ export default function History() {
                         {p.totalConversations === 1 ? 'conversa' : 'conversas'}
                       </div>
                       {p.avgScore != null && (
-                        <div className="flex items-center gap-1 px-2.5 py-1 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-medium">
+                        <div className="flex items-center gap-1 px-2.5 py-1 rounded-md bg-metanoia-green-50 text-metanoia-green-800 border border-metanoia-green-200 font-medium">
                           <span>Média:</span>
                           <span className="font-bold font-mono">{p.avgScore.toFixed(1)}/10</span>
                         </div>
@@ -475,7 +475,7 @@ export default function History() {
                                 className={`absolute -left-4 sm:-left-6 top-4 w-3.5 h-3.5 rounded-full border-2 border-white shadow-xs transition-colors ${
                                   index === 0
                                     ? isAltaPotenciaSelected
-                                      ? 'bg-emerald-700 ring-2 ring-emerald-200'
+                                      ? 'bg-metanoia-green-500 ring-2 ring-metanoia-green-200'
                                       : 'bg-primary ring-2 ring-primary/20'
                                     : 'bg-stone-400'
                                 }`}
@@ -524,8 +524,8 @@ export default function History() {
                                 <CardContent className="p-4 sm:p-5 space-y-4">
                                   {/* Síntese (se houver) */}
                                   {conv.synthesis && (
-                                    <div className="p-3 bg-amber-50/40 rounded-lg text-stone-800 border-l-4 border-amber-400 text-sm">
-                                      <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 block mb-0.5">
+                                    <div className="p-3 bg-metanoia-orange-50/40 rounded-lg text-stone-800 border-l-4 border-metanoia-orange-400 text-sm">
+                                      <span className="text-[10px] font-bold uppercase tracking-wider text-metanoia-orange-800 block mb-0.5">
                                         Síntese da Conversa
                                       </span>
                                       <p className="italic leading-relaxed">"{conv.synthesis}"</p>
@@ -535,9 +535,9 @@ export default function History() {
                                   {/* 3. Conteúdo por Registro: Exibir OBRIGATORIAMENTE 'Realizações', 'Resultados' e 'Índice de Percepção do Progresso' */}
                                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                                     {/* Campo Obrigatório 1: Realizações */}
-                                    <div className="p-3.5 rounded-lg bg-emerald-50/30 border border-emerald-100 space-y-1">
-                                      <div className="flex items-center gap-1.5 text-emerald-950 font-semibold text-xs sm:text-sm">
-                                        <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+                                    <div className="p-3.5 rounded-lg bg-metanoia-green-50/30 border border-metanoia-green-100 space-y-1">
+                                      <div className="flex items-center gap-1.5 text-metanoia-green-950 font-semibold text-xs sm:text-sm">
+                                        <CheckCircle2 className="w-4 h-4 text-metanoia-green-600 shrink-0" />
                                         <span>Realizações</span>
                                       </div>
                                       <p className="text-xs sm:text-sm text-stone-700 whitespace-pre-wrap leading-relaxed">
@@ -550,9 +550,9 @@ export default function History() {
                                     </div>
 
                                     {/* Campo Obrigatório 2: Resultados */}
-                                    <div className="p-3.5 rounded-lg bg-emerald-50/30 border border-emerald-100 space-y-1">
-                                      <div className="flex items-center gap-1.5 text-emerald-950 font-semibold text-xs sm:text-sm">
-                                        <Briefcase className="w-4 h-4 text-emerald-700 shrink-0" />
+                                    <div className="p-3.5 rounded-lg bg-metanoia-green-50/30 border border-metanoia-green-100 space-y-1">
+                                      <div className="flex items-center gap-1.5 text-metanoia-green-950 font-semibold text-xs sm:text-sm">
+                                        <Briefcase className="w-4 h-4 text-metanoia-green-600 shrink-0" />
                                         <span>Resultados</span>
                                       </div>
                                       <p className="text-xs sm:text-sm text-stone-700 whitespace-pre-wrap leading-relaxed">
@@ -570,12 +570,12 @@ export default function History() {
                                   <div className="pt-1">
                                     {isAltaPotenciaSelected ? (
                                       /* METANOIA ALTA POTÊNCIA: Componente Velocímetro */
-                                      <div className="p-4 bg-emerald-50/40 rounded-lg border border-emerald-200/80 flex flex-col sm:flex-row items-center justify-between gap-4">
+                                      <div className="p-4 bg-metanoia-green-50/40 rounded-lg border border-metanoia-green-200/80 flex flex-col sm:flex-row items-center justify-between gap-4">
                                         <div className="text-center sm:text-left">
-                                          <span className="text-xs font-bold text-emerald-950 uppercase tracking-wide block">
+                                          <span className="text-xs font-bold text-metanoia-green-950 uppercase tracking-wide block">
                                             Índice de Percepção do Progresso
                                           </span>
-                                          <span className="text-[11px] font-semibold text-emerald-800">
+                                          <span className="text-[11px] font-semibold text-metanoia-green-800">
                                             Programa Alta Potência
                                           </span>
                                           <p className="text-xs text-stone-500 mt-0.5">
@@ -595,7 +595,7 @@ export default function History() {
                                               className="w-32"
                                             />
                                             <div className="text-right font-mono">
-                                              <span className="text-lg font-bold text-emerald-950">
+                                              <span className="text-lg font-bold text-metanoia-green-950">
                                                 {conv.self_perception_index}
                                               </span>
                                               <span className="text-xs text-muted-foreground">

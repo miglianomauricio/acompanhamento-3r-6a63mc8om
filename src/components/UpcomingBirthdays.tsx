@@ -272,8 +272,8 @@ export function UpcomingBirthdays({ participants, users, loading }: UpcomingBirt
         </div>
 
         {todaysBirthdays.length > 0 && (
-          <div className="mt-4 p-3 rounded-lg bg-amber-50 border border-amber-200 flex items-center gap-3 text-amber-900">
-            <Sparkles className="w-5 h-5 text-amber-600 shrink-0 animate-pulse" />
+          <div className="mt-4 p-3 rounded-lg bg-metanoia-orange-50 border border-metanoia-orange-200 flex items-center gap-3 text-metanoia-orange-950">
+            <Sparkles className="w-5 h-5 text-metanoia-orange-500 shrink-0 animate-pulse" />
             <div className="text-sm">
               <span className="font-semibold">Hoje é dia de comemorar!</span> Aniversariante(s) de
               hoje:{' '}
@@ -330,7 +330,9 @@ export function UpcomingBirthdays({ participants, users, loading }: UpcomingBirt
                   return (
                     <TableRow
                       key={`${person.type}-${person.id}`}
-                      className={person.isToday ? 'bg-amber-50/50 hover:bg-amber-50' : ''}
+                      className={
+                        person.isToday ? 'bg-metanoia-orange-50/50 hover:bg-metanoia-orange-50' : ''
+                      }
                     >
                       <TableCell>
                         <div className="flex items-center gap-3">
@@ -350,7 +352,7 @@ export function UpcomingBirthdays({ participants, users, loading }: UpcomingBirt
                                 </span>
                               )}
                               {person.isToday && (
-                                <Badge className="bg-amber-500 hover:bg-amber-600 text-white text-[10px] px-1.5 py-0 h-4">
+                                <Badge className="bg-metanoia-orange-500 hover:bg-metanoia-orange-600 text-white text-[10px] px-1.5 py-0 h-4">
                                   Hoje! 🎂
                                 </Badge>
                               )}
@@ -379,9 +381,9 @@ export function UpcomingBirthdays({ participants, users, loading }: UpcomingBirt
                         ) : (
                           <Badge
                             variant="secondary"
-                            className="bg-teal-50 text-teal-800 font-normal"
+                            className="bg-metanoia-green-50 text-metanoia-green-800 font-normal"
                           >
-                            <GraduationCap className="w-3 h-3 mr-1 text-teal-600" />{' '}
+                            <GraduationCap className="w-3 h-3 mr-1 text-metanoia-green-600" />{' '}
                             {person.role || 'Educador'}
                           </Badge>
                         )}
@@ -420,11 +422,14 @@ export function UpcomingBirthdays({ participants, users, loading }: UpcomingBirt
 
                       <TableCell className="text-right">
                         {person.isToday ? (
-                          <span className="font-bold text-amber-600 text-sm flex items-center justify-end gap-1">
-                            <Sparkles className="w-4 h-4 text-amber-500 animate-spin" /> É hoje!
+                          <span className="font-bold text-metanoia-orange-500 text-sm flex items-center justify-end gap-1">
+                            <Sparkles className="w-4 h-4 text-metanoia-orange-500 animate-spin" /> É
+                            hoje!
                           </span>
                         ) : person.daysUntil === 1 ? (
-                          <span className="font-semibold text-orange-600 text-sm">Amanhã</span>
+                          <span className="font-semibold text-metanoia-orange-600 text-sm">
+                            Amanhã
+                          </span>
                         ) : (
                           <span className="text-sm font-medium text-stone-600">
                             Em <strong className="text-stone-900">{person.daysUntil}</strong> dias

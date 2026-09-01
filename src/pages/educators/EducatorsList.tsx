@@ -205,7 +205,9 @@ export default function EducatorsList() {
                     <Badge
                       variant="secondary"
                       className={
-                        u.active ? 'bg-green-100 text-green-700' : 'bg-stone-100 text-stone-500'
+                        u.active
+                          ? 'bg-metanoia-green-100 text-metanoia-green-800'
+                          : 'bg-stone-100 text-stone-500'
                       }
                     >
                       {u.active ? 'Ativo' : 'Inativo'}
@@ -229,7 +231,11 @@ export default function EducatorsList() {
                 <div className="flex flex-wrap gap-1 sm:justify-end">
                   {progs.length > 0 ? (
                     progs.map((prog) => (
-                      <Badge key={prog.id} variant="secondary" className="bg-teal-50 text-teal-700">
+                      <Badge
+                        key={prog.id}
+                        variant="secondary"
+                        className="bg-metanoia-green-50 text-metanoia-green-800"
+                      >
                         <ProgramName name={prog.name} display={false} />
                       </Badge>
                     ))
@@ -256,8 +262,8 @@ export default function EducatorsList() {
                       size="sm"
                       className={
                         u.active
-                          ? 'text-amber-600 hover:text-amber-700'
-                          : 'text-green-600 hover:text-green-700'
+                          ? 'text-metanoia-orange-600 hover:text-metanoia-orange-700'
+                          : 'text-metanoia-green-600 hover:text-metanoia-green-700'
                       }
                       onClick={() =>
                         setToggleTarget({ id: u.id, name: u.name || 'Usuário', active: u.active })

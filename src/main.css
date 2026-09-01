@@ -16,8 +16,8 @@
     --popover: 0 0% 100%;
     --popover-foreground: 20 14% 4%;
 
-    /* Primary: Deep Teal #0D9488 */
-    --primary: 174 84% 32%;
+    /* Primary: Metanoia Green (Pantone 3308C: #004538) */
+    --primary: 170 100% 13.5%;
     --primary-foreground: 0 0% 100%;
 
     --secondary: 40 20% 93%;
@@ -26,8 +26,8 @@
     --muted: 40 20% 93%;
     --muted-foreground: 25 5% 45%;
 
-    /* Accent: Warm Amber #F59E0B */
-    --accent: 38 92% 50%;
+    /* Accent: Metanoia Orange (Pantone 2019C: #D76B00) */
+    --accent: 30 100% 42.2%;
     --accent-foreground: 0 0% 100%;
 
     --destructive: 0 84.2% 60.2%;
@@ -35,18 +35,18 @@
 
     --border: 40 10% 85%;
     --input: 40 10% 85%;
-    --ring: 174 84% 32%;
+    --ring: 170 100% 13.5%;
 
     --radius: 0.5rem;
 
     --sidebar-background: 0 0% 100%;
     --sidebar-foreground: 20 14% 4%;
-    --sidebar-primary: 174 84% 32%;
+    --sidebar-primary: 170 100% 13.5%;
     --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-accent: 40 20% 93%;
     --sidebar-accent-foreground: 20 14% 4%;
     --sidebar-border: 40 10% 85%;
-    --sidebar-ring: 174 84% 32%;
+    --sidebar-ring: 170 100% 13.5%;
   }
 
   .dark {
@@ -56,27 +56,27 @@
     --card-foreground: 60 9% 98%;
     --popover: 24 10% 10%;
     --popover-foreground: 60 9% 98%;
-    --primary: 174 84% 32%;
+    --primary: 170 100% 13.5%;
     --primary-foreground: 0 0% 100%;
     --secondary: 24 10% 15%;
     --secondary-foreground: 60 9% 98%;
     --muted: 24 10% 15%;
     --muted-foreground: 40 10% 70%;
-    --accent: 38 92% 50%;
+    --accent: 30 100% 42.2%;
     --accent-foreground: 0 0% 100%;
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 60 9% 98%;
     --border: 24 10% 15%;
     --input: 24 10% 15%;
-    --ring: 174 84% 32%;
+    --ring: 170 100% 13.5%;
     --sidebar-background: 24 10% 10%;
     --sidebar-foreground: 60 9% 98%;
-    --sidebar-primary: 174 84% 32%;
+    --sidebar-primary: 170 100% 13.5%;
     --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-accent: 24 10% 15%;
     --sidebar-accent-foreground: 60 9% 98%;
     --sidebar-border: 24 10% 15%;
-    --sidebar-ring: 174 84% 32%;
+    --sidebar-ring: 170 100% 13.5%;
   }
 }
 
@@ -98,5 +98,5 @@
 }
 
 .journey-gradient {
-  background: linear-gradient(90deg, #93c5fd 0%, #0d9488 100%);
+  background: linear-gradient(90deg, #93c5fd 0%, #004538 100%);
 }

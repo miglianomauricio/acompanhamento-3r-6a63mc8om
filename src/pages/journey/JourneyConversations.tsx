@@ -167,8 +167,8 @@ export default function JourneyConversations() {
                   <CardContent className="p-6 space-y-6">
                     {/* Síntese Expandida */}
                     {conv.synthesis && (
-                      <div className="p-4 bg-amber-50/60 rounded-xl text-stone-800 border-l-4 border-amber-400">
-                        <span className="text-xs font-bold uppercase tracking-wider text-amber-800 block mb-1">
+                      <div className="p-4 bg-metanoia-orange-50/60 rounded-xl text-stone-800 border-l-4 border-metanoia-orange-400">
+                        <span className="text-xs font-bold uppercase tracking-wider text-metanoia-orange-800 block mb-1">
                           Síntese da Conversa
                         </span>
                         <p className="italic text-sm sm:text-base leading-relaxed">
@@ -208,7 +208,7 @@ export default function JourneyConversations() {
                       {/* Experimentação / Realização prática */}
                       {conv.realizacao && (
                         <div className="p-4 rounded-xl bg-stone-50/60 border border-stone-200/80 space-y-1.5">
-                          <div className="flex items-center gap-1.5 text-amber-700 font-semibold text-sm">
+                          <div className="flex items-center gap-1.5 text-metanoia-orange-700 font-semibold text-sm">
                             <Target className="w-4 h-4" />
                             <span>Experimentação Prática</span>
                           </div>
@@ -221,7 +221,7 @@ export default function JourneyConversations() {
                       {/* Incorporação / Impacto */}
                       {conv.impacto && (
                         <div className="p-4 rounded-xl bg-stone-50/60 border border-stone-200/80 space-y-1.5">
-                          <div className="flex items-center gap-1.5 text-amber-700 font-semibold text-sm">
+                          <div className="flex items-center gap-1.5 text-metanoia-orange-700 font-semibold text-sm">
                             <TrendingUp className="w-4 h-4" />
                             <span>Incorporação & Impacto</span>
                           </div>
@@ -233,9 +233,9 @@ export default function JourneyConversations() {
 
                       {/* Realizações Percebidas (3R) */}
                       {conv.realizacoes && (
-                        <div className="p-4 rounded-xl bg-emerald-50/40 border border-emerald-200/60 space-y-1.5 md:col-span-2">
-                          <div className="flex items-center gap-1.5 text-emerald-800 font-semibold text-sm">
-                            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                        <div className="p-4 rounded-xl bg-metanoia-green-50/40 border border-metanoia-green-200/60 space-y-1.5 md:col-span-2">
+                          <div className="flex items-center gap-1.5 text-metanoia-green-800 font-semibold text-sm">
+                            <CheckCircle2 className="w-4 h-4 text-metanoia-green-600" />
                             <span>Realizações Percebidas</span>
                           </div>
                           <p className="text-xs sm:text-sm text-stone-800 whitespace-pre-wrap leading-relaxed">
@@ -246,9 +246,9 @@ export default function JourneyConversations() {
 
                       {/* Resultados concretos (3R) */}
                       {conv.resultados && (
-                        <div className="p-4 rounded-xl bg-emerald-50/40 border border-emerald-200/60 space-y-1.5 md:col-span-2">
-                          <div className="flex items-center gap-1.5 text-emerald-800 font-semibold text-sm">
-                            <Briefcase className="w-4 h-4 text-emerald-600" />
+                        <div className="p-4 rounded-xl bg-metanoia-green-50/40 border border-metanoia-green-200/60 space-y-1.5 md:col-span-2">
+                          <div className="flex items-center gap-1.5 text-metanoia-green-800 font-semibold text-sm">
+                            <Briefcase className="w-4 h-4 text-metanoia-green-600" />
                             <span>Resultados Concretos</span>
                           </div>
                           <p className="text-xs sm:text-sm text-stone-800 whitespace-pre-wrap leading-relaxed">

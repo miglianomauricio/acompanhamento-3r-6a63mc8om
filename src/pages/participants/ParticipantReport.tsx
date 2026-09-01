@@ -264,9 +264,9 @@ export default function ParticipantReport() {
             data.commitments.map((c) => (
               <div key={c.id} className="flex items-start gap-2 text-sm py-1">
                 {c.status === 'realizado' ? (
-                  <CheckCircle className="w-4 h-4 text-green-500 shrink-0 mt-0.5" />
+                  <CheckCircle className="w-4 h-4 text-metanoia-green-600 shrink-0 mt-0.5" />
                 ) : (
-                  <Clock className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                  <Clock className="w-4 h-4 text-metanoia-orange-500 shrink-0 mt-0.5" />
                 )}
                 <div className="flex-1">
                   <span className={c.status === 'realizado' ? 'line-through text-stone-500' : ''}>

@@ -234,8 +234,8 @@ export default function JourneyDeepen() {
 
                       {/* Exclusivo para Filmes: Por que assistir */}
                       {item.category === 'filme' && item.why_watch && (
-                        <div className="p-3 bg-amber-50/70 rounded-lg border border-amber-200/60 text-xs text-amber-950 space-y-1">
-                          <span className="font-semibold block text-amber-900">
+                        <div className="p-3 bg-metanoia-orange-50/70 rounded-lg border border-metanoia-orange-200/60 text-xs text-metanoia-orange-950 space-y-1">
+                          <span className="font-semibold block text-metanoia-orange-900">
                             Por que assistir?
                           </span>
                           <p className="leading-relaxed italic">{item.why_watch}</p>

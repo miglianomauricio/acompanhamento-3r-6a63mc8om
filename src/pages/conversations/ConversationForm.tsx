@@ -527,24 +527,24 @@ export default function ConversationForm() {
       </Card>
 
       {/* Main Section 2: Transcrição e Preenchimento Automático por IA */}
-      <Card className="border-amber-300 bg-gradient-to-br from-amber-50/50 via-white to-amber-50/30 shadow-sm">
-        <CardHeader className="pb-3 border-b border-amber-100">
+      <Card className="border-metanoia-orange-300 bg-gradient-to-br from-metanoia-orange-50/50 via-white to-metanoia-orange-50/30 shadow-sm">
+        <CardHeader className="pb-3 border-b border-metanoia-orange-100">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <div className="p-2 rounded-lg bg-amber-500/10 text-amber-700">
-                <Sparkles className="w-5 h-5 text-amber-600" />
+              <div className="p-2 rounded-lg bg-metanoia-orange-500/10 text-metanoia-orange-700">
+                <Sparkles className="w-5 h-5 text-metanoia-orange-500" />
               </div>
               <div>
-                <CardTitle className="text-lg text-amber-950 flex items-center gap-2">
+                <CardTitle className="text-lg text-metanoia-orange-950 flex items-center gap-2">
                   Transcrição da Conversa & Preenchimento com IA
                   <Badge
                     variant="outline"
-                    className="border-amber-400 bg-amber-100 text-amber-800 text-xs"
+                    className="border-metanoia-orange-400 bg-metanoia-orange-100 text-metanoia-orange-800 text-xs"
                   >
                     jornada-assistente
                   </Badge>
                 </CardTitle>
-                <CardDescription className="text-amber-900/70">
+                <CardDescription className="text-metanoia-orange-900/70">
                   Cole a transcrição do Google Meet ou anexe um arquivo (.txt ou .docx) para
                   preencher automaticamente os campos da metodologia.
                 </CardDescription>
@@ -554,12 +554,12 @@ export default function ConversationForm() {
         </CardHeader>
         <CardContent className="space-y-4 pt-4">
           {lastProcessedSuccess && (
-            <Alert className="border-green-200 bg-green-50/80 text-green-900">
-              <CheckCircle2 className="h-4 w-4 text-green-600" />
-              <AlertTitle className="font-semibold text-green-900">
+            <Alert className="border-metanoia-green-200 bg-metanoia-green-50/80 text-metanoia-green-950">
+              <CheckCircle2 className="h-4 w-4 text-metanoia-green-600" />
+              <AlertTitle className="font-semibold text-metanoia-green-950">
                 Transcrição processada com sucesso!
               </AlertTitle>
-              <AlertDescription className="text-green-800 text-sm">
+              <AlertDescription className="text-metanoia-green-800 text-sm">
                 Campos preenchidos pela IA. Revise antes de salvar. Todos os campos abaixo
                 permanecem abertos para ajustes e edições.
               </AlertDescription>
@@ -567,12 +567,12 @@ export default function ConversationForm() {
           )}
 
           {processingTranscription && (
-            <Alert className="border-amber-200 bg-amber-50 text-amber-900">
-              <Loader2 className="h-4 w-4 text-amber-600 animate-spin" />
-              <AlertTitle className="font-semibold text-amber-900">
+            <Alert className="border-metanoia-orange-200 bg-metanoia-orange-50 text-metanoia-orange-950">
+              <Loader2 className="h-4 w-4 text-metanoia-orange-500 animate-spin" />
+              <AlertTitle className="font-semibold text-metanoia-orange-950">
                 Processando transcrição...
               </AlertTitle>
-              <AlertDescription className="text-amber-800 text-sm">
+              <AlertDescription className="text-metanoia-orange-800 text-sm">
                 Aguarde enquanto a IA analisa o diálogo e extrai Revelação, Significado,
                 Experimentação, Incorporação, Realizações, Resultados, Região de Lucro e Índice de
                 Percepção.
@@ -591,7 +591,8 @@ export default function ConversationForm() {
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <Label className="font-semibold flex items-center gap-2 text-stone-800">
-                <FileText className="w-4 h-4 text-amber-600" /> Colar Transcrição do Google Meet
+                <FileText className="w-4 h-4 text-metanoia-orange-500" /> Colar Transcrição do
+                Google Meet
               </Label>
               {transcriptionText && (
                 <Button
@@ -622,14 +623,15 @@ Exemplo:
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
             <div className="space-y-2">
               <Label className="text-xs font-semibold text-stone-700 flex items-center gap-1.5">
-                <FileUp className="w-3.5 h-3.5 text-amber-600" /> Ou enviar arquivo (.txt ou .docx)
+                <FileUp className="w-3.5 h-3.5 text-metanoia-orange-500" /> Ou enviar arquivo (.txt
+                ou .docx)
               </Label>
               <Input
                 ref={fileInputRef}
                 type="file"
                 accept=".txt,.docx"
                 onChange={handleFileChange}
-                className="bg-white file:bg-amber-50 file:text-amber-800 file:border-0 file:rounded-md file:text-xs file:font-semibold hover:file:bg-amber-100 cursor-pointer"
+                className="bg-white file:bg-metanoia-orange-50 file:text-metanoia-orange-800 file:border-0 file:rounded-md file:text-xs file:font-semibold hover:file:bg-metanoia-orange-100 cursor-pointer"
               />
               <p className="text-xs text-muted-foreground">
                 Arquivos suportados: <strong>.txt</strong> e <strong>.docx</strong> (limite de
@@ -638,16 +640,18 @@ Exemplo:
 
               {existingFile && !selectedFile && (
                 <div className="flex items-center gap-2 text-xs text-muted-foreground bg-stone-50 p-2 rounded border">
-                  <FileText className="w-4 h-4 text-amber-600 shrink-0" />
+                  <FileText className="w-4 h-4 text-metanoia-orange-500 shrink-0" />
                   <span className="truncate">Arquivo salvo anteriormente: {existingFile}</span>
                 </div>
               )}
 
               {selectedFile && (
-                <div className="flex items-center justify-between p-2 rounded-md bg-amber-50/80 border border-amber-200 text-xs">
+                <div className="flex items-center justify-between p-2 rounded-md bg-metanoia-orange-50/80 border border-metanoia-orange-200 text-xs">
                   <div className="flex items-center gap-2 min-w-0">
-                    <FileText className="w-4 h-4 text-amber-700 shrink-0" />
-                    <span className="font-medium text-amber-900 truncate">{selectedFile.name}</span>
+                    <FileText className="w-4 h-4 text-metanoia-orange-700 shrink-0" />
+                    <span className="font-medium text-metanoia-orange-900 truncate">
+                      {selectedFile.name}
+                    </span>
                     <span className="text-muted-foreground shrink-0">
                       ({Math.round(selectedFile.size / 1024)} KB)
                     </span>
@@ -656,7 +660,7 @@ Exemplo:
                     variant="ghost"
                     size="sm"
                     onClick={clearFile}
-                    className="h-6 w-6 p-0 text-amber-800 hover:bg-amber-200"
+                    className="h-6 w-6 p-0 text-metanoia-orange-800 hover:bg-metanoia-orange-200"
                   >
                     <X className="w-3.5 h-3.5" />
                   </Button>
@@ -668,7 +672,7 @@ Exemplo:
               <Button
                 onClick={handleProcessTranscription}
                 disabled={processingTranscription || (!transcriptionText.trim() && !selectedFile)}
-                className="w-full h-11 bg-amber-600 hover:bg-amber-700 text-white font-semibold shadow-sm transition-all disabled:opacity-50"
+                className="w-full h-11 bg-metanoia-orange-500 hover:bg-metanoia-orange-600 text-white font-semibold shadow-sm transition-all disabled:opacity-50"
               >
                 {processingTranscription ? (
                   <>
@@ -740,7 +744,7 @@ Exemplo:
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <Label className="text-amber-700 font-bold flex items-center gap-1.5">
+              <Label className="text-metanoia-orange-700 font-bold flex items-center gap-1.5">
                 Experimentação
                 <span className="text-xs font-normal text-muted-foreground">
                   — O que ele já tentou fazer?
@@ -757,7 +761,7 @@ Exemplo:
 
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <Label className="text-amber-700 font-bold flex items-center gap-1.5">
+              <Label className="text-metanoia-orange-700 font-bold flex items-center gap-1.5">
                 Incorporação
                 <span className="text-xs font-normal text-muted-foreground">
                   — O que se tornou natural?
@@ -839,7 +843,7 @@ Exemplo:
       <Card
         className={
           isSelectedAltaPotencia
-            ? 'border-emerald-600/40 bg-gradient-to-br from-emerald-50/30 via-white to-emerald-50/10 shadow-sm ring-1 ring-emerald-600/20'
+            ? 'border-metanoia-green-500/40 bg-gradient-to-br from-metanoia-green-50/30 via-white to-metanoia-green-50/10 shadow-sm ring-1 ring-metanoia-green-500/20'
             : ''
         }
       >
@@ -847,13 +851,15 @@ Exemplo:
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <CardTitle className="text-lg flex items-center gap-2">
-                {isSelectedAltaPotencia && <Gauge className="w-5 h-5 text-emerald-700 shrink-0" />}
+                {isSelectedAltaPotencia && (
+                  <Gauge className="w-5 h-5 text-metanoia-green-600 shrink-0" />
+                )}
                 Índice de Percepção de Progresso
                 <Badge variant="outline" className="text-xs font-mono">
                   0 a 10
                 </Badge>
                 {isSelectedAltaPotencia && (
-                  <Badge className="bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-semibold">
+                  <Badge className="bg-metanoia-green-500 hover:bg-metanoia-green-600 text-white text-[11px] font-semibold">
                     METANOIA ALTA POTÊNCIA
                   </Badge>
                 )}
@@ -864,7 +870,7 @@ Exemplo:
               </CardDescription>
             </div>
             {isSelectedAltaPotencia && (
-              <span className="text-xs font-medium text-emerald-800 bg-emerald-100/70 border border-emerald-300/60 px-2.5 py-1 rounded-full self-start sm:self-auto">
+              <span className="text-xs font-medium text-metanoia-green-800 bg-metanoia-green-100/70 border border-metanoia-green-300/60 px-2.5 py-1 rounded-full self-start sm:self-auto">
                 Velocímetro Interativo Ativo
               </span>
             )}
@@ -873,7 +879,7 @@ Exemplo:
         <CardContent className="space-y-5">
           {isSelectedAltaPotencia ? (
             /* SPECIAL ALTA POTÊNCIA GAUGE VISUALIZATION & INTERACTION */
-            <div className="flex flex-col md:flex-row items-center gap-6 p-4 rounded-xl bg-white border border-emerald-200/80 shadow-2xs">
+            <div className="flex flex-col md:flex-row items-center gap-6 p-4 rounded-xl bg-white border border-metanoia-green-200/80 shadow-2xs">
               {/* Speedometer interactive preview */}
               <div className="flex flex-col items-center shrink-0">
                 <AltaPotenciaSpeedometer
@@ -898,7 +904,7 @@ Exemplo:
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-semibold text-stone-800">Ajuste da Nota</span>
                     <div className="flex items-center gap-2">
-                      <span className="text-2xl font-bold font-mono text-emerald-800">
+                      <span className="text-2xl font-bold font-mono text-metanoia-green-800">
                         {formData.self_perception_index}
                       </span>
                       <span className="text-xs text-muted-foreground font-semibold">/ 10</span>
@@ -927,8 +933,8 @@ Exemplo:
                           onClick={() => handleChange('self_perception_index', num)}
                           className={`h-8 rounded text-xs font-semibold font-mono transition-all ${
                             isSelected
-                              ? 'bg-emerald-700 text-white shadow-sm ring-2 ring-emerald-500 ring-offset-1'
-                              : 'bg-stone-100 hover:bg-emerald-100 text-stone-700'
+                              ? 'bg-metanoia-green-500 text-white shadow-sm ring-2 ring-metanoia-green-400 ring-offset-1'
+                              : 'bg-stone-100 hover:bg-metanoia-green-100 text-stone-700'
                           }`}
                         >
                           {num}
@@ -940,17 +946,19 @@ Exemplo:
 
                 {/* Qualitative guidance based on the gauge sectors */}
                 <div className="text-xs p-2.5 rounded-lg bg-stone-50 border text-stone-700">
-                  <span className="font-semibold text-emerald-900">Estágio no Velocímetro: </span>
+                  <span className="font-semibold text-metanoia-green-950">
+                    Estágio no Velocímetro:{' '}
+                  </span>
                   {formData.self_perception_index <= 2 &&
-                    'Faixa Inicial (Verde) — Tomada de consciência e alinhamento de expectativas.'}
+                    'Faixa Inicial (Verde Metanoia) — Tomada de consciência e alinhamento de expectativas.'}
                   {formData.self_perception_index >= 3 &&
                     formData.self_perception_index <= 5 &&
-                    'Faixa Intermediária (Lima / Amarelo) — Testes práticos, primeiras experimentações e ajustes.'}
+                    'Faixa Intermediária — Testes práticos, primeiras experimentações e ajustes.'}
                   {formData.self_perception_index >= 6 &&
                     formData.self_perception_index <= 8 &&
-                    'Faixa Avançada (Laranja) — Resultados consistentes e aplicação recorrente no dia a dia.'}
+                    'Faixa Avançada (Laranja Metanoia) — Resultados consistentes e aplicação recorrente no dia a dia.'}
                   {formData.self_perception_index >= 9 &&
-                    'Faixa Alta Potência (Vermelho) — Transformação consolidada e alta potência atingida.'}
+                    'Faixa Alta Potência — Transformação consolidada e alta potência atingida.'}
                 </div>
               </div>
             </div>

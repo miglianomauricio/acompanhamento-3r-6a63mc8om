@@ -226,7 +226,7 @@ function ProgramPerceptionCard({ stat }: { stat: ProgramStats }) {
     <div
       className={`rounded-xl border bg-card p-4 flex flex-col justify-between transition-all duration-200 ${
         isAltaPotencia
-          ? 'border-emerald-700/40 bg-gradient-to-b from-emerald-50/20 via-white to-stone-50/30 shadow-sm ring-1 ring-emerald-600/20'
+          ? 'border-metanoia-green-500/40 bg-gradient-to-b from-metanoia-green-50/30 via-white to-stone-50/30 shadow-sm ring-1 ring-metanoia-green-500/20'
           : 'border-border/70 hover:border-primary/40 hover:shadow-sm'
       }`}
     >
@@ -236,8 +236,8 @@ function ProgramPerceptionCard({ stat }: { stat: ProgramStats }) {
           <div className="text-base font-semibold leading-snug flex items-center gap-1.5 flex-wrap">
             <ProgramName name={program.name} />
             {isAltaPotencia && (
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-semibold bg-emerald-100 text-emerald-800 rounded border border-emerald-300">
-                <Gauge className="w-3 h-3" />
+              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-semibold bg-metanoia-green-100 text-metanoia-green-800 rounded border border-metanoia-green-300">
+                <Gauge className="w-3 h-3 text-metanoia-green-600" />
                 Velocímetro
               </span>
             )}
@@ -282,8 +282,8 @@ function ProgramPerceptionCard({ stat }: { stat: ProgramStats }) {
         <div className="my-auto py-1">
           <div className="grid grid-cols-3 gap-2">
             {/* 1. Melhor Percepção */}
-            <div className="flex flex-col items-center p-2 rounded-lg bg-white/80 border border-emerald-100 shadow-2xs">
-              <span className="text-[11px] font-semibold text-emerald-800 text-center uppercase tracking-tight mb-0.5">
+            <div className="flex flex-col items-center p-2 rounded-lg bg-white/80 border border-metanoia-green-100 shadow-2xs">
+              <span className="text-[11px] font-semibold text-metanoia-green-800 text-center uppercase tracking-tight mb-0.5">
                 Melhor
               </span>
               <AltaPotenciaSpeedometer
@@ -304,7 +304,7 @@ function ProgramPerceptionCard({ stat }: { stat: ProgramStats }) {
                     className="text-[10px] text-muted-foreground truncate w-full mt-0.5"
                     title={
                       bestParticipantsAll.length > 1
-                        ? `Melhor percepção (${best}): ${bestParticipantsAll.join(', ')}`
+                        ? `Melhor perception (${best}): ${bestParticipantsAll.join(', ')}`
                         : `Melhor percepção: ${bestParticipant}`
                     }
                   >
@@ -315,7 +315,7 @@ function ProgramPerceptionCard({ stat }: { stat: ProgramStats }) {
             </div>
 
             {/* 2. Média */}
-            <div className="flex flex-col items-center p-2 rounded-lg bg-emerald-50/50 border border-emerald-200/80 shadow-2xs">
+            <div className="flex flex-col items-center p-2 rounded-lg bg-metanoia-green-50/50 border border-metanoia-green-200/80 shadow-2xs">
               <span className="text-[11px] font-semibold text-primary text-center uppercase tracking-tight mb-0.5">
                 Média
               </span>
@@ -337,8 +337,8 @@ function ProgramPerceptionCard({ stat }: { stat: ProgramStats }) {
             </div>
 
             {/* 3. Menor Percepção */}
-            <div className="flex flex-col items-center p-2 rounded-lg bg-white/80 border border-amber-100 shadow-2xs">
-              <span className="text-[11px] font-semibold text-amber-800 text-center uppercase tracking-tight mb-0.5">
+            <div className="flex flex-col items-center p-2 rounded-lg bg-white/80 border border-metanoia-orange-100 shadow-2xs">
+              <span className="text-[11px] font-semibold text-metanoia-orange-700 text-center uppercase tracking-tight mb-0.5">
                 Menor
               </span>
               <AltaPotenciaSpeedometer
@@ -378,9 +378,9 @@ function ProgramPerceptionCard({ stat }: { stat: ProgramStats }) {
             label="Melhor percepção"
             value={best}
             formattedValue={best.toFixed(1).replace(/\.0$/, '')}
-            barColor="bg-emerald-500"
-            trackColor="bg-emerald-100/60"
-            textColor="text-emerald-700 dark:text-emerald-400"
+            barColor="bg-metanoia-green-500"
+            trackColor="bg-metanoia-green-100/60"
+            textColor="text-metanoia-green-500 dark:text-metanoia-green-300"
             participantName={bestParticipant}
             participantList={bestParticipantsAll}
             tooltipType="maior nota"
@@ -402,9 +402,9 @@ function ProgramPerceptionCard({ stat }: { stat: ProgramStats }) {
             label="Menor percepção"
             value={worst}
             formattedValue={worst.toFixed(1).replace(/\.0$/, '')}
-            barColor="bg-amber-500"
-            trackColor="bg-amber-100/60"
-            textColor="text-amber-700 dark:text-amber-400"
+            barColor="bg-metanoia-orange-500"
+            trackColor="bg-metanoia-orange-100/60"
+            textColor="text-metanoia-orange-700 dark:text-metanoia-orange-300"
             participantName={worstParticipant}
             participantList={worstParticipantsAll}
             tooltipType="menor nota"
