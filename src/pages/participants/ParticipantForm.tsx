@@ -165,11 +165,64 @@ export default function ParticipantForm() {
         fd.append('avatar', avatarFile)
       }
       if (isEdit && id) {
-        await pb.collection('participants').update(id, fd)
+        const updatedParticipant = await pb.collection('participants').update(id, fd)
+
+        // Sincronização automática com a conta de usuário (users) se houver user_id ou email correspondente
+        const targetUserId = updatedParticipant.user_id
+        const targetEmail = updatedParticipant.email
+
+        const userUpdateData: Record<string, any> = {
+          name: formData.name.trim(),
+          celular: formData.celular.trim(),
+        }
+        if (formData.birth_date) {
+          userUpdateData.birth_date = formData.birth_date.includes('T')
+            ? formData.birth_date
+            : `${formData.birth_date} 12:00:00.000Z`
+        }
+
+        try {
+          if (targetUserId) {
+            if (targetEmail) userUpdateData.email = targetEmail.trim()
+            await pb.collection('users').update(targetUserId, userUpdateData)
+          } else if (targetEmail) {
+            const matchedUser = await pb
+              .collection('users')
+              .getFirstListItem(`email = "${targetEmail.trim()}"`)
+            if (matchedUser?.id) {
+              await pb.collection('users').update(matchedUser.id, userUpdateData)
+              // Também vincular o user_id no participante para manter relação formal
+              await pb.collection('participants').update(id, { user_id: matchedUser.id })
+            }
+          }
+        } catch (syncErr) {
+          console.warn(
+            'Aviso: Não foi possível sincronizar automaticamente o registro de usuário:',
+            syncErr,
+          )
+        }
+
         navigate(`/participants/${id}`)
       } else {
         fd.append('educador_id', user?.id || '')
-        await pb.collection('participants').create(fd)
+        const createdParticipant = await pb.collection('participants').create(fd)
+
+        // Se já existir usuário com esse e-mail, vinculá-lo
+        if (formData.email) {
+          try {
+            const matchedUser = await pb
+              .collection('users')
+              .getFirstListItem(`email = "${formData.email.trim()}"`)
+            if (matchedUser?.id) {
+              await pb
+                .collection('participants')
+                .update(createdParticipant.id, { user_id: matchedUser.id })
+            }
+          } catch {
+            /* intentionally ignored */
+          }
+        }
+
         navigate('/participants')
       }
       toast({ description: 'Cliente salvo com sucesso.' })

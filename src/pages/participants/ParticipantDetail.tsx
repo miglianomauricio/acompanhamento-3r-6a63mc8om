@@ -181,7 +181,39 @@ export default function ParticipantDetail() {
         fd.append('avatar', avatarFile)
       }
 
-      await pb.collection('participants').update(id!, fd)
+      const updatedParticipant = await pb.collection('participants').update(id!, fd)
+
+      // Sincronização automática com a tabela users
+      const targetUserId = updatedParticipant.user_id
+      const targetEmail = updatedParticipant.email
+
+      const userUpdateData: Record<string, any> = {
+        name: formData.name.trim(),
+        celular: formData.celular.trim(),
+      }
+      if (formData.birth_date) {
+        userUpdateData.birth_date = formData.birth_date.includes('T')
+          ? formData.birth_date
+          : `${formData.birth_date} 12:00:00.000Z`
+      }
+
+      try {
+        if (targetUserId) {
+          if (targetEmail) userUpdateData.email = targetEmail.trim()
+          await pb.collection('users').update(targetUserId, userUpdateData)
+        } else if (targetEmail) {
+          const matchedUser = await pb
+            .collection('users')
+            .getFirstListItem(`email = "${targetEmail.trim()}"`)
+          if (matchedUser?.id) {
+            await pb.collection('users').update(matchedUser.id, userUpdateData)
+            await pb.collection('participants').update(id!, { user_id: matchedUser.id })
+          }
+        }
+      } catch (syncErr) {
+        console.warn('Aviso: Não foi possível sincronizar o usuário correspondente:', syncErr)
+      }
+
       toast({ description: 'Cadastro do cliente atualizado com sucesso.' })
       navigate('/participants')
     } catch (e) {

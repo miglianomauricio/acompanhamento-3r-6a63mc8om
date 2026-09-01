@@ -1,11 +1,16 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useParams, useNavigate, Navigate } from 'react-router-dom'
 import { useAuth } from '@/hooks/use-auth'
 import pb from '@/lib/pocketbase/client'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
 import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
+import { Badge } from '@/components/ui/badge'
+import { Checkbox } from '@/components/ui/checkbox'
+import { ScrollArea } from '@/components/ui/scroll-area'
 import {
   Select,
   SelectContent,
@@ -13,26 +18,81 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Save, ArrowLeft, Loader2, User } from 'lucide-react'
+import {
+  Save,
+  ArrowLeft,
+  Loader2,
+  User as UserIcon,
+  Upload,
+  KeyRound,
+  Mail,
+  ShieldCheck,
+  Building,
+  Target,
+  GraduationCap,
+  Sparkles,
+  Phone,
+  Calendar,
+  Send,
+  Power,
+} from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
-import { extractFieldErrors, type FieldErrors } from '@/lib/pocketbase/errors'
+import { extractFieldErrors, getErrorMessage, type FieldErrors } from '@/lib/pocketbase/errors'
+import { getPrograms } from '@/services/programs'
+import { isMetanoiaProgram } from '@/lib/program-utils'
+import { ProgramName } from '@/components/ProgramName'
+import {
+  deleteEducatorProgramsByEducator,
+  createEducatorProgram,
+} from '@/services/educator-programs'
 
 export default function UserDetail() {
   const { id } = useParams<{ id: string }>()
   const { user: currentUser } = useAuth()
   const navigate = useNavigate()
   const { toast } = useToast()
+  const fileInputRef = useRef<HTMLInputElement>(null)
 
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [targetUser, setTargetUser] = useState<any>(null)
-  const [formData, setFormData] = useState({
-    name: '',
-    celular: '',
-    birth_date: '',
-    role: 'educador',
-  })
+  const [participantRecord, setParticipantRecord] = useState<any>(null)
+  const [programs, setPrograms] = useState<any[]>([])
+  const [selectedEducatorPrograms, setSelectedEducatorPrograms] = useState<string[]>([])
+
+  // Avatar upload
+  const [avatarFile, setAvatarFile] = useState<File | null>(null)
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null)
+
+  // Status de ativação da conta
+  const [isActive, setIsActive] = useState<boolean>(true)
+  const [togglingActive, setTogglingActive] = useState(false)
+
+  // Redefinição de senha manual
+  const [newPassword, setNewPassword] = useState('')
+  const [newPasswordConfirm, setNewPasswordConfirm] = useState('')
+  const [changingPassword, setChangingPassword] = useState(false)
+  const [sendingResetEmail, setSendingResetEmail] = useState(false)
+
+  // Form states
+  const [role, setRole] = useState<'admin' | 'educador' | 'participante'>('educador')
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [celular, setCelular] = useState('')
+  const [birthDate, setBirthDate] = useState('')
+
+  // Campos específicos de Cliente / Participante
+  const [company, setCompany] = useState('')
+  const [clientRole, setClientRole] = useState('')
+  const [programId, setProgramId] = useState('')
+  const [team, setTeam] = useState('')
+  const [status, setStatus] = useState('ativo')
+  const [periodicityDays, setPeriodicityDays] = useState(15)
+  const [nextDate, setNextDate] = useState('')
+  const [goals, setGoals] = useState('')
+
+  const isAdmin = currentUser?.role === 'admin'
 
   useEffect(() => {
     if (!id) return
@@ -40,22 +100,76 @@ export default function UserDetail() {
       setLoading(false)
       return
     }
-    pb.collection('users')
-      .getOne(id)
-      .then((record) => {
-        setTargetUser(record)
-        setFormData({
-          name: record.name || '',
-          celular: record.celular || '',
-          birth_date: record.birth_date ? record.birth_date.split('T')[0] : '',
-          role: record.role || 'educador',
-        })
-      })
-      .catch(() => {
+
+    const loadUserData = async () => {
+      try {
+        const [userRecord, allProgs] = await Promise.all([
+          pb.collection('users').getOne(id),
+          getPrograms().then((progs) => progs.filter((p) => isMetanoiaProgram(p.name))),
+        ])
+
+        setTargetUser(userRecord)
+        setPrograms(allProgs)
+        setName(userRecord.name || '')
+        setEmail(userRecord.email || '')
+        setCelular(userRecord.celular || '')
+        setBirthDate(userRecord.birth_date ? userRecord.birth_date.split('T')[0] : '')
+        setRole(userRecord.role || 'educador')
+        setIsActive(userRecord.active !== false)
+
+        if (userRecord.avatar) {
+          setAvatarPreview(pb.files.getUrl(userRecord, userRecord.avatar))
+        }
+
+        // Se for educador, carregar educator_programs
+        if (userRecord.role === 'educador') {
+          const eduProgs = await pb.collection('educator_programs').getFullList({
+            filter: `educador_id = "${id}"`,
+          })
+          setSelectedEducatorPrograms(eduProgs.map((ep: any) => ep.program_id))
+        }
+
+        // Se for participante (ou mesmo educador/admin), verificar se existe registro de participante associado
+        let pRec: any = null
+        try {
+          pRec = await pb.collection('participants').getFirstListItem(`user_id = "${id}"`)
+        } catch (_) {
+          // Se não encontrou por user_id, tentar por email
+          if (userRecord.email) {
+            try {
+              pRec = await pb
+                .collection('participants')
+                .getFirstListItem(`email = "${userRecord.email}"`)
+            } catch {
+              /* intentionally ignored */
+            }
+          }
+        }
+
+        if (pRec) {
+          setParticipantRecord(pRec)
+          setCompany(pRec.company || '')
+          setClientRole(pRec.role || '')
+          setProgramId(pRec.program_id || '')
+          setTeam(pRec.team || '')
+          setStatus(pRec.status || 'ativo')
+          setPeriodicityDays(pRec.periodicity_days || 15)
+          setNextDate(pRec.next_date ? pRec.next_date.split('T')[0] : '')
+          setGoals(pRec.goals || '')
+          if (!avatarPreview && pRec.avatar) {
+            setAvatarPreview(pb.files.getUrl(pRec, pRec.avatar))
+          }
+        }
+      } catch (e) {
+        console.error(e)
         toast({ description: 'Usuário não encontrado.', variant: 'destructive' })
         navigate(currentUser?.role === 'admin' ? '/usuarios' : '/meu-perfil')
-      })
-      .finally(() => setLoading(false))
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    loadUserData()
   }, [id, currentUser?.role, currentUser?.id])
 
   if (currentUser && currentUser.role !== 'admin' && currentUser.id !== id) {
@@ -64,151 +178,727 @@ export default function UserDetail() {
 
   if (loading) {
     return (
-      <div className="flex justify-center py-12">
-        <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
+      <div className="flex justify-center py-16">
+        <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
       </div>
     )
   }
 
   if (!targetUser) return null
 
-  const isAdmin = currentUser?.role === 'admin'
+  const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    if (avatarPreview && avatarPreview.startsWith('blob:')) {
+      URL.revokeObjectURL(avatarPreview)
+    }
+    setAvatarFile(file)
+    setAvatarPreview(URL.createObjectURL(file))
+  }
 
+  const toggleEducatorProgram = (pId: string) => {
+    setSelectedEducatorPrograms((prev) =>
+      prev.includes(pId) ? prev.filter((item) => item !== pId) : [...prev, pId],
+    )
+    setFieldErrors((prev) => ({ ...prev, programs: '' }))
+  }
+
+  // Ação de Redefinir Senha por E-mail
+  const handleSendResetEmail = async () => {
+    if (!email.trim()) {
+      toast({ description: 'E-mail do usuário é obrigatório.', variant: 'destructive' })
+      return
+    }
+    setSendingResetEmail(true)
+    try {
+      await pb.collection('users').requestPasswordReset(email.trim())
+      toast({
+        title: 'E-mail enviado',
+        description: `Link de redefinição de senha enviado para ${email.trim()}.`,
+      })
+    } catch (err) {
+      console.error(err)
+      toast({
+        description: getErrorMessage(err) || 'Não foi possível enviar o e-mail de redefinição.',
+        variant: 'destructive',
+      })
+    } finally {
+      setSendingResetEmail(false)
+    }
+  }
+
+  // Ação de Alterar Senha Manualmente
+  const handleChangePassword = async () => {
+    if (!id) return
+    if (newPassword.length < 8) {
+      toast({
+        description: 'A nova senha deve ter no mínimo 8 caracteres.',
+        variant: 'destructive',
+      })
+      return
+    }
+    if (newPassword !== newPasswordConfirm) {
+      toast({ description: 'As senhas digitadas não coincidem.', variant: 'destructive' })
+      return
+    }
+
+    setChangingPassword(true)
+    try {
+      await pb.collection('users').update(id, {
+        password: newPassword,
+        passwordConfirm: newPasswordConfirm,
+      })
+      toast({ description: 'Senha atualizada com sucesso!' })
+      setNewPassword('')
+      setNewPasswordConfirm('')
+    } catch (err) {
+      console.error(err)
+      toast({
+        description: getErrorMessage(err) || 'Erro ao alterar a senha.',
+        variant: 'destructive',
+      })
+    } finally {
+      setChangingPassword(false)
+    }
+  }
+
+  // Ação de Ativar / Desativar acesso
+  const handleToggleActive = async (newVal: boolean) => {
+    if (!id) return
+    setTogglingActive(true)
+    try {
+      await pb.collection('users').update(id, { active: newVal })
+      setIsActive(newVal)
+      toast({
+        description: newVal
+          ? 'Acesso do usuário ativado com sucesso.'
+          : 'Acesso do usuário desativado.',
+      })
+    } catch (err) {
+      console.error(err)
+      toast({
+        description: getErrorMessage(err) || 'Erro ao alterar status de acesso.',
+        variant: 'destructive',
+      })
+    } finally {
+      setTogglingActive(false)
+    }
+  }
+
+  // Salvar formulário principal
   const handleSave = async () => {
     if (!id) return
     setFieldErrors({})
+
+    if (!name.trim()) {
+      return setFieldErrors({ name: 'Nome é obrigatório.' })
+    }
+    if (!email.trim()) {
+      return setFieldErrors({ email: 'E-mail é obrigatório.' })
+    }
+    if (role === 'educador' && selectedEducatorPrograms.length === 0) {
+      return setFieldErrors({ programs: 'Selecione pelo menos um programa para o educador.' })
+    }
+    if (role === 'participante' && !programId) {
+      return setFieldErrors({ program_id: 'Selecione um programa para o cliente.' })
+    }
+
     setSaving(true)
     try {
-      const data: Record<string, any> = {
-        name: formData.name,
-        celular: formData.celular,
-        birth_date: formData.birth_date
-          ? formData.birth_date.includes('T')
-            ? formData.birth_date
-            : `${formData.birth_date} 12:00:00.000Z`
-          : '',
+      const formattedBirthDate = birthDate
+        ? birthDate.includes('T')
+          ? birthDate
+          : `${birthDate} 12:00:00.000Z`
+        : ''
+
+      // 1. Atualizar registro do usuário
+      const userPayload: Record<string, any> = {
+        name: name.trim(),
+        email: email.trim(),
+        celular: celular.trim(),
+        birth_date: formattedBirthDate,
+        active: isActive,
       }
-      if (isAdmin) data.role = formData.role
-      await pb.collection('users').update(id, data)
-      toast({ description: 'Usuário atualizado com sucesso.' })
+      if (isAdmin) {
+        userPayload.role = role
+      }
+
+      // Se houver arquivo de foto, atualizar no user
+      if (avatarFile) {
+        const userFd = new FormData()
+        Object.entries(userPayload).forEach(([k, v]) => userFd.append(k, String(v)))
+        userFd.append('avatar', avatarFile)
+        await pb.collection('users').update(id, userFd)
+      } else {
+        await pb.collection('users').update(id, userPayload)
+      }
+
+      // 2. Se for educador, atualizar programas vinculados
+      if (role === 'educador') {
+        await deleteEducatorProgramsByEducator(id)
+        if (selectedEducatorPrograms.length > 0) {
+          await Promise.all(selectedEducatorPrograms.map((pId) => createEducatorProgram(id, pId)))
+        }
+      }
+
+      // 3. Se for participante (cliente) ou se já existia ficha de participante vinculada
+      if (role === 'participante') {
+        const participantFd = new FormData()
+        participantFd.append('name', name.trim())
+        participantFd.append('email', email.trim())
+        participantFd.append('celular', celular.trim())
+        participantFd.append('birth_date', formattedBirthDate)
+        participantFd.append('company', company.trim())
+        participantFd.append('role', clientRole.trim())
+        participantFd.append('program_id', programId)
+        participantFd.append('team', team.trim())
+        participantFd.append('status', status || 'ativo')
+        participantFd.append('periodicity_days', String(periodicityDays || 15))
+        if (nextDate) {
+          participantFd.append(
+            'next_date',
+            nextDate.includes('T') ? nextDate : `${nextDate} 12:00:00.000Z`,
+          )
+        } else {
+          participantFd.append('next_date', '')
+        }
+        participantFd.append('goals', goals.trim())
+        participantFd.append('user_id', id)
+        if (avatarFile) {
+          participantFd.append('avatar', avatarFile)
+        }
+
+        if (participantRecord?.id) {
+          const updatedP = await pb
+            .collection('participants')
+            .update(participantRecord.id, participantFd)
+          setParticipantRecord(updatedP)
+        } else {
+          participantFd.append('educador_id', currentUser?.id || '')
+          const newP = await pb.collection('participants').create(participantFd)
+          setParticipantRecord(newP)
+        }
+      } else if (participantRecord?.id) {
+        // Se mudou de participante para outro perfil, manter sincronizado o nome, email, celular
+        const syncFd = new FormData()
+        syncFd.append('name', name.trim())
+        syncFd.append('email', email.trim())
+        syncFd.append('celular', celular.trim())
+        syncFd.append('birth_date', formattedBirthDate)
+        if (avatarFile) {
+          syncFd.append('avatar', avatarFile)
+        }
+        await pb.collection('participants').update(participantRecord.id, syncFd)
+      }
+
+      toast({ description: 'Dados do usuário atualizados com sucesso!' })
       setTargetUser((prev: any) => ({
         ...prev,
-        name: formData.name,
-        celular: formData.celular,
-        role: formData.role,
+        name: name.trim(),
+        email: email.trim(),
+        celular: celular.trim(),
+        role,
+        active: isActive,
       }))
     } catch (err) {
+      console.error(err)
       const errors = extractFieldErrors(err)
       if (Object.keys(errors).length > 0) setFieldErrors(errors)
-      else toast({ description: 'Erro ao atualizar usuário.', variant: 'destructive' })
+      else
+        toast({
+          description: getErrorMessage(err) || 'Erro ao salvar alterações.',
+          variant: 'destructive',
+        })
     } finally {
       setSaving(false)
     }
   }
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6">
-      <div className="flex items-center gap-4">
-        <Button variant="ghost" size="icon" onClick={() => navigate('/usuarios')}>
-          <ArrowLeft className="w-5 h-5" />
-        </Button>
-        <h1 className="text-2xl font-serif font-bold">Detalhes do Usuário</h1>
+    <div className="max-w-4xl mx-auto space-y-6 pb-16">
+      {/* Top Header */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <Button variant="ghost" size="icon" onClick={() => navigate('/usuarios')}>
+            <ArrowLeft className="w-5 h-5" />
+          </Button>
+          <div>
+            <div className="flex items-center gap-3">
+              <h1 className="text-2xl sm:text-3xl font-serif font-bold text-gray-900">
+                {name || 'Detalhes do Usuário'}
+              </h1>
+              <Badge
+                variant="secondary"
+                className={
+                  isActive
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : 'bg-red-50 text-red-700 border-red-200'
+                }
+              >
+                {isActive ? 'Ativo' : 'Inativo'}
+              </Badge>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              {isAdmin ? 'Gerenciamento completo de perfil, jornada e credenciais' : 'Meu Perfil'}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={() => navigate('/usuarios')} disabled={saving}>
+            Cancelar
+          </Button>
+          <Button
+            onClick={handleSave}
+            disabled={saving}
+            className="bg-primary hover:bg-primary/90 font-semibold shadow"
+          >
+            {saving ? (
+              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+            ) : (
+              <Save className="w-4 h-4 mr-2" />
+            )}
+            Salvar Alterações
+          </Button>
+        </div>
       </div>
 
+      {/* Card 1: Informações Principais e Foto */}
       <Card>
-        <CardHeader>
+        <CardHeader className="pb-3 border-b">
           <CardTitle className="text-lg flex items-center gap-2">
-            <User className="w-5 h-5" /> Dados do Usuário
+            <UserIcon className="w-5 h-5 text-primary" /> Informações Pessoais & Contato
           </CardTitle>
+          <CardDescription>
+            Identificação básica, dados de contato e atribuição de papel.
+          </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="flex items-center gap-4">
-            <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-xl overflow-hidden">
-              {targetUser?.avatar ? (
+        <CardContent className="space-y-5 pt-5">
+          <div className="space-y-2">
+            <Label>Foto de Perfil</Label>
+            <div className="flex items-center gap-4">
+              {avatarPreview ? (
                 <img
-                  src={pb.files.getUrl(targetUser, targetUser.avatar)}
-                  alt=""
-                  className="w-full h-full object-cover"
+                  src={avatarPreview}
+                  alt="Avatar"
+                  className="w-20 h-20 rounded-full object-cover border-2 border-stone-200 shadow-sm"
                 />
               ) : (
-                targetUser?.name?.charAt(0) || 'U'
+                <div className="w-20 h-20 rounded-full bg-stone-100 flex items-center justify-center text-stone-400 text-2xl font-bold border border-stone-200">
+                  {name ? name.charAt(0).toUpperCase() : 'U'}
+                </div>
               )}
+              <input
+                type="file"
+                accept="image/*"
+                ref={fileInputRef}
+                onChange={handleAvatarChange}
+                className="hidden"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <Upload className="w-4 h-4 mr-2" />
+                {avatarPreview ? 'Trocar foto' : 'Adicionar foto'}
+              </Button>
             </div>
+            {fieldErrors.avatar && <p className="text-sm text-red-500">{fieldErrors.avatar}</p>}
           </div>
-          <div className="space-y-2">
-            <Label>Nome</Label>
-            <Input
-              value={formData.name}
-              onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
-              placeholder="Nome completo"
-            />
-            {fieldErrors.name && <p className="text-sm text-red-500">{fieldErrors.name}</p>}
-          </div>
+
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label>Celular</Label>
+              <Label>Nome Completo *</Label>
               <Input
-                value={formData.celular}
-                onChange={(e) => setFormData((prev) => ({ ...prev, celular: e.target.value }))}
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value)
+                  setFieldErrors((prev) => ({ ...prev, name: '' }))
+                }}
+                placeholder="Nome completo"
+              />
+              {fieldErrors.name && <p className="text-sm text-red-500">{fieldErrors.name}</p>}
+            </div>
+
+            <div className="space-y-2">
+              <Label className="flex items-center gap-1.5">
+                <Mail className="w-3.5 h-3.5 text-muted-foreground" /> E-mail de Acesso *
+              </Label>
+              <Input
+                type="email"
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value)
+                  setFieldErrors((prev) => ({ ...prev, email: '' }))
+                }}
+                placeholder="usuario@exemplo.com"
+              />
+              {fieldErrors.email && <p className="text-sm text-red-500">{fieldErrors.email}</p>}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="space-y-2">
+              <Label className="flex items-center gap-1.5">
+                <Phone className="w-3.5 h-3.5 text-muted-foreground" /> Celular / WhatsApp
+              </Label>
+              <Input
+                type="tel"
+                value={celular}
+                onChange={(e) => {
+                  setCelular(e.target.value)
+                  setFieldErrors((prev) => ({ ...prev, celular: '' }))
+                }}
                 placeholder="(00) 00000-0000"
               />
               {fieldErrors.celular && <p className="text-sm text-red-500">{fieldErrors.celular}</p>}
             </div>
+
             <div className="space-y-2">
-              <Label>Data de Nascimento</Label>
+              <Label className="flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 text-muted-foreground" /> Data de Nascimento
+              </Label>
               <Input
                 type="date"
-                value={formData.birth_date}
-                onChange={(e) => setFormData((prev) => ({ ...prev, birth_date: e.target.value }))}
+                value={birthDate}
+                onChange={(e) => {
+                  setBirthDate(e.target.value)
+                  setFieldErrors((prev) => ({ ...prev, birth_date: '' }))
+                }}
               />
               {fieldErrors.birth_date && (
                 <p className="text-sm text-red-500">{fieldErrors.birth_date}</p>
               )}
             </div>
-          </div>
-          <div className="space-y-2">
-            <Label>E-mail</Label>
-            <Input
-              type="email"
-              value={targetUser?.email || ''}
-              disabled
-              className="bg-muted cursor-not-allowed"
-            />
-          </div>
-          {isAdmin && (
-            <div className="space-y-2">
-              <Label>Função</Label>
-              <Select
-                value={formData.role}
-                onValueChange={(value) => setFormData((prev) => ({ ...prev, role: value }))}
-              >
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="educador">Educador</SelectItem>
-                  <SelectItem value="participante">Cliente</SelectItem>
-                  <SelectItem value="admin">Admin</SelectItem>
-                </SelectContent>
-              </Select>
-              {fieldErrors.role && <p className="text-sm text-red-500">{fieldErrors.role}</p>}
-            </div>
-          )}
-          <div className="flex justify-end gap-3 pt-2">
-            <Button variant="outline" onClick={() => navigate('/usuarios')}>
-              Cancelar
-            </Button>
-            <Button onClick={handleSave} disabled={saving}>
-              {saving ? (
-                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-              ) : (
-                <Save className="w-4 h-4 mr-2" />
-              )}
-              Salvar
-            </Button>
+
+            {isAdmin && (
+              <div className="space-y-2">
+                <Label className="flex items-center gap-1.5">
+                  <ShieldCheck className="w-3.5 h-3.5 text-primary" /> Perfil de Acesso (Função) *
+                </Label>
+                <Select
+                  value={role}
+                  onValueChange={(val: 'admin' | 'educador' | 'participante') => {
+                    setRole(val)
+                    setFieldErrors({})
+                  }}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="participante">Cliente</SelectItem>
+                    <SelectItem value="educador">Educador</SelectItem>
+                    <SelectItem value="admin">Administrador</SelectItem>
+                  </SelectContent>
+                </Select>
+                {fieldErrors.role && <p className="text-sm text-red-500">{fieldErrors.role}</p>}
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>
+
+      {/* SE FOR EDUCADOR: Gestão dos Múltiplos Programas Vinculados */}
+      {role === 'educador' && (
+        <Card>
+          <CardHeader className="pb-3 border-b">
+            <CardTitle className="text-lg flex items-center gap-2">
+              <GraduationCap className="w-5 h-5 text-primary" /> Programas Vinculados ao Educador
+            </CardTitle>
+            <CardDescription>
+              Marque os programas que este educador terá autorização para gerenciar participantes e
+              registrar encontros.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="pt-5 space-y-3">
+            <ScrollArea className="h-[220px] rounded-md border p-4">
+              <div className="space-y-3">
+                {programs.map((prog) => (
+                  <div key={prog.id} className="flex items-center space-x-3">
+                    <Checkbox
+                      id={`prog-${prog.id}`}
+                      checked={selectedEducatorPrograms.includes(prog.id)}
+                      onCheckedChange={() => toggleEducatorProgram(prog.id)}
+                    />
+                    <Label htmlFor={`prog-${prog.id}`} className="cursor-pointer font-normal">
+                      <ProgramName name={prog.name} />
+                    </Label>
+                  </div>
+                ))}
+                {programs.length === 0 && (
+                  <p className="text-sm text-muted-foreground">Nenhum programa cadastrado.</p>
+                )}
+              </div>
+            </ScrollArea>
+            {fieldErrors.programs && (
+              <p className="text-sm text-red-500 mt-1">{fieldErrors.programs}</p>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
+      {/* SE FOR CLIENTE (PARTICIPANTE): Formulário Completo da Jornada */}
+      {role === 'participante' && (
+        <>
+          {/* Card: Empresa e Programa */}
+          <Card>
+            <CardHeader className="pb-3 border-b">
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Building className="w-5 h-5 text-primary" /> Informações Profissionais & Programa
+              </CardTitle>
+              <CardDescription>
+                Empresa, cargo, equipe e programa Metanoia vinculado ao cliente.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4 pt-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Empresa</Label>
+                  <Input
+                    value={company}
+                    onChange={(e) => setCompany(e.target.value)}
+                    placeholder="Nome da empresa"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Cargo / Função</Label>
+                  <Input
+                    value={clientRole}
+                    onChange={(e) => setClientRole(e.target.value)}
+                    placeholder="Cargo ou função na organização"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label>Programa Metanoia *</Label>
+                  <Select
+                    value={programId}
+                    onValueChange={(v) => {
+                      setProgramId(v)
+                      setFieldErrors((prev) => ({ ...prev, program_id: '' }))
+                    }}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Selecione um programa" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {programs.map((p) => (
+                        <SelectItem key={p.id} value={p.id}>
+                          <ProgramName name={p.name} />
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {fieldErrors.program_id && (
+                    <p className="text-sm text-red-500">{fieldErrors.program_id}</p>
+                  )}
+                </div>
+                <div className="space-y-2">
+                  <Label>Equipe / Unidade</Label>
+                  <Input
+                    value={team}
+                    onChange={(e) => setTeam(e.target.value)}
+                    placeholder="Nome da equipe, filial ou unidade"
+                  />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Card: Parâmetros da Jornada */}
+          <Card>
+            <CardHeader className="pb-3 border-b">
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Target className="w-5 h-5 text-primary" /> Parâmetros da Jornada & Objetivos
+              </CardTitle>
+              <CardDescription>
+                Status da jornada, periodicidade dos encontros e objetivos de desenvolvimento.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4 pt-5">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div className="space-y-2">
+                  <Label>Status</Label>
+                  <Select value={status} onValueChange={(v) => setStatus(v)}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="ativo">Ativo</SelectItem>
+                      <SelectItem value="concluido">Concluído</SelectItem>
+                      <SelectItem value="pausado">Pausado</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>Periodicidade (dias)</Label>
+                  <Input
+                    type="number"
+                    value={periodicityDays}
+                    onChange={(e) => setPeriodicityDays(Number(e.target.value))}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Próxima Data Prevista</Label>
+                  <Input
+                    type="date"
+                    value={nextDate}
+                    onChange={(e) => setNextDate(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label>Objetivos da Jornada</Label>
+                <Textarea
+                  rows={4}
+                  value={goals}
+                  onChange={(e) => setGoals(e.target.value)}
+                  placeholder="Descreva as metas de desenvolvimento, prioridades estratégicas e focos de evolução..."
+                />
+              </div>
+            </CardContent>
+          </Card>
+        </>
+      )}
+
+      {/* Card: Gestão de Acesso, Senha e Ativação */}
+      <Card>
+        <CardHeader className="pb-3 border-b">
+          <CardTitle className="text-lg flex items-center gap-2">
+            <KeyRound className="w-5 h-5 text-primary" /> Gestão de Acesso & Segurança
+          </CardTitle>
+          <CardDescription>
+            Controle de ativação da conta e redefinição de senha do usuário.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6 pt-5">
+          {/* Ativação / Desativação da Conta */}
+          {isAdmin && (
+            <div className="flex items-center justify-between p-4 rounded-lg border bg-stone-50/70">
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-2">
+                  <Power className={`w-4 h-4 ${isActive ? 'text-emerald-600' : 'text-red-500'}`} />
+                  <span className="font-semibold text-sm text-foreground">
+                    Status de Acesso do Usuário
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {isActive
+                    ? 'O usuário está com acesso liberado e pode realizar login normalmente.'
+                    : 'O acesso deste usuário está desativado. Ele não conseguirá autenticar no sistema.'}
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                <Switch
+                  checked={isActive}
+                  onCheckedChange={handleToggleActive}
+                  disabled={togglingActive}
+                />
+                <span className="text-sm font-medium w-16 text-right">
+                  {isActive ? 'Ativo' : 'Inativo'}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Redefinição de Senha */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
+            {/* Bloco 1: Enviar link por e-mail */}
+            <div className="p-4 rounded-lg border bg-stone-50/40 space-y-3 flex flex-col justify-between">
+              <div className="space-y-1">
+                <h4 className="font-semibold text-sm flex items-center gap-1.5">
+                  <Mail className="w-4 h-4 text-primary" /> Enviar Link de Recuperação
+                </h4>
+                <p className="text-xs text-muted-foreground">
+                  Envia um e-mail com instruções para o usuário redefinir a própria senha com
+                  segurança.
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleSendResetEmail}
+                disabled={sendingResetEmail}
+                className="w-full"
+              >
+                {sendingResetEmail ? (
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                ) : (
+                  <Send className="w-4 h-4 mr-2" />
+                )}
+                Enviar e-mail de redefinição
+              </Button>
+            </div>
+
+            {/* Bloco 2: Definir nova senha manualmente */}
+            <div className="p-4 rounded-lg border bg-stone-50/40 space-y-3">
+              <div className="space-y-1">
+                <h4 className="font-semibold text-sm flex items-center gap-1.5">
+                  <KeyRound className="w-4 h-4 text-primary" /> Definir Nova Senha Manualmente
+                </h4>
+                <p className="text-xs text-muted-foreground">
+                  Defina imediatamente uma nova senha de acesso para o usuário (mínimo 8 dígitos).
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <Input
+                  type="password"
+                  placeholder="Nova senha (min. 8 caracteres)"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                />
+                <Input
+                  type="password"
+                  placeholder="Confirmar nova senha"
+                  value={newPasswordConfirm}
+                  onChange={(e) => setNewPasswordConfirm(e.target.value)}
+                />
+              </div>
+
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={handleChangePassword}
+                disabled={changingPassword || !newPassword}
+                className="w-full"
+              >
+                {changingPassword ? (
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                ) : (
+                  <Sparkles className="w-4 h-4 mr-2" />
+                )}
+                Atualizar Senha
+              </Button>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Bottom Actions */}
+      <div className="flex items-center justify-between pt-4 border-t">
+        <Button variant="outline" onClick={() => navigate('/usuarios')} disabled={saving}>
+          <ArrowLeft className="w-4 h-4 mr-2" /> Voltar para a lista
+        </Button>
+        <Button
+          onClick={handleSave}
+          disabled={saving}
+          className="bg-primary hover:bg-primary/90 px-8 font-semibold shadow"
+        >
+          {saving ? (
+            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+          ) : (
+            <Save className="w-4 h-4 mr-2" />
+          )}
+          Salvar Alterações
+        </Button>
+      </div>
     </div>
   )
 }

@@ -142,8 +142,20 @@ export function UpcomingBirthdays({ participants, users, loading }: UpcomingBirt
     const today = new Date()
     const people: BirthdayPerson[] = []
 
-    // 1. Process participants
+    // Conjunto para mapear e-mails e user_ids de participantes cadastrados
+    // para evitar que apareça como usuário e como participante ao mesmo tempo
+    const registeredClientEmails = new Set<string>()
+    const registeredClientUserIds = new Set<string>()
+
+    // 1. Process participants (prioridade máxima para dados de programa e empresa)
     participants.forEach((p) => {
+      if (p.email) {
+        registeredClientEmails.add(p.email.trim().toLowerCase())
+      }
+      if (p.user_id) {
+        registeredClientUserIds.add(p.user_id)
+      }
+
       if (p.birth_date) {
         people.push({
           id: p.id,
@@ -161,8 +173,22 @@ export function UpcomingBirthdays({ participants, users, loading }: UpcomingBirt
       }
     })
 
-    // 2. Process users (educadores, admin, líderes)
+    // 2. Process users (educadores, admin, outros usuários que não sejam duplicatas de participantes)
     users.forEach((u) => {
+      const uEmail = u.email ? u.email.trim().toLowerCase() : ''
+      const isAlreadyClient =
+        (uEmail && registeredClientEmails.has(uEmail)) ||
+        registeredClientUserIds.has(u.id) ||
+        (u.role === 'participante' &&
+          participants.some(
+            (p) => p.user_id === u.id || (p.email && p.email.trim().toLowerCase() === uEmail),
+          ))
+
+      // Se já existir como participante/cliente, priorizamos o registro de participante
+      if (isAlreadyClient) {
+        return
+      }
+
       if (u.birth_date) {
         people.push({
           id: u.id,
