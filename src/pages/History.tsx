@@ -26,6 +26,10 @@ import {
   Search,
   ArrowUpRight,
   ArrowRightCircle,
+  Sparkles,
+  Heart,
+  Target,
+  Building2,
 } from 'lucide-react'
 import { getPrograms } from '@/services/programs'
 import { isMetanoiaProgram, isAltaPotenciaProgram } from '@/lib/program-utils'
@@ -35,8 +39,10 @@ import { AltaPotenciaSpeedometer } from '@/components/AltaPotenciaSpeedometer'
 import { format } from 'date-fns'
 
 interface ConversationItem {
+  type: 'conversation'
   id: string
   date: string | null
+  created: string
   duration?: number
   format?: string
   synthesis?: string
@@ -47,6 +53,23 @@ interface ConversationItem {
   continuidade?: string
 }
 
+interface DiscoveryItem {
+  type: 'discovery'
+  id: string
+  date: string | null
+  created: string
+  personal_history?: string
+  company_name?: string
+  company_business?: string
+  company_challenge?: string
+  personal_challenge?: string
+  indispensable?: string
+  desires?: string
+  health_restrictions?: string
+}
+
+type TimelineItem = ConversationItem | DiscoveryItem
+
 interface ParticipantHistory {
   id: string
   name: string
@@ -56,7 +79,10 @@ interface ParticipantHistory {
   avatarUrl: string | null
   status: string
   conversations: ConversationItem[]
+  discoveries: DiscoveryItem[]
+  timeline: TimelineItem[]
   totalConversations: number
+  totalDiscoveries: number
   latestScore: number | null
   avgScore: number | null
 }
@@ -102,13 +128,22 @@ export default function History() {
         sort: 'name',
       })
 
-      // Buscar conversas de todos os participantes do programa (ordenadas por data descendente)
+      // Buscar conversas e descobertas de todos os participantes do programa
       const enriched: ParticipantHistory[] = await Promise.all(
         parts.map(async (p) => {
-          const convs = await pb.collection('conversations').getFullList({
-            filter: `participant_id = "${p.id}"`,
-            sort: '-date,-created',
-          })
+          const [convs, discList] = await Promise.all([
+            pb.collection('conversations').getFullList({
+              filter: `participant_id = "${p.id}"`,
+              sort: '-date,-created',
+            }),
+            pb
+              .collection('discoveries')
+              .getFullList({
+                filter: `participant_id = "${p.id}"`,
+                sort: '-created',
+              })
+              .catch(() => []),
+          ])
 
           const validScores = convs
             .map((c) => c.self_perception_index)
@@ -121,6 +156,45 @@ export default function History() {
 
           const latestScore = convs[0]?.self_perception_index ?? null
 
+          const mappedConvs: ConversationItem[] = convs.map((c) => ({
+            type: 'conversation' as const,
+            id: c.id,
+            date: c.date || null,
+            created: c.created,
+            duration: c.duration,
+            format: c.format,
+            synthesis: c.synthesis || '',
+            realizacoes: c.realizacoes || '',
+            resultados: c.resultados || '',
+            self_perception_index: c.self_perception_index ?? null,
+            realizacao: c.realizacao || '',
+            continuidade: c.continuidade || '',
+          }))
+
+          const mappedDiscoveries: DiscoveryItem[] = discList.map((d: any) => ({
+            type: 'discovery' as const,
+            id: d.id,
+            date: d.created ? d.created.split(' ')[0] : null,
+            created: d.created,
+            personal_history: d.personal_history || '',
+            company_name: d.company_name || '',
+            company_business: d.company_business || '',
+            company_challenge: d.company_challenge || '',
+            personal_challenge: d.personal_challenge || '',
+            indispensable: d.indispensable || '',
+            desires: d.desires || '',
+            health_restrictions: d.health_restrictions || '',
+          }))
+
+          // Unificar timeline ordenada pela data do evento (mais recente primeiro)
+          const unifiedTimeline: TimelineItem[] = [...mappedConvs, ...mappedDiscoveries].sort(
+            (a, b) => {
+              const dateA = a.date || a.created || ''
+              const dateB = b.date || b.created || ''
+              return new Date(dateB).getTime() - new Date(dateA).getTime()
+            },
+          )
+
           return {
             id: p.id,
             name: p.name,
@@ -129,19 +203,11 @@ export default function History() {
             status: p.status || 'ativo',
             educador: p.expand?.educador_id?.name || 'Sem educador',
             avatarUrl: p.avatar ? pb.files.getUrl(p, p.avatar) : null,
-            conversations: convs.map((c) => ({
-              id: c.id,
-              date: c.date || null,
-              duration: c.duration,
-              format: c.format,
-              synthesis: c.synthesis || '',
-              realizacoes: c.realizacoes || '',
-              resultados: c.resultados || '',
-              self_perception_index: c.self_perception_index ?? null,
-              realizacao: c.realizacao || '',
-              continuidade: c.continuidade || '',
-            })),
-            totalConversations: convs.length,
+            conversations: mappedConvs,
+            discoveries: mappedDiscoveries,
+            timeline: unifiedTimeline,
+            totalConversations: mappedConvs.length,
+            totalDiscoveries: mappedDiscoveries.length,
             latestScore,
             avgScore,
           }
@@ -167,6 +233,7 @@ export default function History() {
   }, [selectedProgram])
 
   useRealtime('conversations', () => loadData(), !!selectedProgram)
+  useRealtime('discoveries', () => loadData(), !!selectedProgram)
   useRealtime('participants', () => loadData(), !!selectedProgram)
 
   const currentProgramObj = programs.find((p) => p.id === selectedProgram)
@@ -420,11 +487,20 @@ export default function History() {
 
                   {/* Summary Indicators & Expand Toggle */}
                   <div className="flex items-center justify-between md:justify-end gap-4 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-stone-100">
-                    <div className="flex items-center gap-3 text-xs">
+                    <div className="flex items-center gap-2 text-xs flex-wrap">
                       <div className="px-2.5 py-1 rounded-md bg-stone-100 text-stone-700 font-medium">
                         {p.totalConversations}{' '}
                         {p.totalConversations === 1 ? 'conversa' : 'conversas'}
                       </div>
+                      {p.totalDiscoveries > 0 && (
+                        <div className="px-2.5 py-1 rounded-md bg-metanoia-orange-50 text-metanoia-orange-800 border border-metanoia-orange-200 font-medium flex items-center gap-1">
+                          <Sparkles className="w-3 h-3 text-metanoia-orange-500" />
+                          <span>
+                            {p.totalDiscoveries}{' '}
+                            {p.totalDiscoveries === 1 ? 'descoberta' : 'descobertas'}
+                          </span>
+                        </div>
+                      )}
                       {p.avgScore != null && (
                         <div className="flex items-center gap-1 px-2.5 py-1 rounded-md bg-metanoia-green-50 text-metanoia-green-800 border border-metanoia-green-200 font-medium">
                           <span>Média:</span>
@@ -448,28 +524,187 @@ export default function History() {
                   </div>
                 </div>
 
-                {/* Timeline Body (Organized from newest to oldest) */}
+                {/* Timeline Body (Organized from newest to oldest: Conversations + Discoveries) */}
                 {isExpanded && (
                   <CardContent className="p-5 sm:p-6 bg-stone-50/40">
-                    {!hasConversations ? (
+                    {p.timeline.length === 0 ? (
                       <div className="text-center py-8 text-muted-foreground bg-white border rounded-lg border-dashed">
                         <BookOpen className="w-8 h-8 mx-auto text-stone-300 mb-2" />
                         <p className="text-sm font-medium text-stone-600">
-                          Nenhuma conversa registrada para {p.name}.
+                          Nenhum registro encontrado para {p.name}.
                         </p>
                         <p className="text-xs text-stone-400 mt-0.5">
-                          As conversas adicionadas aparecerão aqui em ordem cronológica.
+                          As conversas e descobertas adicionadas aparecerão aqui em ordem
+                          cronológica.
                         </p>
                       </div>
                     ) : (
                       <div className="relative pl-4 sm:pl-6 space-y-6 before:absolute before:left-2 sm:before:left-3 before:top-3 before:bottom-3 before:w-0.5 before:bg-stone-300">
-                        {p.conversations.map((conv, index) => {
-                          const convDateFormatted = conv.date
-                            ? format(new Date(conv.date), 'dd/MM/yyyy')
-                            : 'Data não definida'
+                        {p.timeline.map((item, index) => {
+                          const itemDateFormatted = item.date
+                            ? format(new Date(item.date), 'dd/MM/yyyy')
+                            : item.created
+                              ? format(new Date(item.created), 'dd/MM/yyyy')
+                              : 'Data não definida'
 
+                          if (item.type === 'discovery') {
+                            const disc = item as DiscoveryItem
+                            return (
+                              <div key={`disc-${disc.id}`} className="relative group">
+                                {/* Timeline bullet dot */}
+                                <div
+                                  className={`absolute -left-4 sm:-left-6 top-4 w-3.5 h-3.5 rounded-full border-2 border-white shadow-xs bg-metanoia-orange-500 ${
+                                    index === 0 ? 'ring-2 ring-metanoia-orange-300' : ''
+                                  }`}
+                                />
+
+                                <Card className="bg-white border-metanoia-orange-200/90 shadow-2xs hover:shadow-sm transition-all overflow-hidden">
+                                  {/* Header: Date, Badge Descobertas */}
+                                  <CardHeader className="bg-metanoia-orange-50/70 border-b border-metanoia-orange-100 py-3 px-4 sm:px-5">
+                                    <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+                                      <div className="flex items-center gap-2.5 flex-wrap">
+                                        <div className="flex items-center gap-1.5 font-serif font-bold text-stone-900 text-base">
+                                          <Calendar className="w-4 h-4 text-metanoia-orange-600" />
+                                          <span>{itemDateFormatted}</span>
+                                        </div>
+                                        {index === 0 && (
+                                          <Badge
+                                            variant="outline"
+                                            className="text-[10px] font-semibold bg-metanoia-orange-100 text-metanoia-orange-800 border-metanoia-orange-300 px-1.5 py-0"
+                                          >
+                                            Mais recente
+                                          </Badge>
+                                        )}
+                                        <Badge
+                                          variant="secondary"
+                                          className="text-xs bg-metanoia-orange-100 text-metanoia-orange-800 border border-metanoia-orange-200 flex items-center gap-1 font-semibold"
+                                        >
+                                          <Sparkles className="w-3 h-3 text-metanoia-orange-600" />
+                                          Descobertas
+                                        </Badge>
+                                      </div>
+                                    </div>
+                                  </CardHeader>
+
+                                  <CardContent className="p-4 sm:p-5 space-y-4">
+                                    {/* Histórico Pessoal */}
+                                    {disc.personal_history && (
+                                      <div className="p-3.5 bg-stone-50/80 rounded-lg border border-stone-200/80 space-y-1">
+                                        <div className="flex items-center gap-1.5 text-stone-900 font-semibold text-xs sm:text-sm">
+                                          <User className="w-4 h-4 text-primary shrink-0" />
+                                          <span>Histórico Pessoal</span>
+                                        </div>
+                                        <p className="text-xs sm:text-sm text-stone-700 whitespace-pre-wrap leading-relaxed">
+                                          {disc.personal_history}
+                                        </p>
+                                      </div>
+                                    )}
+
+                                    {/* Empresa & Negócio */}
+                                    {(disc.company_name ||
+                                      disc.company_business ||
+                                      disc.company_challenge) && (
+                                      <div className="p-3.5 bg-stone-50/80 rounded-lg border border-stone-200/80 space-y-2">
+                                        <div className="flex items-center gap-1.5 text-stone-900 font-semibold text-xs sm:text-sm">
+                                          <Building2 className="w-4 h-4 text-primary shrink-0" />
+                                          <span>Contexto da Empresa</span>
+                                        </div>
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs sm:text-sm">
+                                          {disc.company_name && (
+                                            <div>
+                                              <span className="font-semibold text-stone-700 block">
+                                                Empresa:
+                                              </span>
+                                              <span className="text-stone-600">
+                                                {disc.company_name}
+                                              </span>
+                                            </div>
+                                          )}
+                                          {disc.company_business && (
+                                            <div>
+                                              <span className="font-semibold text-stone-700 block">
+                                                Negócio da empresa:
+                                              </span>
+                                              <span className="text-stone-600">
+                                                {disc.company_business}
+                                              </span>
+                                            </div>
+                                          )}
+                                        </div>
+                                        {disc.company_challenge && (
+                                          <div className="pt-1 text-xs sm:text-sm">
+                                            <span className="font-semibold text-stone-700 block">
+                                              Desafio da empresa:
+                                            </span>
+                                            <p className="text-stone-600 whitespace-pre-wrap leading-relaxed">
+                                              {disc.company_challenge}
+                                            </p>
+                                          </div>
+                                        )}
+                                      </div>
+                                    )}
+
+                                    {/* Desafio Pessoal, Indispensável e Desejos */}
+                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                                      {disc.personal_challenge && (
+                                        <div className="p-3 bg-metanoia-orange-50/40 rounded-lg border border-metanoia-orange-200/80 space-y-1">
+                                          <div className="flex items-center gap-1 text-metanoia-orange-950 font-semibold text-xs sm:text-sm">
+                                            <Target className="w-3.5 h-3.5 text-metanoia-orange-600 shrink-0" />
+                                            <span>Desafio Pessoal</span>
+                                          </div>
+                                          <p className="text-xs sm:text-sm text-stone-700 whitespace-pre-wrap leading-relaxed">
+                                            {disc.personal_challenge}
+                                          </p>
+                                        </div>
+                                      )}
+
+                                      {disc.indispensable && (
+                                        <div className="p-3 bg-stone-50/80 rounded-lg border border-stone-200/80 space-y-1">
+                                          <div className="flex items-center gap-1 text-stone-900 font-semibold text-xs sm:text-sm">
+                                            <Sparkles className="w-3.5 h-3.5 text-primary shrink-0" />
+                                            <span>Indispensável</span>
+                                          </div>
+                                          <p className="text-xs sm:text-sm text-stone-700 whitespace-pre-wrap leading-relaxed">
+                                            {disc.indispensable}
+                                          </p>
+                                        </div>
+                                      )}
+
+                                      {disc.desires && (
+                                        <div className="p-3 bg-metanoia-green-50/40 rounded-lg border border-metanoia-green-200/80 space-y-1">
+                                          <div className="flex items-center gap-1 text-metanoia-green-950 font-semibold text-xs sm:text-sm">
+                                            <Heart className="w-3.5 h-3.5 text-metanoia-green-600 shrink-0" />
+                                            <span>Desejos</span>
+                                          </div>
+                                          <p className="text-xs sm:text-sm text-stone-700 whitespace-pre-wrap leading-relaxed">
+                                            {disc.desires}
+                                          </p>
+                                        </div>
+                                      )}
+                                    </div>
+
+                                    {/* Restrições de Saúde */}
+                                    {disc.health_restrictions && (
+                                      <div className="p-3 bg-red-50/40 rounded-lg border border-red-200/80 space-y-1">
+                                        <div className="flex items-center gap-1.5 text-red-950 font-semibold text-xs sm:text-sm">
+                                          <Heart className="w-3.5 h-3.5 text-red-600 shrink-0" />
+                                          <span>Restrições de Saúde / Cuidados</span>
+                                        </div>
+                                        <p className="text-xs sm:text-sm text-stone-700 whitespace-pre-wrap leading-relaxed">
+                                          {disc.health_restrictions}
+                                        </p>
+                                      </div>
+                                    )}
+                                  </CardContent>
+                                </Card>
+                              </div>
+                            )
+                          }
+
+                          // Render Conversation item
+                          const conv = item as ConversationItem
                           return (
-                            <div key={conv.id} className="relative group">
+                            <div key={`conv-${conv.id}`} className="relative group">
                               {/* Timeline bullet dot */}
                               <div
                                 className={`absolute -left-4 sm:-left-6 top-4 w-3.5 h-3.5 rounded-full border-2 border-white shadow-xs transition-colors ${
@@ -488,7 +723,7 @@ export default function History() {
                                     <div className="flex items-center gap-2.5 flex-wrap">
                                       <div className="flex items-center gap-1.5 font-serif font-bold text-stone-900 text-base">
                                         <Calendar className="w-4 h-4 text-primary" />
-                                        <span>{convDateFormatted}</span>
+                                        <span>{itemDateFormatted}</span>
                                       </div>
                                       {index === 0 && (
                                         <Badge

@@ -12,7 +12,7 @@ import { displayProgramName, isMetanoiaProgram } from '@/lib/program-utils'
 import { ParticipantAvatar } from '@/components/ParticipantAvatar'
 import { ProgramName } from '@/components/ProgramName'
 import { ListFilters } from '@/components/ListFilters'
-import { Plus, ChevronRight, MessageCircle, Clock, Calendar } from 'lucide-react'
+import { Plus, ChevronRight, MessageCircle, Clock, Calendar, Sparkles } from 'lucide-react'
 import { format } from 'date-fns'
 
 interface ParticipantWithDiaryInfo {
@@ -173,11 +173,22 @@ export default function Conversations() {
             Acompanhe a evolução de cada cliente organizada em diários cronológicos
           </p>
         </div>{' '}
-        <Button asChild className="bg-primary hover:bg-primary/90">
-          <Link to="/conversations/new">
-            <Plus className="w-4 h-4 mr-2" /> Nova Conversa
-          </Link>
-        </Button>
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <Button
+            asChild
+            variant="outline"
+            className="border-metanoia-orange-300 text-metanoia-orange-800 bg-metanoia-orange-50/60 hover:bg-metanoia-orange-100 hover:text-metanoia-orange-900"
+          >
+            <Link to="/conversations/discoveries/new">
+              <Sparkles className="w-4 h-4 mr-2 text-metanoia-orange-600" /> + Novas Descobertas
+            </Link>
+          </Button>
+          <Button asChild className="bg-primary hover:bg-primary/90">
+            <Link to="/conversations/new">
+              <Plus className="w-4 h-4 mr-2" /> Nova Conversa
+            </Link>
+          </Button>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-3">

@@ -236,6 +236,11 @@ export default function ConversationDiary() {
             </Link>
           </Button>
           <Button size="sm" asChild className="bg-primary hover:bg-primary/90">
+            <Link to={`/conversations/discoveries/new?participant=${id}`}>
+              <Sparkles className="w-4 h-4 mr-1.5 text-metanoia-orange-500" /> Novas Descobertas
+            </Link>
+          </Button>
+          <Button size="sm" asChild className="bg-primary hover:bg-primary/90">
             <Link to={`/conversations/new?participant=${id}`}>
               <Plus className="w-4 h-4 mr-1.5" /> Adicionar Conversa
             </Link>

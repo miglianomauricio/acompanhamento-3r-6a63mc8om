@@ -37,7 +37,8 @@ import { Slider } from '@/components/ui/slider'
 import { Badge } from '@/components/ui/badge'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { processTranscription } from '@/services/conversations'
-import { isAltaPotenciaProgram } from '@/lib/program-utils'
+import { isAltaPotenciaProgram, displayProgramName, isMetanoiaProgram } from '@/lib/program-utils'
+import { getPrograms } from '@/services/programs'
 import { AltaPotenciaSpeedometer } from '@/components/AltaPotenciaSpeedometer'
 
 const ACCEPTED_EXTS = ['.txt', '.docx']
@@ -115,6 +116,8 @@ export default function ConversationForm() {
   const [selectedParticipantId, setSelectedParticipantId] = useState<string>(urlParticipantId || '')
   const [participantsList, setParticipantsList] = useState<any[]>([])
   const [loadingParticipants, setLoadingParticipants] = useState(false)
+  const [programs, setPrograms] = useState<any[]>([])
+  const [selectedProgramId, setSelectedProgramId] = useState<string>('')
 
   // Identify if selected participant belongs to METANOIA ALTA POTÊNCIA
   const selectedParticipant = participantsList.find((p) => p.id === selectedParticipantId)
@@ -148,11 +151,35 @@ export default function ConversationForm() {
     regiao_de_lucro: '',
   })
 
-  // Load participants list for selector (filtered by educator programs if educator)
+  // Load programs list (filtered by educator programs if educator)
+  useEffect(() => {
+    getPrograms()
+      .then((progs) => {
+        const metanoiaProgs = progs.filter((p) => isMetanoiaProgram(p.name))
+        const available =
+          user?.role === 'educador'
+            ? metanoiaProgs.filter((p) => educatorProgramIds.includes(p.id))
+            : metanoiaProgs
+        setPrograms(available)
+
+        // Pre-select program for educator with a single program
+        if (available.length === 1 && !selectedProgramId) {
+          setSelectedProgramId(available[0].id)
+        }
+      })
+      .catch((err) => {
+        console.error('Error fetching programs for conversation form', err)
+      })
+  }, [user?.role, educatorProgramIds.join(',')])
+
+  // Load participants list for selector (filtered by selected program if chosen, or educator programs if educator)
   useEffect(() => {
     setLoadingParticipants(true)
     let participantFilter = ''
-    if (user?.role === 'educador') {
+
+    if (selectedProgramId && selectedProgramId !== 'all') {
+      participantFilter = `program_id = "${selectedProgramId}"`
+    } else if (user?.role === 'educador') {
       if (educatorProgramIds.length === 0) {
         setParticipantsList([])
         setLoadingParticipants(false)
@@ -169,18 +196,19 @@ export default function ConversationForm() {
       })
       .then((records) => {
         setParticipantsList(records)
-        // If urlParticipantId was passed but does not belong to educator programs, notify and reset
-        if (urlParticipantId && user?.role === 'educador') {
-          const match = records.find((r) => r.id === urlParticipantId)
-          if (!match) {
+
+        // If currently selected participant is not in filtered records and we are creating new, reset selection
+        if (selectedParticipantId && !records.some((r) => r.id === selectedParticipantId)) {
+          // If we had a preselected urlParticipantId, check permission
+          if (urlParticipantId && user?.role === 'educador') {
             toast({
               title: 'Acesso Restrito',
               description:
                 'Você não tem permissão para adicionar conversas para clientes deste programa.',
               variant: 'destructive',
             })
-            setSelectedParticipantId('')
           }
+          setSelectedParticipantId('')
         }
       })
       .catch((err) => {
@@ -189,11 +217,19 @@ export default function ConversationForm() {
       .finally(() => {
         setLoadingParticipants(false)
       })
-  }, [user?.role, educatorProgramIds.join(','), urlParticipantId])
+  }, [user?.role, educatorProgramIds.join(','), selectedProgramId, urlParticipantId])
 
   useEffect(() => {
     if (urlParticipantId) {
       setSelectedParticipantId(urlParticipantId)
+      pb.collection('participants')
+        .getOne(urlParticipantId)
+        .then((p) => {
+          if (p.program_id) {
+            setSelectedProgramId(p.program_id)
+          }
+        })
+        .catch(() => {})
     }
   }, [urlParticipantId])
 
@@ -213,6 +249,9 @@ export default function ConversationForm() {
             return
           }
           setSelectedParticipantId(data.participant_id || '')
+          if (data.expand?.participant_id?.program_id) {
+            setSelectedProgramId(data.expand.participant_id.program_id)
+          }
           setFormData({
             date: data.date ? data.date.split('T')[0] : '',
             duration: data.duration || 60,
@@ -448,35 +487,66 @@ export default function ConversationForm() {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="space-y-2">
-            <Label className="font-semibold">Cliente *</Label>
-            <Select
-              value={selectedParticipantId}
-              onValueChange={(val) => setSelectedParticipantId(val)}
-              disabled={!isNew && !!convId}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue
-                  placeholder={
-                    loadingParticipants ? 'Carregando clientes...' : 'Selecione o cliente'
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {/* Seletor de Programa */}
+            <div className="space-y-2">
+              <Label className="font-semibold">Programa</Label>
+              <Select
+                value={selectedProgramId}
+                onValueChange={(val) => setSelectedProgramId(val)}
+                disabled={!isNew && !!convId}
+              >
+                <SelectTrigger className="w-full bg-white">
+                  <SelectValue placeholder="Todos os programas vinculados" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todos os programas vinculados</SelectItem>
+                  {programs.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {displayProgramName(p.name)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Seletor de Cliente */}
+            <div className="space-y-2">
+              <Label className="font-semibold">Cliente *</Label>
+              <Select
+                value={selectedParticipantId}
+                onValueChange={(val) => {
+                  setSelectedParticipantId(val)
+                  const part = participantsList.find((p) => p.id === val)
+                  if (part?.program_id && (!selectedProgramId || selectedProgramId === 'all')) {
+                    setSelectedProgramId(part.program_id)
                   }
-                />
-              </SelectTrigger>
-              <SelectContent>
-                {participantsList.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    <span className="font-medium">{p.name}</span>
-                    {p.company ? ` (${p.company}${p.role ? ` - ${p.role}` : ''})` : ''}
-                    {p.expand?.program_id?.name ? ` • ${p.expand.program_id.name}` : ''}
-                  </SelectItem>
-                ))}
-                {participantsList.length === 0 && !loadingParticipants && (
-                  <SelectItem value="_empty" disabled>
-                    Nenhum cliente encontrado
-                  </SelectItem>
-                )}
-              </SelectContent>
-            </Select>
+                }}
+                disabled={(!isNew && !!convId) || loadingParticipants}
+              >
+                <SelectTrigger className="w-full bg-white">
+                  <SelectValue
+                    placeholder={
+                      loadingParticipants ? 'Carregando clientes...' : 'Selecione o cliente'
+                    }
+                  />
+                </SelectTrigger>
+                <SelectContent>
+                  {participantsList.map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      <span className="font-medium">{p.name}</span>
+                      {p.company ? ` (${p.company}${p.role ? ` - ${p.role}` : ''})` : ''}
+                      {p.expand?.program_id?.name ? ` • ${p.expand.program_id.name}` : ''}
+                    </SelectItem>
+                  ))}
+                  {participantsList.length === 0 && !loadingParticipants && (
+                    <SelectItem value="_empty" disabled>
+                      Nenhum cliente encontrado
+                    </SelectItem>
+                  )}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4 pt-2">
             <div className="space-y-2">

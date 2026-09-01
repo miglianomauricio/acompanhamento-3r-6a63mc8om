@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-01T13:42:27.145Z",
+  "generatedAt": "2026-09-01T17:48:04.818Z",
   "collections": [
     {
       "name": "users",
@@ -664,6 +664,91 @@
         }
       ],
       "indexes": []
+    },
+    {
+      "name": "discoveries",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (@request.auth.role = 'participante' && (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email))",
+        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (@request.auth.role = 'participante' && (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email))",
+        "create": "@request.auth.role = 'admin' || (@request.auth.role = 'educador' && @collection.educator_programs.educador_id ?= @request.auth.id && @collection.educator_programs.program_id ?= participant_id.program_id)",
+        "update": "@request.auth.role = 'admin' || (@request.auth.role = 'educador' && @collection.educator_programs.educador_id ?= @request.auth.id && @collection.educator_programs.program_id ?= participant_id.program_id)",
+        "delete": "@request.auth.role = 'admin' || (@request.auth.role = 'educador' && @collection.educator_programs.educador_id ?= @request.auth.id && @collection.educator_programs.program_id ?= participant_id.program_id)"
+      },
+      "fields": [
+        {
+          "name": "participant_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "participants"
+        },
+        {
+          "name": "personal_history",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "company_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "company_business",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "company_challenge",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "personal_challenge",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "indispensable",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "desires",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "health_restrictions",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_discoveries_participant_created ON discoveries (participant_id, created DESC)"
+      ]
     }
   ]
 }
