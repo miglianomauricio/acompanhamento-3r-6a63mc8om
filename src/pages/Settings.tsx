@@ -1,14 +1,15 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useAuth } from '@/hooks/use-auth'
 import pb from '@/lib/pocketbase/client'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Save, Loader2, KeyRound, User, Users } from 'lucide-react'
+import { Save, Loader2, KeyRound, User, Users, Upload } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useToast } from '@/hooks/use-toast'
 import { extractFieldErrors, type FieldErrors } from '@/lib/pocketbase/errors'
+import { ImageCropDialog } from '@/components/ImageCropDialog'
 
 function formatPhone(value: string): string {
   const digits = value.replace(/\D/g, '').slice(0, 11)
@@ -20,8 +21,13 @@ function formatPhone(value: string): string {
 export default function Settings() {
   const { user } = useAuth()
   const { toast } = useToast()
+  const fileInputRef = useRef<HTMLInputElement>(null)
   const [profileData, setProfileData] = useState({ name: '', celular: '', birth_date: '' })
   const [passwordData, setPasswordData] = useState({ current: '', newPass: '', confirm: '' })
+  const [rawImageSrc, setRawImageSrc] = useState<string | null>(null)
+  const [cropModalOpen, setCropModalOpen] = useState(false)
+  const [avatarFile, setAvatarFile] = useState<File | null>(null)
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null)
   const [savingProfile, setSavingProfile] = useState(false)
   const [savingPassword, setSavingPassword] = useState(false)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
@@ -33,8 +39,29 @@ export default function Settings() {
         celular: user.celular || '',
         birth_date: user.birth_date ? user.birth_date.split('T')[0] : '',
       })
+      if (user.avatar) {
+        setAvatarPreview(pb.files.getUrl(user, user.avatar))
+      }
     }
   }, [user?.id])
+
+  const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+    const objectUrl = URL.createObjectURL(file)
+    setRawImageSrc(objectUrl)
+    setCropModalOpen(true)
+    e.target.value = ''
+  }
+
+  const handleCropComplete = (croppedBlob: Blob, croppedUrl: string) => {
+    if (avatarPreview && avatarPreview.startsWith('blob:')) {
+      URL.revokeObjectURL(avatarPreview)
+    }
+    const file = new File([croppedBlob], 'avatar.jpg', { type: 'image/jpeg' })
+    setAvatarFile(file)
+    setAvatarPreview(croppedUrl)
+  }
 
   const handleProfileSave = async () => {
     setFieldErrors({})
@@ -44,15 +71,28 @@ export default function Settings() {
     }
     setSavingProfile(true)
     try {
-      const updated = await pb.collection('users').update(user.id, {
-        name: profileData.name,
-        celular: profileData.celular,
-        birth_date: profileData.birth_date
-          ? profileData.birth_date.includes('T')
-            ? profileData.birth_date
-            : `${profileData.birth_date} 12:00:00.000Z`
-          : '',
-      })
+      const formattedBirthDate = profileData.birth_date
+        ? profileData.birth_date.includes('T')
+          ? profileData.birth_date
+          : `${profileData.birth_date} 12:00:00.000Z`
+        : ''
+
+      let updated: any
+      if (avatarFile) {
+        const fd = new FormData()
+        fd.append('name', profileData.name)
+        fd.append('celular', profileData.celular)
+        fd.append('birth_date', formattedBirthDate)
+        fd.append('avatar', avatarFile)
+        updated = await pb.collection('users').update(user.id, fd)
+      } else {
+        updated = await pb.collection('users').update(user.id, {
+          name: profileData.name,
+          celular: profileData.celular,
+          birth_date: formattedBirthDate,
+        })
+      }
+
       pb.authStore.save(pb.authStore.token, updated)
       toast({ description: 'Perfil atualizado com sucesso.' })
     } catch (err) {
@@ -123,17 +163,32 @@ export default function Settings() {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex items-center gap-4">
-            <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-xl overflow-hidden">
-              {user.avatar ? (
-                <img
-                  src={pb.files.getUrl(user, user.avatar)}
-                  alt=""
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                user.name?.charAt(0) || 'U'
-              )}
+          <div className="space-y-2">
+            <Label>Foto de Perfil</Label>
+            <div className="flex items-center gap-4">
+              <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-xl overflow-hidden border-2 border-stone-200 shadow-sm shrink-0">
+                {avatarPreview ? (
+                  <img src={avatarPreview} alt="" className="w-full h-full object-cover" />
+                ) : (
+                  user.name?.charAt(0) || 'U'
+                )}
+              </div>
+              <input
+                type="file"
+                accept="image/*"
+                ref={fileInputRef}
+                onChange={handleAvatarChange}
+                className="hidden"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => fileInputRef.current?.click()}
+              >
+                <Upload className="w-4 h-4 mr-2" />
+                {avatarPreview ? 'Trocar foto' : 'Adicionar foto'}
+              </Button>
             </div>
           </div>
           <div className="space-y-2">
@@ -250,6 +305,14 @@ export default function Settings() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Modal de recorte / enquadramento da foto */}
+      <ImageCropDialog
+        open={cropModalOpen}
+        imageSrc={rawImageSrc}
+        onClose={() => setCropModalOpen(false)}
+        onCropComplete={handleCropComplete}
+      />
     </div>
   )
 }

@@ -21,6 +21,7 @@ import { isMetanoiaProgram } from '@/lib/program-utils'
 import { ProgramName } from '@/components/ProgramName'
 import { extractFieldErrors, getErrorMessage, type FieldErrors } from '@/lib/pocketbase/errors'
 import { useEducatorPrograms } from '@/hooks/use-educator-programs'
+import { ImageCropDialog } from '@/components/ImageCropDialog'
 
 export default function ParticipantForm() {
   const { id } = useParams()
@@ -32,6 +33,8 @@ export default function ParticipantForm() {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const [loading, setLoading] = useState(false)
   const [programs, setPrograms] = useState<any[]>([])
+  const [rawImageSrc, setRawImageSrc] = useState<string | null>(null)
+  const [cropModalOpen, setCropModalOpen] = useState(false)
   const [avatarFile, setAvatarFile] = useState<File | null>(null)
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
@@ -106,11 +109,20 @@ export default function ParticipantForm() {
   const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
+    const objectUrl = URL.createObjectURL(file)
+    setRawImageSrc(objectUrl)
+    setCropModalOpen(true)
+    e.target.value = ''
+  }
+
+  const handleCropComplete = (croppedBlob: Blob, croppedUrl: string) => {
     if (avatarPreview && avatarPreview.startsWith('blob:')) {
       URL.revokeObjectURL(avatarPreview)
     }
+    const file = new File([croppedBlob], 'avatar.jpg', { type: 'image/jpeg' })
     setAvatarFile(file)
-    setAvatarPreview(URL.createObjectURL(file))
+    setAvatarPreview(croppedUrl)
+    setFieldErrors((prev) => ({ ...prev, avatar: '' }))
   }
 
   const handleSave = async () => {
@@ -429,6 +441,14 @@ export default function ParticipantForm() {
           Salvar
         </Button>
       </div>
+
+      {/* Modal de recorte / enquadramento da foto */}
+      <ImageCropDialog
+        open={cropModalOpen}
+        imageSrc={rawImageSrc}
+        onClose={() => setCropModalOpen(false)}
+        onCropComplete={handleCropComplete}
+      />
     </div>
   )
 }

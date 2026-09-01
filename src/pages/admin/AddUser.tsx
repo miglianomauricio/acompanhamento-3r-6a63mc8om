@@ -22,6 +22,7 @@ import { extractFieldErrors, getErrorMessage, type FieldErrors } from '@/lib/poc
 import { getPrograms } from '@/services/programs'
 import { isMetanoiaProgram } from '@/lib/program-utils'
 import { ProgramName } from '@/components/ProgramName'
+import { ImageCropDialog } from '@/components/ImageCropDialog'
 
 export default function AddUser() {
   const { user } = useAuth()
@@ -37,7 +38,9 @@ export default function AddUser() {
   // Educador programs
   const [selectedEducatorPrograms, setSelectedEducatorPrograms] = useState<string[]>([])
 
-  // Cliente / Participante Avatar
+  // Cliente / Participante Avatar & Crop
+  const [rawImageSrc, setRawImageSrc] = useState<string | null>(null)
+  const [cropModalOpen, setCropModalOpen] = useState(false)
   const [avatarFile, setAvatarFile] = useState<File | null>(null)
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null)
 
@@ -99,11 +102,20 @@ export default function AddUser() {
   const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
+    const objectUrl = URL.createObjectURL(file)
+    setRawImageSrc(objectUrl)
+    setCropModalOpen(true)
+    e.target.value = ''
+  }
+
+  const handleCropComplete = (croppedBlob: Blob, croppedUrl: string) => {
     if (avatarPreview && avatarPreview.startsWith('blob:')) {
       URL.revokeObjectURL(avatarPreview)
     }
+    const file = new File([croppedBlob], 'avatar.jpg', { type: 'image/jpeg' })
     setAvatarFile(file)
-    setAvatarPreview(URL.createObjectURL(file))
+    setAvatarPreview(croppedUrl)
+    setFieldErrors((prev) => ({ ...prev, avatar: '' }))
   }
 
   const handleSave = async () => {
@@ -707,6 +719,14 @@ export default function AddUser() {
               : 'Criar Administrador'}
         </Button>
       </div>
+
+      {/* Modal de recorte / enquadramento da foto */}
+      <ImageCropDialog
+        open={cropModalOpen}
+        imageSrc={rawImageSrc}
+        onClose={() => setCropModalOpen(false)}
+        onCropComplete={handleCropComplete}
+      />
     </div>
   )
 }

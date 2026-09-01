@@ -45,6 +45,7 @@ import { useToast } from '@/hooks/use-toast'
 import { getPrograms } from '@/services/programs'
 import { isMetanoiaProgram } from '@/lib/program-utils'
 import { ProgramName } from '@/components/ProgramName'
+import { ImageCropDialog } from '@/components/ImageCropDialog'
 import { extractFieldErrors, getErrorMessage, type FieldErrors } from '@/lib/pocketbase/errors'
 import { canDeleteParticipant, canEditParticipant } from '@/lib/delete-permissions'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -63,6 +64,8 @@ export default function ParticipantDetail() {
   const [deleting, setDeleting] = useState(false)
   const [participant, setParticipant] = useState<any>(null)
   const [programs, setPrograms] = useState<any[]>([])
+  const [rawImageSrc, setRawImageSrc] = useState<string | null>(null)
+  const [cropModalOpen, setCropModalOpen] = useState(false)
   const [avatarFile, setAvatarFile] = useState<File | null>(null)
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
@@ -132,11 +135,20 @@ export default function ParticipantDetail() {
   const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
+    const objectUrl = URL.createObjectURL(file)
+    setRawImageSrc(objectUrl)
+    setCropModalOpen(true)
+    e.target.value = ''
+  }
+
+  const handleCropComplete = (croppedBlob: Blob, croppedUrl: string) => {
     if (avatarPreview && avatarPreview.startsWith('blob:')) {
       URL.revokeObjectURL(avatarPreview)
     }
+    const file = new File([croppedBlob], 'avatar.jpg', { type: 'image/jpeg' })
     setAvatarFile(file)
-    setAvatarPreview(URL.createObjectURL(file))
+    setAvatarPreview(croppedUrl)
+    setFieldErrors((prev) => ({ ...prev, avatar: '' }))
   }
 
   const handleSave = async () => {
@@ -603,6 +615,14 @@ export default function ParticipantDetail() {
           </Button>
         )}
       </div>
+
+      {/* Modal de recorte / enquadramento da foto */}
+      <ImageCropDialog
+        open={cropModalOpen}
+        imageSrc={rawImageSrc}
+        onClose={() => setCropModalOpen(false)}
+        onCropComplete={handleCropComplete}
+      />
     </div>
   )
 }
