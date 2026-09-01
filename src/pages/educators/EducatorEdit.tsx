@@ -63,7 +63,8 @@ export default function EducatorEdit() {
           setAvatarPreview(pb.files.getUrl(educator, educator.avatar))
         }
         setSelectedPrograms(educatorPrograms.map((ep: any) => ep.program_id))
-      })      .catch(() => {
+      })
+      .catch(() => {
         toast({ description: 'Educador não encontrado.', variant: 'destructive' })
         navigate('/educadores')
       })
