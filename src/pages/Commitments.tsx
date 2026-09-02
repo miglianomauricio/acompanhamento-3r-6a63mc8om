@@ -48,12 +48,10 @@ export default function Commitments() {
 
   const loadData = async () => {
     try {
-      const participantFilter = user?.role === 'educador' ? `educador_id = "${user.id}"` : ''
-      const parts = await getParticipants(participantFilter)
+      const parts = await getParticipants()
       setParticipants(parts)
-      const partIds = new Set(parts.map((p) => p.id))
       const comms = await getCommitments()
-      setCommitments(comms.filter((c) => partIds.has(c.participant_id)))
+      setCommitments(comms)
     } catch (e) {
       console.error(e)
     }

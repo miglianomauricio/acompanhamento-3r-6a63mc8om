@@ -83,24 +83,8 @@ export default function Dashboard() {
       })
       const activeCount = participants.filter((p) => participantsWithConversations.has(p.id)).length
 
-      // - "Conversas registradas" = total de conversas registradas pelo educador que está acessando
-      const isEducator = user?.role === 'educador'
-      const myParticipantIds = new Set(
-        participants
-          .filter((p) => {
-            if (!isEducator) return true
-            const educadorId = p.educador_id || p.expand?.educador_id?.id
-            return educadorId === user?.id
-          })
-          .map((p) => p.id),
-      )
-
-      const myConversationsCount = isEducator
-        ? convs.filter((c: any) => {
-            const pId = c.participant_id || c.expand?.participant_id?.id
-            return pId && myParticipantIds.has(pId)
-          }).length
-        : convs.length
+      // - "Conversas registradas" = total de conversas registradas (todos os clientes)
+      const myConversationsCount = convs.length
 
       setStats({
         registeredParticipants: registeredCount,

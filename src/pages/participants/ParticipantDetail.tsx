@@ -48,8 +48,6 @@ import { ProgramName } from '@/components/ProgramName'
 import { ImageCropDialog } from '@/components/ImageCropDialog'
 import { extractFieldErrors, getErrorMessage, type FieldErrors } from '@/lib/pocketbase/errors'
 import { canDeleteParticipant, canEditParticipant } from '@/lib/delete-permissions'
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Lock } from 'lucide-react'
 
 export default function ParticipantDetail() {
   const { id } = useParams()
@@ -348,19 +346,6 @@ export default function ParticipantDetail() {
           )}
         </div>
       </div>
-
-      {!isEditable && user?.role === 'educador' && (
-        <Alert className="border-metanoia-orange-200 bg-metanoia-orange-50/80 text-metanoia-orange-950">
-          <Lock className="h-4 w-4 text-metanoia-orange-700" />
-          <AlertTitle className="font-semibold text-metanoia-orange-950">
-            Modo de Apenas Leitura
-          </AlertTitle>
-          <AlertDescription className="text-metanoia-orange-800 text-sm">
-            Como educador, você tem permissão para visualizar o cadastro deste cliente. A edição é
-            permitida apenas para participantes dos programas em que você está vinculado.
-          </AlertDescription>
-        </Alert>
-      )}
 
       {/* Card 1: Foto e Identificação */}
       <Card>
