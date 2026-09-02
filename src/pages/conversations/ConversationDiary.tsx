@@ -97,16 +97,7 @@ export default function ConversationDiary() {
       })
       setParticipant(p)
 
-      // Check educator program access
-      if (user?.role === 'educador') {
-        const pProgramId = p.program_id || p.expand?.program_id?.id
-        if (!pProgramId || !educatorProgramIds.includes(pProgramId)) {
-          setAccessDenied(true)
-          setLoading(false)
-          return
-        }
-      }
-
+      // Educador pode abrir o diário de QUALQUER cliente — sem checagem de acesso por programa.
       setAccessDenied(false)
 
       // Diário de conversas ordenado por data (mais recente primeiro)
@@ -202,10 +193,7 @@ export default function ConversationDiary() {
     )
   }
 
-  if (
-    accessDenied ||
-    (user?.role === 'educador' && !educatorProgramIds.includes(participant.program_id))
-  ) {
+  if (accessDenied) {
     return (
       <div className="max-w-2xl mx-auto py-12 px-4">
         <Card className="border-red-200 bg-red-50/30 p-8 text-center space-y-4">

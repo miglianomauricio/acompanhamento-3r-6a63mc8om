@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom'
 import pb from '@/lib/pocketbase/client'
 import { useRealtime } from '@/hooks/use-realtime'
 import { useAuth } from '@/hooks/use-auth'
-import { useEducatorPrograms } from '@/hooks/use-educator-programs'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
@@ -33,7 +32,6 @@ interface ParticipantWithDiaryInfo {
 
 export default function Conversations() {
   const { user } = useAuth()
-  const educatorProgramIds = useEducatorPrograms()
   const [participants, setParticipants] = useState<ParticipantWithDiaryInfo[]>([])
   const [programs, setPrograms] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
@@ -52,20 +50,9 @@ export default function Conversations() {
   const loadData = async () => {
     try {
       // 1. Fetch all participants in alphabetical order
-      let participantFilter = ''
-      if (user?.role === 'educador') {
-        if (educatorProgramIds.length === 0) {
-          // If educator is not assigned to any program, they have no participants in conversations
-          setParticipants([])
-          setLoading(false)
-          return
-        }
-        participantFilter = educatorProgramIds.map((pId) => `program_id = "${pId}"`).join(' || ')
-      }
-
+      // Educadores veem TODOS os clientes (mesma lista que o admin) — sem filtro por programa.
       const parts = await pb.collection('participants').getFullList({
         sort: 'name',
-        filter: participantFilter,
         expand: 'program_id,educador_id',
       })
 
@@ -118,7 +105,7 @@ export default function Conversations() {
 
   useEffect(() => {
     loadData()
-  }, [user?.id, user?.role, educatorProgramIds])
+  }, [user?.id, user?.role])
 
   useRealtime('conversations', () => loadData())
   useRealtime('participants', () => loadData())
@@ -156,12 +143,9 @@ export default function Conversations() {
   }
 
   const programOptions = useMemo(() => {
-    const available =
-      user?.role === 'educador'
-        ? programs.filter((p) => educatorProgramIds.includes(p.id))
-        : programs
-    return available.map((p) => ({ id: p.id, name: displayProgramName(p.name) }))
-  }, [programs, user?.role, educatorProgramIds])
+    // Educador também vê todos os programas no dropdown de filtro.
+    return programs.map((p) => ({ id: p.id, name: displayProgramName(p.name) }))
+  }, [programs])
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-12">
