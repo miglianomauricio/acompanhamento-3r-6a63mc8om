@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useMemo } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import pb from '@/lib/pocketbase/client'
 import { useRealtime } from '@/hooks/use-realtime'
@@ -27,6 +27,11 @@ import {
   Phone,
   Mail,
   ShieldAlert,
+  User,
+  Building2,
+  Heart,
+  Paperclip,
+  FileText,
 } from 'lucide-react'
 import { format } from 'date-fns'
 import { ParticipantAvatar } from '@/components/ParticipantAvatar'
@@ -38,12 +43,34 @@ import { CalendarExport } from '@/components/CalendarExport'
 import { deleteConversation } from '@/services/conversations'
 import { deleteCommitment } from '@/services/commitments'
 import { canDeleteConversation, canDeleteCommitment } from '@/lib/delete-permissions'
+import { isPdfAttachment } from '@/services/discoveries'
 
 const FORMAT_LABELS: Record<string, string> = {
   presencial: 'Presencial',
   video: 'Vídeo',
   telefone: 'Telefone',
 }
+
+interface DiaryDiscovery {
+  type: 'discovery'
+  id: string
+  date: string | null
+  created: string
+  personal_history?: string
+  company_name?: string
+  company_business?: string
+  company_challenge?: string
+  personal_challenge?: string
+  indispensable?: string
+  desires?: string
+  health_restrictions?: string
+  attachment?: string
+  attachmentUrl?: string | null
+}
+
+type DiaryTimelineItem =
+  | { type: 'conversation'; id: string; date: string | null; created: string; record: any }
+  | DiaryDiscovery
 
 export default function ConversationDiary() {
   const { id } = useParams()
@@ -53,6 +80,7 @@ export default function ConversationDiary() {
 
   const [participant, setParticipant] = useState<any>(null)
   const [conversations, setConversations] = useState<any[]>([])
+  const [discoveries, setDiscoveries] = useState<DiaryDiscovery[]>([])
   const [commitments, setCommitments] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [accessDenied, setAccessDenied] = useState(false)
@@ -82,7 +110,32 @@ export default function ConversationDiary() {
         filter: `participant_id = "${id}"`,
         sort: '-date,-created',
       })
-      setConversations(convs)
+      // Descobertas do cliente (mescladas na mesma linha do tempo do diário)
+      const discs = await pb
+        .collection('discoveries')
+        .getFullList({
+          filter: `participant_id = "${id}"`,
+          sort: '-discovery_date,-created',
+        })
+        .catch(() => [])
+      setDiscoveries(
+        discs.map((d: any) => ({
+          type: 'discovery' as const,
+          id: d.id,
+          date: (d.discovery_date || d.created || '').split(' ')[0] || null,
+          created: d.created,
+          personal_history: d.personal_history || '',
+          company_name: d.company_name || '',
+          company_business: d.company_business || '',
+          company_challenge: d.company_challenge || '',
+          personal_challenge: d.personal_challenge || '',
+          indispensable: d.indispensable || '',
+          desires: d.desires || '',
+          health_restrictions: d.health_restrictions || '',
+          attachment: d.attachment || '',
+          attachmentUrl: d.attachment ? pb.files.getUrl(d, d.attachment) : null,
+        })),
+      )
 
       const comms = await pb.collection('commitments').getFullList({
         filter: `participant_id = "${id}"`,
@@ -104,8 +157,26 @@ export default function ConversationDiary() {
   }, [id, user?.role, educatorProgramIds])
 
   useRealtime('conversations', () => loadData())
+  useRealtime('discoveries', () => loadData())
   useRealtime('commitments', () => loadData())
   useRealtime('participants', () => loadData())
+
+  // Linha do tempo unificada: conversas (por date) + descobertas (por discovery_date,
+  // com fallback para created), mais recente primeiro — mesma ordenação da História.
+  const timeline = useMemo<DiaryTimelineItem[]>(() => {
+    const convItems: DiaryTimelineItem[] = conversations.map((c) => ({
+      type: 'conversation' as const,
+      id: c.id,
+      date: c.date || null,
+      created: c.created,
+      record: c,
+    }))
+    return [...convItems, ...discoveries].sort((a, b) => {
+      const dateA = a.date || a.created || ''
+      const dateB = b.date || b.created || ''
+      return new Date(dateB).getTime() - new Date(dateA).getTime()
+    })
+  }, [conversations, discoveries])
 
   if (loading) {
     return (
@@ -251,7 +322,7 @@ export default function ConversationDiary() {
               value="diary"
               className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-1 py-2 font-medium text-base"
             >
-              Diário de Conversas ({conversations.length})
+              Diário de Conversas ({timeline.length})
             </TabsTrigger>
             <TabsTrigger
               value="commitments"
@@ -290,18 +361,24 @@ export default function ConversationDiary() {
             </div>
           </Link>
 
-          {/* Chronological List of Conversations (Most recent first) */}
-          {conversations.length === 0 ? (
+          {/* Chronological List of Conversations + Discoveries (Most recent first) */}
+          {timeline.length === 0 ? (
             <div className="text-center py-12 text-muted-foreground bg-stone-50/60 border rounded-xl border-dashed">
               <BookOpen className="w-10 h-10 mx-auto text-stone-300 mb-2" />
-              <p className="font-medium">Nenhuma conversa registrada no diário ainda.</p>
+              <p className="font-medium">
+                Nenhuma conversa ou descoberta registrada no diário ainda.
+              </p>
               <p className="text-sm text-stone-500 mt-1">
                 Clique na caixa acima para adicionar a primeira conversa com este cliente.
               </p>
             </div>
           ) : (
             <div className="space-y-6">
-              {conversations.map((conv) => {
+              {timeline.map((item) => {
+                if (item.type === 'discovery') {
+                  return <DiscoveryTimelineCard key={`disc-${item.id}`} discovery={item} />
+                }
+                const conv = item.record
                 const convDateFormatted = conv.date
                   ? format(new Date(conv.date), 'dd/MM/yyyy')
                   : 'Data não definida'
@@ -601,5 +678,174 @@ export default function ConversationDiary() {
         </TabsContent>
       </Tabs>
     </div>
+  )
+}
+
+/**
+ * Card de descoberta na linha do tempo do diário — consistente com o card
+ * de descobertas da página de História (History.tsx).
+ */
+function DiscoveryTimelineCard({ discovery }: { discovery: DiaryDiscovery }) {
+  const disc = discovery
+  const dateFormatted = disc.date
+    ? format(new Date(disc.date), 'dd/MM/yyyy')
+    : disc.created
+      ? format(new Date(disc.created), 'dd/MM/yyyy')
+      : 'Data não definida'
+
+  return (
+    <Card className="overflow-hidden border-metanoia-orange-200/90 shadow-sm hover:shadow transition-all">
+      {/* Header: Data informada + Badge Descobertas */}
+      <CardHeader className="bg-metanoia-orange-50/70 border-b border-metanoia-orange-100 py-3.5 px-6">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+          <div className="flex items-center gap-3 flex-wrap">
+            <div className="flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-metanoia-orange-600" />
+              <span className="font-serif font-bold text-lg text-stone-900">{dateFormatted}</span>
+            </div>
+            <Badge
+              variant="secondary"
+              className="text-xs bg-metanoia-orange-100 text-metanoia-orange-800 border border-metanoia-orange-200 flex items-center gap-1 font-semibold"
+            >
+              <Sparkles className="w-3 h-3 text-metanoia-orange-600" />
+              Descobertas
+            </Badge>
+          </div>
+
+          <Link
+            to={`/conversations/discoveries/${disc.id}/edit`}
+            className="flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors"
+          >
+            <Pencil className="w-3.5 h-3.5" /> Editar
+          </Link>
+        </div>
+      </CardHeader>
+
+      <CardContent className="p-6 space-y-4">
+        {/* Histórico Pessoal */}
+        {disc.personal_history && (
+          <div className="p-3.5 bg-stone-50/80 rounded-lg border border-stone-200/80 space-y-1">
+            <div className="flex items-center gap-1.5 text-stone-900 font-semibold text-xs sm:text-sm">
+              <User className="w-4 h-4 text-primary shrink-0" />
+              <span>Histórico Pessoal</span>
+            </div>
+            <p className="text-xs sm:text-sm text-stone-700 whitespace-pre-wrap leading-relaxed">
+              {disc.personal_history}
+            </p>
+          </div>
+        )}
+
+        {/* Empresa & Negócio */}
+        {(disc.company_name || disc.company_business || disc.company_challenge) && (
+          <div className="p-3.5 bg-stone-50/80 rounded-lg border border-stone-200/80 space-y-2">
+            <div className="flex items-center gap-1.5 text-stone-900 font-semibold text-xs sm:text-sm">
+              <Building2 className="w-4 h-4 text-primary shrink-0" />
+              <span>Contexto da Empresa</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs sm:text-sm">
+              {disc.company_name && (
+                <div>
+                  <span className="font-semibold text-stone-700 block">Empresa:</span>
+                  <span className="text-stone-600">{disc.company_name}</span>
+                </div>
+              )}
+              {disc.company_business && (
+                <div>
+                  <span className="font-semibold text-stone-700 block">Negócio da empresa:</span>
+                  <span className="text-stone-600">{disc.company_business}</span>
+                </div>
+              )}
+            </div>
+            {disc.company_challenge && (
+              <div className="pt-1 text-xs sm:text-sm">
+                <span className="font-semibold text-stone-700 block">Desafio da empresa:</span>
+                <p className="text-stone-600 whitespace-pre-wrap leading-relaxed">
+                  {disc.company_challenge}
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Desafio Pessoal, Indispensável e Desejos */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {disc.personal_challenge && (
+            <div className="p-3 bg-metanoia-orange-50/40 rounded-lg border border-metanoia-orange-200/80 space-y-1">
+              <div className="flex items-center gap-1 text-metanoia-orange-950 font-semibold text-xs sm:text-sm">
+                <Target className="w-3.5 h-3.5 text-metanoia-orange-600 shrink-0" />
+                <span>Desafio Pessoal</span>
+              </div>
+              <p className="text-xs sm:text-sm text-stone-700 whitespace-pre-wrap leading-relaxed">
+                {disc.personal_challenge}
+              </p>
+            </div>
+          )}
+
+          {disc.indispensable && (
+            <div className="p-3 bg-stone-50/80 rounded-lg border border-stone-200/80 space-y-1">
+              <div className="flex items-center gap-1 text-stone-900 font-semibold text-xs sm:text-sm">
+                <Sparkles className="w-3.5 h-3.5 text-primary shrink-0" />
+                <span>Indispensável</span>
+              </div>
+              <p className="text-xs sm:text-sm text-stone-700 whitespace-pre-wrap leading-relaxed">
+                {disc.indispensable}
+              </p>
+            </div>
+          )}
+
+          {disc.desires && (
+            <div className="p-3 bg-metanoia-green-50/40 rounded-lg border border-metanoia-green-200/80 space-y-1">
+              <div className="flex items-center gap-1 text-metanoia-green-950 font-semibold text-xs sm:text-sm">
+                <Heart className="w-3.5 h-3.5 text-metanoia-green-600 shrink-0" />
+                <span>Desejos</span>
+              </div>
+              <p className="text-xs sm:text-sm text-stone-700 whitespace-pre-wrap leading-relaxed">
+                {disc.desires}
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* Anexo (Imagem inline ou PDF como link) */}
+        {disc.attachmentUrl && (
+          <div className="p-3 bg-stone-50/80 rounded-lg border border-stone-200/80 space-y-2">
+            <div className="flex items-center gap-1.5 text-stone-900 font-semibold text-xs sm:text-sm">
+              <Paperclip className="w-4 h-4 text-primary shrink-0" />
+              <span>Anexo</span>
+            </div>
+            {!isPdfAttachment(disc.attachment) ? (
+              <img
+                src={disc.attachmentUrl}
+                alt="Anexo da descoberta"
+                className="max-h-96 w-auto rounded-md border border-stone-100 object-contain"
+              />
+            ) : (
+              <a
+                href={disc.attachmentUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 text-xs sm:text-sm text-primary underline"
+              >
+                <FileText className="w-4 h-4 text-red-500" />
+                Abrir PDF anexado
+              </a>
+            )}
+          </div>
+        )}
+
+        {/* Restrições de Saúde */}
+        {disc.health_restrictions && (
+          <div className="p-3 bg-red-50/40 rounded-lg border border-red-200/80 space-y-1">
+            <div className="flex items-center gap-1.5 text-red-950 font-semibold text-xs sm:text-sm">
+              <Heart className="w-3.5 h-3.5 text-red-600 shrink-0" />
+              <span>Restrições de Saúde / Cuidados</span>
+            </div>
+            <p className="text-xs sm:text-sm text-stone-700 whitespace-pre-wrap leading-relaxed">
+              {disc.health_restrictions}
+            </p>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   )
 }
