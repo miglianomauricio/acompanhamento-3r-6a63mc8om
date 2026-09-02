@@ -105,6 +105,8 @@ export default function ConversationDiary() {
         filter: `participant_id = "${id}"`,
         sort: '-date,-created',
       })
+      setConversations(convs)
+
       // Descobertas do cliente (mescladas na mesma linha do tempo do diário)
       const discs = await pb
         .collection('discoveries')
