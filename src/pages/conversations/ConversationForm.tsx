@@ -170,7 +170,7 @@ export default function ConversationForm() {
       .catch((err) => {
         console.error('Error fetching programs for conversation form', err)
       })
-  }, [user?.role, educatorProgramIds.join(',')])
+  }, [user?.role, educatorProgramIds])
 
   // Load participants list for selector (filtered by selected program if chosen, or educator programs if educator)
   useEffect(() => {
@@ -217,7 +217,7 @@ export default function ConversationForm() {
       .finally(() => {
         setLoadingParticipants(false)
       })
-  }, [user?.role, educatorProgramIds.join(','), selectedProgramId, urlParticipantId])
+  }, [user?.role, educatorProgramIds, selectedProgramId, urlParticipantId])
 
   useEffect(() => {
     if (urlParticipantId) {
@@ -279,7 +279,7 @@ export default function ConversationForm() {
           })
         })
     }
-  }, [convId, isNew, toast, user?.role, educatorProgramIds.join(','), navigate])
+  }, [convId, isNew, toast, user?.role, educatorProgramIds, navigate])
 
   const handleChange = (field: string, value: any) => {
     setFormData((prev) => ({ ...prev, [field]: value }))

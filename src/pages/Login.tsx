@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '@/hooks/use-auth'
 import pb from '@/lib/pocketbase/client'
@@ -16,8 +16,19 @@ export default function Login() {
   const [resetEmail, setResetEmail] = useState('')
   const [resetSent, setResetSent] = useState(false)
   const [resetLoading, setResetLoading] = useState(false)
-  const { signIn } = useAuth()
+  const { user, isAuthenticated, signIn } = useAuth()
   const navigate = useNavigate()
+
+  // Se o usuário já estiver autenticado ao carregar a página de login, redirecionar
+  useEffect(() => {
+    if (isAuthenticated && user) {
+      if (user.role === 'participante') {
+        navigate('/jornada', { replace: true })
+      } else {
+        navigate('/', { replace: true })
+      }
+    }
+  }, [isAuthenticated, user, navigate])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()

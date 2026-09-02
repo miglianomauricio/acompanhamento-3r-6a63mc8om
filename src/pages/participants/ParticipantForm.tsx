@@ -98,7 +98,7 @@ export default function ParticipantForm() {
         })
         .catch(() => navigate('/participants'))
     }
-  }, [id, isEdit, navigate, user?.role, educatorProgramIds.join(',')])
+  }, [id, isEdit, navigate, user?.role, educatorProgramIds])
 
   const allowedPrograms =
     user?.role === 'educador' ? programs.filter((p) => educatorProgramIds.includes(p.id)) : programs

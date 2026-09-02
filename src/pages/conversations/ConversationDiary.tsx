@@ -37,7 +37,7 @@ import { DeleteConfirmationDialog } from '@/components/DeleteConfirmationDialog'
 import { CalendarExport } from '@/components/CalendarExport'
 import { deleteConversation } from '@/services/conversations'
 import { deleteCommitment } from '@/services/commitments'
-import { canDeleteParticipant } from '@/lib/delete-permissions'
+import { canDeleteConversation, canDeleteCommitment } from '@/lib/delete-permissions'
 
 const FORMAT_LABELS: Record<string, string> = {
   presencial: 'Presencial',
@@ -101,7 +101,7 @@ export default function ConversationDiary() {
 
   useEffect(() => {
     loadData()
-  }, [id, user?.role, educatorProgramIds.join(',')])
+  }, [id, user?.role, educatorProgramIds])
 
   useRealtime('conversations', () => loadData())
   useRealtime('commitments', () => loadData())
@@ -352,7 +352,7 @@ export default function ConversationDiary() {
                               <Pencil className="w-3.5 h-3.5 mr-1" /> Editar
                             </Link>
                           </Button>
-                          {canDeleteParticipant(user, participant, educatorProgramIds) && (
+                          {canDeleteConversation(user, participant, educatorProgramIds) && (
                             <DeleteConfirmationDialog
                               title="Apagar Conversa"
                               description={
@@ -578,7 +578,7 @@ export default function ConversationDiary() {
                         />
                       </div>
                     )}
-                    {canDeleteParticipant(user, participant, educatorProgramIds) && (
+                    {canDeleteCommitment(user, participant, educatorProgramIds) && (
                       <div className="mt-2">
                         <DeleteConfirmationDialog
                           title="Excluir Compromisso"

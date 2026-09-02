@@ -50,10 +50,21 @@ onRecordUpdateRequest((e) => {
   if (role === 'educador') {
     var userId = auth.id
     var participantId = e.record.getString('participant_id')
+    if (!participantId && e.record.id) {
+      try {
+        var existingConv = $app.findRecordById('conversations', e.record.id)
+        if (existingConv) {
+          participantId = existingConv.getString('participant_id')
+        }
+      } catch (_) {}
+    }
     if (!participantId) {
       throw new BadRequestError('Participante inválido ou não informado')
     }
-    var participant = $app.findRecordById('participants', participantId)
+    var participant
+    try {
+      participant = $app.findRecordById('participants', participantId)
+    } catch (_) {}
     if (!participant) {
       throw new BadRequestError('Participante não encontrado')
     }
@@ -90,10 +101,21 @@ onRecordDeleteRequest((e) => {
   if (role === 'educador') {
     var userId = auth.id
     var participantId = e.record.getString('participant_id')
+    if (!participantId && e.record.id) {
+      try {
+        var existingConv = $app.findRecordById('conversations', e.record.id)
+        if (existingConv) {
+          participantId = existingConv.getString('participant_id')
+        }
+      } catch (_) {}
+    }
     if (!participantId) {
       throw new BadRequestError('Participante inválido ou não informado')
     }
-    var participant = $app.findRecordById('participants', participantId)
+    var participant
+    try {
+      participant = $app.findRecordById('participants', participantId)
+    } catch (_) {}
     if (!participant) {
       throw new BadRequestError('Participante não encontrado')
     }

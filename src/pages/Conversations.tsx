@@ -118,7 +118,7 @@ export default function Conversations() {
 
   useEffect(() => {
     loadData()
-  }, [user?.id, user?.role, educatorProgramIds.join(',')])
+  }, [user?.id, user?.role, educatorProgramIds])
 
   useRealtime('conversations', () => loadData())
   useRealtime('participants', () => loadData())

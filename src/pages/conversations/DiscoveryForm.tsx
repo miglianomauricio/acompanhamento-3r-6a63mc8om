@@ -78,7 +78,7 @@ export default function DiscoveryForm() {
         }
       })
       .catch((err) => console.error('Error fetching programs', err))
-  }, [user?.role, educatorProgramIds.join(',')])
+  }, [user?.role, educatorProgramIds])
 
   // 2. Carregar lista de clientes (filtrado por programa quando selecionado, ou programas do educador)
   useEffect(() => {
@@ -116,7 +116,7 @@ export default function DiscoveryForm() {
       .finally(() => {
         setLoadingParticipants(false)
       })
-  }, [user?.role, educatorProgramIds.join(','), selectedProgramId])
+  }, [user?.role, educatorProgramIds, selectedProgramId])
 
   // Se veio participante na query string, carregar seus dados básicos para pré-preencher caso deseje
   useEffect(() => {
