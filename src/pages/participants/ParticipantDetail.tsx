@@ -292,15 +292,11 @@ export default function ParticipantDetail() {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          {(!user ||
-            user.role !== 'educador' ||
-            (participant && educatorProgramIds.includes(participant.program_id))) && (
-            <Button variant="outline" size="sm" asChild>
-              <Link to={`/participants/${id}/relatorio`}>
-                <BookOpen className="w-4 h-4 mr-1.5" /> Relatório
-              </Link>
-            </Button>
-          )}
+          <Button variant="outline" size="sm" asChild>
+            <Link to={`/participants/${id}/relatorio`}>
+              <BookOpen className="w-4 h-4 mr-1.5" /> Relatório
+            </Link>
+          </Button>
 
           {canDeleteParticipant(user, participant, educatorProgramIds) && (
             <AlertDialog>
