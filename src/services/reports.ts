@@ -11,6 +11,12 @@ export interface ReportParticipant {
   goals: string
   periodicity_days: number | null
   next_date: string
+  celular?: string
+  email?: string
+  birth_date?: string
+  avatar?: string
+  avatar_url?: string
+  program_id?: string
   program_name: string
   educador_name: string
 }

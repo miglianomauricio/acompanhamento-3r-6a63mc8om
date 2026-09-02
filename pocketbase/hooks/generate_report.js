@@ -33,6 +33,12 @@ routerAdd(
       const program = participant.expanded('program_id')
       const educador = participant.expanded('educador_id')
 
+      var avatarName = participant.getString('avatar')
+      var avatarUrl = ''
+      if (avatarName) {
+        avatarUrl = '/api/files/participants/' + participant.id + '/' + avatarName
+      }
+
       const participantData = {
         id: participant.id,
         name: participant.getString('name'),
@@ -44,6 +50,12 @@ routerAdd(
         goals: participant.getString('goals'),
         periodicity_days: participant.get('periodicity_days'),
         next_date: participant.getString('next_date'),
+        celular: participant.getString('celular'),
+        email: participant.getString('email'),
+        birth_date: participant.getString('birth_date'),
+        avatar: avatarName,
+        avatar_url: avatarUrl,
+        program_id: participant.getString('program_id'),
         program_name: program ? program.getString('name') : '',
         educador_name: educador ? educador.getString('name') : '',
       }

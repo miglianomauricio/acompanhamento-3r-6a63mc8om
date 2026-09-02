@@ -230,11 +230,6 @@ export default function ConversationDiary() {
               <ArrowLeft className="w-4 h-4 mr-1.5" /> Lista de Conversas
             </Link>
           </Button>
-          <Button variant="outline" size="sm" asChild>
-            <Link to={`/participants/${id}/relatorio`}>
-              <BookOpen className="w-4 h-4 mr-1.5" /> Relatório
-            </Link>
-          </Button>
           <Button size="sm" asChild className="bg-primary hover:bg-primary/90">
             <Link to={`/conversations/discoveries/new?participant=${id}`}>
               <Sparkles className="w-4 h-4 mr-1.5 text-metanoia-orange-500" /> Novas Descobertas
