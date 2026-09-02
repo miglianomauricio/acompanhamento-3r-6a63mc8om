@@ -28,6 +28,16 @@ export function canDeleteConversation(
   return false
 }
 
+export function canDeleteDiscovery(
+  user: any,
+  _discoveryOrParticipant?: any,
+  _educatorProgramIds: string[] = [],
+): boolean {
+  if (!user) return false
+  if (user.role === 'admin' || user.role === 'educador') return true
+  return false
+}
+
 export function canDeleteCommitment(
   user: any,
   _commitment?: any,
