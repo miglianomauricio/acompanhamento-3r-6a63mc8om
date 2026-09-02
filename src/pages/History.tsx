@@ -30,6 +30,9 @@ import {
   Heart,
   Target,
   Building2,
+  Pencil,
+  Paperclip,
+  FileText,
 } from 'lucide-react'
 import { getPrograms } from '@/services/programs'
 import { isMetanoiaProgram, isAltaPotenciaProgram } from '@/lib/program-utils'
@@ -66,6 +69,8 @@ interface DiscoveryItem {
   indispensable?: string
   desires?: string
   health_restrictions?: string
+  attachment?: string
+  attachmentUrl?: string | null
 }
 
 type TimelineItem = ConversationItem | DiscoveryItem
@@ -140,7 +145,7 @@ export default function History() {
               .collection('discoveries')
               .getFullList({
                 filter: `participant_id = "${p.id}"`,
-                sort: '-created',
+                sort: '-discovery_date,-created',
               })
               .catch(() => []),
           ])
@@ -174,7 +179,7 @@ export default function History() {
           const mappedDiscoveries: DiscoveryItem[] = discList.map((d: any) => ({
             type: 'discovery' as const,
             id: d.id,
-            date: d.created ? d.created.split(' ')[0] : null,
+            date: (d.discovery_date || d.created || '').split(' ')[0] || null,
             created: d.created,
             personal_history: d.personal_history || '',
             company_name: d.company_name || '',
@@ -184,6 +189,8 @@ export default function History() {
             indispensable: d.indispensable || '',
             desires: d.desires || '',
             health_restrictions: d.health_restrictions || '',
+            attachment: d.attachment || '',
+            attachmentUrl: d.attachment ? pb.files.getUrl(d, d.attachment) : null,
           }))
 
           // Unificar timeline ordenada pela data do evento (mais recente primeiro)
@@ -583,9 +590,15 @@ export default function History() {
                                           Descobertas
                                         </Badge>
                                       </div>
+
+                                      <Link
+                                        to={`/conversations/discoveries/${disc.id}/edit`}
+                                        className="flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors"
+                                      >
+                                        <Pencil className="w-3.5 h-3.5" /> Editar
+                                      </Link>
                                     </div>
                                   </CardHeader>
-
                                   <CardContent className="p-4 sm:p-5 space-y-4">
                                     {/* Histórico Pessoal */}
                                     {disc.personal_history && (
@@ -682,6 +695,33 @@ export default function History() {
                                         </div>
                                       )}
                                     </div>
+
+                                    {/* Anexo (Imagem ou PDF) */}
+                                    {disc.attachmentUrl && (
+                                      <div className="p-3 bg-stone-50/80 rounded-lg border border-stone-200/80 space-y-2">
+                                        <div className="flex items-center gap-1.5 text-stone-900 font-semibold text-xs sm:text-sm">
+                                          <Paperclip className="w-4 h-4 text-primary shrink-0" />
+                                          <span>Anexo</span>
+                                        </div>
+                                        {disc.attachment && !disc.attachment.endsWith('.pdf') ? (
+                                          <img
+                                            src={disc.attachmentUrl}
+                                            alt="Anexo da descoberta"
+                                            className="max-h-96 w-auto rounded-md border border-stone-100 object-contain"
+                                          />
+                                        ) : (
+                                          <a
+                                            href={disc.attachmentUrl}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="inline-flex items-center gap-2 text-xs sm:text-sm text-primary underline"
+                                          >
+                                            <FileText className="w-4 h-4 text-red-500" />
+                                            Abrir PDF anexado
+                                          </a>
+                                        )}
+                                      </div>
+                                    )}
 
                                     {/* Restrições de Saúde */}
                                     {disc.health_restrictions && (

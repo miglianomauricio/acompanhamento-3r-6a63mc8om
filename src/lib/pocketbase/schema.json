@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-02T20:56:26.171Z",
+  "generatedAt": "2026-09-02T21:08:25.646Z",
   "collections": [
     {
       "name": "users",
@@ -744,10 +744,23 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "discovery_date",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "attachment",
+          "type": "file",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
-        "CREATE INDEX idx_discoveries_participant_created ON discoveries (participant_id, created DESC)"
+        "CREATE INDEX idx_discoveries_participant_created ON discoveries (participant_id, created DESC)",
+        "CREATE INDEX `idx_discoveries_participant_date` ON `discoveries` (participant_id, discovery_date)"
       ]
     }
   ]

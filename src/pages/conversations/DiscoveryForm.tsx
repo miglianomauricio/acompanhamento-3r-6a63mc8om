@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useLocation } from 'react-router-dom'
+import { useNavigate, useLocation, useParams } from 'react-router-dom'
 import pb from '@/lib/pocketbase/client'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
@@ -22,19 +22,31 @@ import {
   User,
   Heart,
   Target,
-  FileQuestion,
-  HelpCircle,
+  Calendar,
+  Paperclip,
+  FileText,
+  X,
 } from 'lucide-react'
 import { useAuth } from '@/hooks/use-auth'
 import { useEducatorPrograms } from '@/hooks/use-educator-programs'
 import { useToast } from '@/hooks/use-toast'
 import { getPrograms } from '@/services/programs'
 import { displayProgramName, isMetanoiaProgram } from '@/lib/program-utils'
-import { createDiscovery } from '@/services/discoveries'
+import {
+  createDiscovery,
+  getDiscovery,
+  updateDiscovery,
+  isPdfAttachment,
+  getDiscoveryAttachmentUrl,
+} from '@/services/discoveries'
+
+const MAX_FILE_SIZE = 10 * 1024 * 1024 // 10 MB
 
 export default function DiscoveryForm() {
   const navigate = useNavigate()
   const location = useLocation()
+  const params = useParams()
+  const editingId = params.id
   const { user } = useAuth()
   const educatorProgramIds = useEducatorPrograms()
   const { toast } = useToast()
@@ -49,6 +61,11 @@ export default function DiscoveryForm() {
   const [participantsList, setParticipantsList] = useState<any[]>([])
   const [loadingParticipants, setLoadingParticipants] = useState(false)
   const [loading, setLoading] = useState(false)
+
+  const [discoveryDate, setDiscoveryDate] = useState('')
+  const [existingAttachment, setExistingAttachment] = useState<string | null>(null)
+  const [attachmentFile, setAttachmentFile] = useState<File | null>(null)
+  const [removeAttachment, setRemoveAttachment] = useState(false)
 
   const [formData, setFormData] = useState({
     personal_history: '',
@@ -80,6 +97,42 @@ export default function DiscoveryForm() {
       .catch((err) => console.error('Error fetching programs', err))
   }, [user?.role, educatorProgramIds])
 
+  // 1b. Modo edição: carregar a descoberta existente
+  useEffect(() => {
+    if (!editingId) return
+    setLoading(true)
+    getDiscovery(editingId)
+      .then((rec: any) => {
+        setSelectedParticipantId(rec.participant_id || '')
+        setDiscoveryDate(rec.discovery_date ? rec.discovery_date.split(' ')[0] : '')
+        setFormData({
+          personal_history: rec.personal_history || '',
+          company_name: rec.company_name || '',
+          company_business: rec.company_business || '',
+          company_challenge: rec.company_challenge || '',
+          personal_challenge: rec.personal_challenge || '',
+          indispensable: rec.indispensable || '',
+          desires: rec.desires || '',
+          health_restrictions: rec.health_restrictions || '',
+        })
+        if (rec.attachment) {
+          setExistingAttachment(rec.attachment)
+        }
+        if (rec.participant_id && !queryProgram) {
+          setSelectedProgramId(rec.expand?.participant_id?.program_id || '')
+        }
+      })
+      .catch((e: any) => {
+        console.error('Error loading discovery', e)
+        toast({
+          title: 'Erro ao carregar',
+          description: 'Não foi possível carregar a descoberta para edição.',
+          variant: 'destructive',
+        })
+      })
+      .finally(() => setLoading(false))
+  }, [editingId])
+
   // 2. Carregar lista de clientes (filtrado por programa quando selecionado, ou programas do educador)
   useEffect(() => {
     setLoadingParticipants(true)
@@ -105,6 +158,25 @@ export default function DiscoveryForm() {
       .then((records) => {
         setParticipantsList(records)
 
+        // Em modo edição, garantir que o cliente original permaneça selecionável
+        if (
+          editingId &&
+          selectedParticipantId &&
+          !records.some((r) => r.id === selectedParticipantId)
+        ) {
+          setParticipantsList([
+            {
+              id: selectedParticipantId,
+              name: 'Cliente da descoberta original',
+              company: '',
+              role: '',
+              expand: { program_id: null },
+            },
+            ...records,
+          ] as any[])
+          return
+        }
+
         // Se o cliente atualmente selecionado não estiver na nova lista filtrada, desmarcar
         if (selectedParticipantId && !records.some((r) => r.id === selectedParticipantId)) {
           setSelectedParticipantId('')
@@ -116,14 +188,14 @@ export default function DiscoveryForm() {
       .finally(() => {
         setLoadingParticipants(false)
       })
-  }, [user?.role, educatorProgramIds, selectedProgramId])
+  }, [user?.role, educatorProgramIds, selectedProgramId, editingId])
 
   // Se veio participante na query string, carregar seus dados básicos para pré-preencher caso deseje
   useEffect(() => {
-    if (queryParticipant) {
+    if (queryParticipant && !editingId) {
       pb.collection('participants')
         .getOne(queryParticipant, { expand: 'program_id' })
-        .then((part) => {
+        .then((part: any) => {
           setSelectedParticipantId(part.id)
           if (part.program_id) {
             setSelectedProgramId(part.program_id)
@@ -137,7 +209,7 @@ export default function DiscoveryForm() {
         })
         .catch(() => {})
     }
-  }, [queryParticipant])
+  }, [queryParticipant, editingId])
 
   const handleProgramChange = (progId: string) => {
     setSelectedProgramId(progId)
@@ -160,6 +232,27 @@ export default function DiscoveryForm() {
     setFormData((prev) => ({ ...prev, [field]: value }))
   }
 
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0] || null
+    if (file && file.size > MAX_FILE_SIZE) {
+      toast({
+        title: 'Arquivo muito grande',
+        description: 'O tamanho máximo permitido é 10 MB (imagem ou PDF).',
+        variant: 'destructive',
+      })
+      e.target.value = ''
+      return
+    }
+    setAttachmentFile(file)
+    setRemoveAttachment(false)
+  }
+
+  const handleClearFile = () => {
+    setAttachmentFile(null)
+    setRemoveAttachment(true)
+    setExistingAttachment(null)
+  }
+
   const handleSave = async () => {
     if (!selectedParticipantId) {
       return toast({
@@ -170,23 +263,42 @@ export default function DiscoveryForm() {
 
     setLoading(true)
     try {
-      // Cada save cria um NOVO registro em discoveries, preservando a data de preenchimento (created)
-      await createDiscovery({
-        participant_id: selectedParticipantId,
-        personal_history: formData.personal_history,
-        company_name: formData.company_name,
-        company_business: formData.company_business,
-        company_challenge: formData.company_challenge,
-        personal_challenge: formData.personal_challenge,
-        indispensable: formData.indispensable,
-        desires: formData.desires,
-        health_restrictions: formData.health_restrictions,
-      })
+      const fd = new FormData()
+      fd.append('participant_id', selectedParticipantId)
+      // Data informada pelo educador; se vazia, usa a data/hora atual
+      fd.append(
+        'discovery_date',
+        discoveryDate ? `${discoveryDate} 12:00:00.000Z` : new Date().toISOString(),
+      )
+      fd.append('personal_history', formData.personal_history)
+      fd.append('company_name', formData.company_name)
+      fd.append('company_business', formData.company_business)
+      fd.append('company_challenge', formData.company_challenge)
+      fd.append('personal_challenge', formData.personal_challenge)
+      fd.append('indispensable', formData.indispensable)
+      fd.append('desires', formData.desires)
+      fd.append('health_restrictions', formData.health_restrictions)
 
-      toast({
-        title: 'Descobertas registradas!',
-        description: 'Novo registro de descobertas salvo com sucesso no histórico.',
-      })
+      if (attachmentFile) {
+        fd.append('attachment', attachmentFile)
+      } else if (removeAttachment) {
+        fd.append('attachment', '')
+      }
+
+      if (editingId) {
+        await updateDiscovery(editingId, fd)
+        toast({
+          title: 'Descobertas atualizadas!',
+          description: 'Registro de descobertas atualizado com sucesso no histórico.',
+        })
+      } else {
+        // Cada save cria um NOVO registro em discoveries, preservando o versionamento
+        await createDiscovery(fd)
+        toast({
+          title: 'Descobertas registradas!',
+          description: 'Novo registro de descobertas salvo com sucesso no histórico.',
+        })
+      }
 
       // Redireciona para o diário do cliente ou para a página de conversas
       navigate(`/conversations/diary/${selectedParticipantId}`)
@@ -203,6 +315,12 @@ export default function DiscoveryForm() {
     }
   }
 
+  const previewUrl = attachmentFile
+    ? URL.createObjectURL(attachmentFile)
+    : existingAttachment && editingId
+      ? getDiscoveryAttachmentUrl({ collectionId: '', id: editingId }, existingAttachment)
+      : null
+
   return (
     <div className="max-w-4xl mx-auto space-y-6 pb-16">
       {/* Top Header */}
@@ -214,15 +332,17 @@ export default function DiscoveryForm() {
           <div>
             <div className="flex items-center gap-2">
               <h1 className="text-2xl sm:text-3xl font-serif font-bold text-gray-900">
-                Novas Descobertas
+                {editingId ? 'Editar Descobertas' : 'Novas Descobertas'}
               </h1>
               <span className="p-1.5 rounded-md bg-metanoia-orange-100 text-metanoia-orange-700">
                 <Sparkles className="w-4 h-4 text-metanoia-orange-500" />
               </span>
             </div>
             <p className="text-sm text-muted-foreground">
-              Aprofundamento, contexto pessoal e profissional do cliente. Cada preenchimento cria um
-              novo registro histórico.
+              Aprofundamento, contexto pessoal e profissional do cliente.{' '}
+              {editingId
+                ? 'Edite os dados da descoberta selecionada.'
+                : 'Cada preenchimento cria um novo registro histórico.'}
             </p>
           </div>
         </div>
@@ -240,7 +360,7 @@ export default function DiscoveryForm() {
             ) : (
               <Save className="w-4 h-4 mr-2" />
             )}
-            Salvar Descobertas
+            {editingId ? 'Salvar Alterações' : 'Salvar Descobertas'}
           </Button>
         </div>
       </div>
@@ -252,7 +372,7 @@ export default function DiscoveryForm() {
             <User className="w-5 h-5 text-primary" /> Identificação do Cliente
           </CardTitle>
           <CardDescription>
-            Selecione o programa e o cliente para registrar esta descoberta.
+            Selecione o programa e o cliente, e informe a data desta descoberta.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -291,7 +411,7 @@ export default function DiscoveryForm() {
                   />
                 </SelectTrigger>
                 <SelectContent>
-                  {participantsList.map((p) => (
+                  {participantsList.map((p: any) => (
                     <SelectItem key={p.id} value={p.id}>
                       <span className="font-medium">{p.name}</span>
                       {p.company ? ` (${p.company}${p.role ? ` - ${p.role}` : ''})` : ''}
@@ -305,6 +425,25 @@ export default function DiscoveryForm() {
                   )}
                 </SelectContent>
               </Select>
+            </div>
+          </div>
+
+          {/* Data da descoberta */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label className="font-semibold text-stone-800 flex items-center gap-1.5">
+                <Calendar className="w-4 h-4 text-metanoia-orange-500" />
+                Data da descoberta
+              </Label>
+              <Input
+                type="date"
+                value={discoveryDate}
+                onChange={(e) => setDiscoveryDate(e.target.value)}
+                className="bg-white"
+              />
+              <p className="text-xs text-muted-foreground">
+                Se deixada em branco, será usada a data/hora atual. Pode ser uma data retroativa.
+              </p>
             </div>
           </div>
         </CardContent>
@@ -469,6 +608,102 @@ export default function DiscoveryForm() {
             </div>
           </CardContent>
         </Card>
+
+        {/* Bloco 5: Anexo (Imagem ou PDF) */}
+        <Card className="border-stone-200">
+          <CardHeader className="pb-3 border-b border-stone-100">
+            <CardTitle className="text-base sm:text-lg flex items-center gap-2 text-stone-900">
+              <Paperclip className="w-4 h-4 text-primary" /> Anexo (Imagem ou PDF)
+            </CardTitle>
+            <CardDescription>
+              Anexe um documento ou imagem que fará parte desta descoberta no histórico do cliente.
+              Tamanho máximo: 10 MB.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="pt-4 space-y-3">
+            {!attachmentFile && !existingAttachment && (
+              <div className="border-2 border-dashed border-stone-300 rounded-lg p-6 text-center bg-stone-50/60">
+                <input
+                  id="discovery-attachment"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif,application/pdf"
+                  onChange={handleFileChange}
+                  className="sr-only"
+                />
+                <label htmlFor="discovery-attachment" className="cursor-pointer block space-y-1">
+                  <Paperclip className="w-8 h-8 mx-auto text-stone-400" />
+                  <span className="block text-sm font-medium text-stone-700">
+                    Clique para selecionar uma imagem ou PDF
+                  </span>
+                  <span className="block text-xs text-muted-foreground">
+                    JPG, PNG, WEBP, GIF ou PDF • até 10 MB
+                  </span>
+                </label>
+              </div>
+            )}
+
+            {(attachmentFile || existingAttachment) && previewUrl && (
+              <div className="relative border border-stone-200 rounded-lg p-4 bg-white flex items-start gap-4">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="absolute top-2 right-2 h-7 w-7 text-stone-500 hover:text-red-600"
+                  onClick={handleClearFile}
+                  aria-label="Remover anexo"
+                >
+                  <X className="w-4 h-4" />
+                </Button>
+                {attachmentFile && !isPdfAttachment(attachmentFile.name) ? (
+                  <img
+                    src={previewUrl}
+                    alt="Pré-visualização do anexo"
+                    className="max-h-48 rounded-md border border-stone-100 object-contain"
+                  />
+                ) : attachmentFile ? (
+                  <div className="flex items-center gap-3">
+                    <FileText className="w-10 h-10 text-red-500" />
+                    <div>
+                      <p className="text-sm font-medium text-stone-800">{attachmentFile.name}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {(attachmentFile.size / 1024 / 1024).toFixed(2)} MB
+                      </p>
+                    </div>
+                  </div>
+                ) : existingAttachment && !isPdfAttachment(existingAttachment) ? (
+                  <img
+                    src={previewUrl}
+                    alt="Anexo atual"
+                    className="max-h-48 rounded-md border border-stone-100 object-contain"
+                  />
+                ) : (
+                  <div className="flex items-center gap-3">
+                    <FileText className="w-10 h-10 text-red-500" />
+                    <div>
+                      <p className="text-sm font-medium text-stone-800">{existingAttachment}</p>
+                      <p className="text-xs text-muted-foreground">Anexo atual (PDF)</p>
+                    </div>
+                  </div>
+                )}
+                {!attachmentFile && existingAttachment && (
+                  <a
+                    href={previewUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="ml-auto text-xs text-primary underline"
+                  >
+                    Abrir anexo atual
+                  </a>
+                )}
+              </div>
+            )}
+
+            {existingAttachment && !attachmentFile && !removeAttachment && (
+              <p className="text-xs text-muted-foreground">
+                Uma nova seleção substituirá o anexo atual.
+              </p>
+            )}
+          </CardContent>
+        </Card>
       </div>
 
       {/* Bottom Floating/Fixed Action Bar */}
@@ -488,7 +723,7 @@ export default function DiscoveryForm() {
             ) : (
               <Save className="w-5 h-5 mr-2" />
             )}
-            Salvar Descobertas
+            {editingId ? 'Salvar Alterações' : 'Salvar Descobertas'}
           </Button>
         </div>
       </div>

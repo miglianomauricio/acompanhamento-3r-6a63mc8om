@@ -11,6 +11,10 @@ export interface DiscoveryRecord {
   indispensable?: string
   desires?: string
   health_restrictions?: string
+  /** Data informada da descoberta (pode ser retroativa). Fallback: created */
+  discovery_date?: string
+  /** Arquivo anexado (imagem ou PDF) armazenado pelo PocketBase */
+  attachment?: string
   created?: string
   updated?: string
   expand?: {
@@ -31,16 +35,18 @@ export interface DiscoveryRecord {
   }
 }
 
+export const DISCOVERY_MAX_FILE_SIZE = 10 * 1024 * 1024 // 10 MB
+
 export const getDiscoveries = (filter?: string) =>
   pb.collection('discoveries').getFullList<DiscoveryRecord>({
-    sort: '-created',
+    sort: '-discovery_date,-created',
     filter: filter || '',
     expand: 'participant_id.program_id',
   })
 
 export const getDiscoveriesByParticipant = (participantId: string) =>
   pb.collection('discoveries').getFullList<DiscoveryRecord>({
-    sort: '-created',
+    sort: '-discovery_date,-created',
     filter: `participant_id = "${participantId}"`,
     expand: 'participant_id',
   })
@@ -50,10 +56,18 @@ export const getDiscovery = (id: string) =>
     expand: 'participant_id.program_id',
   })
 
-export const createDiscovery = (data: Partial<DiscoveryRecord>) =>
+export const createDiscovery = (data: Partial<DiscoveryRecord> | FormData) =>
   pb.collection('discoveries').create<DiscoveryRecord>(data)
 
-export const updateDiscovery = (id: string, data: Partial<DiscoveryRecord>) =>
+export const updateDiscovery = (id: string, data: Partial<DiscoveryRecord> | FormData) =>
   pb.collection('discoveries').update<DiscoveryRecord>(id, data)
 
 export const deleteDiscovery = (id: string) => pb.collection('discoveries').delete(id)
+
+/** URL do arquivo anexado (imagem ou PDF) de uma descoberta. */
+export const getDiscoveryAttachmentUrl = (record: any, filename?: string) =>
+  filename ? pb.files.getUrl(record, filename) : null
+
+/** Detecta se o anexo é um PDF (pelo nome do arquivo armazenado). */
+export const isPdfAttachment = (filename?: string) =>
+  !!filename && filename.toLowerCase().endsWith('.pdf')
