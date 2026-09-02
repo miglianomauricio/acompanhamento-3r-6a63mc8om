@@ -64,20 +64,6 @@ export default function ParticipantForm() {
       pb.collection('participants')
         .getOne(id)
         .then((data) => {
-          if (
-            user?.role === 'educador' &&
-            data.program_id &&
-            !educatorProgramIds.includes(data.program_id)
-          ) {
-            toast({
-              title: 'Acesso Restrito',
-              description:
-                'Você não tem permissão para editar participantes fora dos seus programas vinculados.',
-              variant: 'destructive',
-            })
-            navigate(`/participants/${id}`)
-            return
-          }
           setFormData({
             name: data.name || '',
             birth_date: data.birth_date ? data.birth_date.split('T')[0] : '',
@@ -100,8 +86,7 @@ export default function ParticipantForm() {
     }
   }, [id, isEdit, navigate, user?.role, educatorProgramIds])
 
-  const allowedPrograms =
-    user?.role === 'educador' ? programs.filter((p) => educatorProgramIds.includes(p.id)) : programs
+  const allowedPrograms = programs
 
   const handleChange = (field: string, value: any) =>
     setFormData((prev) => ({ ...prev, [field]: value }))
@@ -128,16 +113,6 @@ export default function ParticipantForm() {
   const handleSave = async () => {
     if (!formData.name.trim()) {
       return toast({ description: 'Nome é obrigatório.', variant: 'destructive' })
-    }
-    if (
-      user?.role === 'educador' &&
-      formData.program_id &&
-      !educatorProgramIds.includes(formData.program_id)
-    ) {
-      return toast({
-        description: 'Você só pode vincular participantes aos seus programas autorizados.',
-        variant: 'destructive',
-      })
     }
     setLoading(true)
     setFieldErrors({})

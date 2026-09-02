@@ -108,51 +108,115 @@ export default function UserDetail() {
 
     const loadUserData = async () => {
       try {
-        const [userRecord, allProgs] = await Promise.all([
-          pb.collection('users').getOne(id),
-          getPrograms().then((progs) => progs.filter((p) => isMetanoiaProgram(p.name))),
-        ])
+        const allProgs = await getPrograms().then((progs) =>
+          progs.filter((p) => isMetanoiaProgram(p.name)),
+        )
+        setPrograms(allProgs)
+
+        let userRecord: any = null
+        let pRec: any = null
+
+        // 1. Tentar carregar como record da coleção 'users'
+        try {
+          userRecord = await pb.collection('users').getOne(id)
+        } catch (_) {
+          // Pode ser que o id passado seja de um record de 'participants'
+        }
+
+        // 2. Se encontrou o user, procurar pelo participante correspondente
+        if (userRecord) {
+          try {
+            pRec = await pb.collection('participants').getFirstListItem(`user_id = "${id}"`)
+          } catch (_) {
+            if (userRecord.email) {
+              try {
+                pRec = await pb
+                  .collection('participants')
+                  .getFirstListItem(`email = "${userRecord.email.trim()}"`)
+              } catch {
+                /* intentionally ignored */
+              }
+            }
+          }
+        } else {
+          // 3. Se não encontrou em 'users', tentar carregar direto de 'participants'
+          try {
+            pRec = await pb.collection('participants').getOne(id)
+            if (pRec?.user_id) {
+              try {
+                userRecord = await pb.collection('users').getOne(pRec.user_id)
+              } catch {
+                /* intentionally ignored */
+              }
+            }
+            if (!userRecord && pRec?.email) {
+              try {
+                userRecord = await pb
+                  .collection('users')
+                  .getFirstListItem(`email = "${pRec.email.trim()}"`)
+              } catch {
+                /* intentionally ignored */
+              }
+            }
+          } catch (partErr) {
+            console.error('Record not found in users or participants:', partErr)
+          }
+        }
+
+        if (!userRecord && !pRec) {
+          toast({ description: 'Pessoa não encontrada no sistema.', variant: 'destructive' })
+          navigate('/usuarios')
+          return
+        }
+
+        // Se só existe participante sem user correspondente (mock targetUser)
+        if (!userRecord && pRec) {
+          userRecord = {
+            id: pRec.id,
+            name: pRec.name || '',
+            email: pRec.email || '',
+            celular: pRec.celular || '',
+            birth_date: pRec.birth_date || '',
+            role: 'participante',
+            active: pRec.status !== 'pausado',
+            avatar: pRec.avatar,
+            _isParticipantRecordOnly: true,
+          }
+        }
 
         setTargetUser(userRecord)
-        setPrograms(allProgs)
-        setName(userRecord.name || '')
-        setEmail(userRecord.email || '')
-        setCelular(userRecord.celular || '')
-        setBirthDate(userRecord.birth_date ? userRecord.birth_date.split('T')[0] : '')
-        setRole(userRecord.role || 'educador')
+        setParticipantRecord(pRec)
+
+        // Mesclar dados com fallback inteligente (priorizar valor preenchido entre user e participant)
+        const resolvedName = userRecord.name || pRec?.name || ''
+        const resolvedEmail = userRecord.email || pRec?.email || ''
+        const resolvedCelular = userRecord.celular || pRec?.celular || ''
+        const resolvedBirthDateRaw = userRecord.birth_date || pRec?.birth_date || ''
+        const resolvedBirthDate = resolvedBirthDateRaw ? resolvedBirthDateRaw.split('T')[0] : ''
+
+        setName(resolvedName)
+        setEmail(resolvedEmail)
+        setCelular(resolvedCelular)
+        setBirthDate(resolvedBirthDate)
+        setRole(userRecord.role || 'participante')
         setIsActive(userRecord.active !== false)
 
         let initialAvatarPreview: string | null = null
-        if (userRecord.avatar) {
+        if (userRecord.avatar && !userRecord._isParticipantRecordOnly) {
           initialAvatarPreview = pb.files.getUrl(userRecord, userRecord.avatar)
+        } else if (pRec?.avatar) {
+          initialAvatarPreview = pb.files.getUrl(pRec, pRec.avatar)
         }
 
         // Se for educador, carregar educator_programs
         if (userRecord.role === 'educador') {
           const eduProgs = await pb.collection('educator_programs').getFullList({
-            filter: `educador_id = "${id}"`,
+            filter: `educador_id = "${userRecord.id}"`,
           })
           setSelectedEducatorPrograms(eduProgs.map((ep: any) => ep.program_id))
         }
 
-        // Se houver registro de participante associado
-        let pRec: any = null
-        try {
-          pRec = await pb.collection('participants').getFirstListItem(`user_id = "${id}"`)
-        } catch (_) {
-          if (userRecord.email) {
-            try {
-              pRec = await pb
-                .collection('participants')
-                .getFirstListItem(`email = "${userRecord.email}"`)
-            } catch {
-              /* intentionally ignored */
-            }
-          }
-        }
-
         if (pRec) {
-          setParticipantRecord(pRec)
           setCompany(pRec.company || '')
           setClientRole(pRec.role || '')
           setProgramId(pRec.program_id || '')
@@ -161,15 +225,12 @@ export default function UserDetail() {
           setPeriodicityDays(pRec.periodicity_days || 15)
           setNextDate(pRec.next_date ? pRec.next_date.split('T')[0] : '')
           setGoals(pRec.goals || '')
-          if (!initialAvatarPreview && pRec.avatar) {
-            initialAvatarPreview = pb.files.getUrl(pRec, pRec.avatar)
-          }
         }
 
         setAvatarPreview(initialAvatarPreview)
       } catch (e) {
         console.error(e)
-        toast({ description: 'Usuário não encontrado.', variant: 'destructive' })
+        toast({ description: 'Erro ao carregar dados da pessoa.', variant: 'destructive' })
         navigate('/usuarios')
       } finally {
         setLoading(false)
@@ -185,11 +246,7 @@ export default function UserDetail() {
   // Próprio usuário: pode editar dados do seu próprio perfil.
   const isEducatorAuthorizedForClient =
     currentUser?.role === 'educador' &&
-    targetUser?.role === 'participante' &&
-    Boolean(
-      (participantRecord?.program_id || programId) &&
-      educatorProgramIds.includes(participantRecord?.program_id || programId),
-    )
+    (targetUser?.role === 'participante' || role === 'participante')
 
   const isEditable = isAdmin || isSelf || isEducatorAuthorizedForClient
   if (loading) {
@@ -477,7 +534,16 @@ export default function UserDetail() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          {/* Botão Relatório de Jornada para Clientes */}
+          {(targetUser.role === 'participante' || role === 'participante' || participantRecord) && (
+            <Button variant="outline" asChild>
+              <Link to={`/participants/${participantRecord?.id || targetUser.id}/relatorio`}>
+                <BookOpen className="w-4 h-4 mr-2 text-primary" /> Relatório
+              </Link>
+            </Button>
+          )}
+
           <Button variant="outline" onClick={() => navigate('/usuarios')} disabled={saving}>
             Voltar
           </Button>
@@ -505,8 +571,8 @@ export default function UserDetail() {
             Modo de Apenas Visualização
           </AlertTitle>
           <AlertDescription className="text-metanoia-orange-800 text-sm">
-            Você tem permissão para visualizar este perfil. A edição é autorizada para
-            administradores, o próprio usuário ou educadores responsáveis pelo programa vinculado.
+            Você tem permissão para visualizar este perfil. A edição deste usuário é restrita a
+            administradores ou ao próprio usuário.
           </AlertDescription>
         </Alert>
       )}
@@ -952,24 +1018,33 @@ export default function UserDetail() {
       </Card>
 
       {/* Bottom Actions */}
-      <div className="flex items-center justify-between pt-4 border-t">
+      <div className="flex items-center justify-between pt-4 border-t flex-wrap gap-3">
         <Button variant="outline" onClick={() => navigate('/usuarios')} disabled={saving}>
           <ArrowLeft className="w-4 h-4 mr-2" /> Voltar para Nossas pessoas
         </Button>
-        {isEditable && (
-          <Button
-            onClick={handleSave}
-            disabled={saving}
-            className="bg-primary hover:bg-primary/90 px-8 font-semibold shadow"
-          >
-            {saving ? (
-              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-            ) : (
-              <Save className="w-4 h-4 mr-2" />
-            )}
-            Salvar Alterações
-          </Button>
-        )}
+        <div className="flex items-center gap-2">
+          {(targetUser.role === 'participante' || role === 'participante' || participantRecord) && (
+            <Button variant="outline" asChild>
+              <Link to={`/participants/${participantRecord?.id || targetUser.id}/relatorio`}>
+                <BookOpen className="w-4 h-4 mr-2 text-primary" /> Relatório de Jornada
+              </Link>
+            </Button>
+          )}
+          {isEditable && (
+            <Button
+              onClick={handleSave}
+              disabled={saving}
+              className="bg-primary hover:bg-primary/90 px-8 font-semibold shadow"
+            >
+              {saving ? (
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              ) : (
+                <Save className="w-4 h-4 mr-2" />
+              )}
+              Salvar Alterações
+            </Button>
+          )}
+        </div>
       </div>
 
       {/* Modal de recorte / enquadramento da foto */}

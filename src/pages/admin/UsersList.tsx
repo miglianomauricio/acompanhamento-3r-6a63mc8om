@@ -78,6 +78,8 @@ export default function UsersList() {
   const [deleting, setDeleting] = useState(false)
 
   const isAdmin = currentUser?.role === 'admin'
+  const isEducator = currentUser?.role === 'educador'
+  const canCreateUser = isAdmin || isEducator
 
   const loadData = async () => {
     try {
@@ -191,8 +193,32 @@ export default function UsersList() {
     if (!deleteTarget) return
     setDeleting(true)
     try {
-      await pb.collection('users').delete(deleteTarget.id)
+      // 1. Tentar deletar da coleção 'users'
+      try {
+        await pb.collection('users').delete(deleteTarget.id)
+      } catch (err) {
+        console.warn('Could not delete from users directly, attempting participant cleanup:', err)
+      }
+
+      // 2. Tentar deletar da coleção 'participants' se existir participante associado
+      const associatedParticipant = userToParticipantMap[deleteTarget.id]
+      if (associatedParticipant?.id) {
+        try {
+          await pb.collection('participants').delete(associatedParticipant.id)
+        } catch {
+          /* intentionally ignored */
+        }
+      } else {
+        // Se o id alvo for o id do participante diretamente
+        try {
+          await pb.collection('participants').delete(deleteTarget.id)
+        } catch {
+          /* intentionally ignored */
+        }
+      }
+
       setDeleteTarget(null)
+      loadData()
     } catch (e) {
       console.error(e)
     } finally {
@@ -231,10 +257,10 @@ export default function UsersList() {
               : 'Lista completa de pessoas registradas na Metanoia'}
           </p>
         </div>
-        {isAdmin && (
+        {canCreateUser && (
           <Button asChild>
             <Link to="/usuarios/new">
-              <Plus className="w-4 h-4 mr-2" /> Novo Usuário
+              <Plus className="w-4 h-4 mr-2" /> {isAdmin ? 'Novo Usuário' : 'Novo Cliente'}
             </Link>
           </Button>
         )}
@@ -265,15 +291,22 @@ export default function UsersList() {
 
           // Determinar se o educador logado pode editar este usuário
           // Admin pode editar tudo;
-          // Educador pode editar a si mesmo ou clientes vinculados aos programas sob sua gestão
+          // Educador pode editar a si mesmo ou a qualquer cliente (participante)
           let canEdit = false
           if (isAdmin || isSelf) {
             canEdit = true
           } else if (currentUser?.role === 'educador' && u.role === 'participante') {
-            const clientProgId = participantRecord?.program_id
-            if (clientProgId && educatorProgramIds.includes(clientProgId)) {
-              canEdit = true
-            }
+            canEdit = true
+          }
+
+          // Determinar se pode excluir
+          // Admin pode excluir qualquer usuário (exceto a si mesmo)
+          // Educador pode excluir clientes (participante)
+          let canDelete = false
+          if (isAdmin && !isSelf) {
+            canDelete = true
+          } else if (currentUser?.role === 'educador' && u.role === 'participante' && !isSelf) {
+            canDelete = true
           }
 
           // URL do avatar: priorizar avatar do user, depois do participant vinculado
@@ -377,7 +410,7 @@ export default function UsersList() {
                   </Button>
                 )}
 
-                {isAdmin && !isSelf && (
+                {canDelete && (
                   <Button
                     variant="ghost"
                     size="sm"

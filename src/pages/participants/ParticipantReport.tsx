@@ -157,11 +157,16 @@ export default function ParticipantReport() {
     <div className="max-w-5xl mx-auto space-y-8 pb-16 print:p-0 print:m-0 print:space-y-6 print:max-w-none">
       {/* Top action bar - Hidden during print */}
       <div className="flex flex-wrap items-center justify-between gap-4 print:hidden bg-white p-4 rounded-xl border shadow-xs">
-        <Button variant="outline" size="sm" asChild>
-          <Link to={`/participants/${id}`}>
-            <ArrowLeft className="w-4 h-4 mr-2" /> Voltar para Ficha do Cliente
-          </Link>
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" asChild>
+            <Link to={`/usuarios/${p.id || id}`}>
+              <ArrowLeft className="w-4 h-4 mr-2" /> Voltar para Ficha do Cliente
+            </Link>
+          </Button>
+          <Button variant="ghost" size="sm" asChild>
+            <Link to="/usuarios">Nossas pessoas</Link>
+          </Button>
+        </div>
         <div className="flex items-center gap-2">
           <Button
             variant="default"

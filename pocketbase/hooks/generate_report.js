@@ -10,21 +10,53 @@ routerAdd(
     const userRole = auth.getString('role')
 
     try {
-      const participant = $app.findRecordById('participants', id)
+      var participant = null
+      try {
+        participant = $app.findRecordById('participants', id)
+      } catch (_) {}
 
-      if (userRole === 'educador') {
-        const progId = participant.getString('program_id')
-        const mappings = $app.findRecordsByFilter(
-          'educator_programs',
-          'educador_id = "' + userId + '" && program_id = "' + progId + '"',
-          '',
-          1,
-          0,
-        )
-        if (!mappings || mappings.length === 0) {
-          return e.forbiddenError(
-            'Você não tem permissão para visualizar o relatório deste participante.',
-          )
+      if (!participant) {
+        // Tentar encontrar por user_id = id
+        try {
+          var byUser = $app.findRecordsByFilter('participants', 'user_id = "' + id + '"', '', 1, 0)
+          if (byUser && byUser.length > 0) {
+            participant = byUser[0]
+          }
+        } catch (_) {}
+      }
+
+      if (!participant) {
+        // Tentar encontrar participante por email do usuário correspondente ao ID
+        try {
+          var userObj = $app.findRecordById('users', id)
+          var userEmail = userObj ? userObj.getString('email') : ''
+          if (userEmail) {
+            var byEmail = $app.findRecordsByFilter(
+              'participants',
+              'email = "' + userEmail + '"',
+              '',
+              1,
+              0,
+            )
+            if (byEmail && byEmail.length > 0) {
+              participant = byEmail[0]
+            }
+          }
+        } catch (_) {}
+      }
+
+      if (!participant) {
+        return e.notFoundError('Participante não encontrado')
+      }
+
+      var participantRecordId = participant.id
+
+      if (userRole === 'participante') {
+        if (
+          participant.getString('user_id') !== userId &&
+          participant.getString('email') !== auth.getString('email')
+        ) {
+          return e.forbiddenError('Você não tem permissão para visualizar este relatório.')
         }
       }
 
@@ -62,7 +94,7 @@ routerAdd(
 
       var conversations = $app.findRecordsByFilter(
         'conversations',
-        'participant_id = "' + id + '"',
+        'participant_id = "' + participantRecordId + '"',
         'date,created',
         0,
         0,
@@ -93,7 +125,7 @@ routerAdd(
 
       var commitments = $app.findRecordsByFilter(
         'commitments',
-        'participant_id = "' + id + '"',
+        'participant_id = "' + participantRecordId + '"',
         'deadline',
         0,
         0,

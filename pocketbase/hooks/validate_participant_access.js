@@ -4,25 +4,7 @@ onRecordCreateRequest((e) => {
     throw new BadRequestError('Autenticação necessária')
   }
   var role = auth.getString('role')
-  if (role === 'admin') {
-    return e.next()
-  }
-  if (role === 'educador') {
-    var userId = auth.id
-    var progId = e.record.getString('program_id')
-    if (!progId) {
-      throw new BadRequestError('Programa não informado')
-    }
-    var mappings = $app.findRecordsByFilter(
-      'educator_programs',
-      'educador_id = "' + userId + '" && program_id = "' + progId + '"',
-      '',
-      1,
-      0,
-    )
-    if (!mappings || mappings.length === 0) {
-      throw new ForbiddenError('Você não tem permissão para cadastrar participantes neste programa')
-    }
+  if (role === 'admin' || role === 'educador') {
     return e.next()
   }
   throw new ForbiddenError('Acesso não autorizado')
@@ -34,29 +16,7 @@ onRecordUpdateRequest((e) => {
     throw new BadRequestError('Autenticação necessária')
   }
   var role = auth.getString('role')
-  if (role === 'admin') {
-    return e.next()
-  }
-  if (role === 'educador') {
-    var userId = auth.id
-    var progId = e.record.getString('program_id')
-    if (!progId) {
-      var existing = $app.findRecordById('participants', e.record.id)
-      progId = existing ? existing.getString('program_id') : ''
-    }
-    if (!progId) {
-      throw new ForbiddenError('Participante não vinculado a nenhum programa')
-    }
-    var mappings = $app.findRecordsByFilter(
-      'educator_programs',
-      'educador_id = "' + userId + '" && program_id = "' + progId + '"',
-      '',
-      1,
-      0,
-    )
-    if (!mappings || mappings.length === 0) {
-      throw new ForbiddenError('Você não tem permissão para editar participantes deste programa')
-    }
+  if (role === 'admin' || role === 'educador') {
     return e.next()
   }
   throw new ForbiddenError('Acesso não autorizado')
@@ -68,29 +28,7 @@ onRecordDeleteRequest((e) => {
     throw new BadRequestError('Autenticação necessária')
   }
   var role = auth.getString('role')
-  if (role === 'admin') {
-    return e.next()
-  }
-  if (role === 'educador') {
-    var userId = auth.id
-    var progId = e.record.getString('program_id')
-    if (!progId) {
-      var existing = $app.findRecordById('participants', e.record.id)
-      progId = existing ? existing.getString('program_id') : ''
-    }
-    if (!progId) {
-      throw new ForbiddenError('Participante não vinculado a nenhum programa')
-    }
-    var mappings = $app.findRecordsByFilter(
-      'educator_programs',
-      'educador_id = "' + userId + '" && program_id = "' + progId + '"',
-      '',
-      1,
-      0,
-    )
-    if (!mappings || mappings.length === 0) {
-      throw new ForbiddenError('Você não tem permissão para excluir participantes deste programa')
-    }
+  if (role === 'admin' || role === 'educador') {
     return e.next()
   }
   throw new ForbiddenError('Acesso não autorizado')

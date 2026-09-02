@@ -78,7 +78,16 @@ export default function AddUser() {
       .catch(() => {})
   }, [])
 
-  if (user?.role !== 'admin') {
+  const isEducator = user?.role === 'educador'
+  const isAdmin = user?.role === 'admin'
+
+  useEffect(() => {
+    if (isEducator) {
+      setRole('participante')
+    }
+  }, [isEducator])
+
+  if (!isAdmin && !isEducator) {
     return <Navigate to="/" replace />
   }
 
@@ -315,43 +324,45 @@ export default function AddUser() {
       </div>
 
       {/* Seletor do Papel / Tipo de Usuário */}
-      <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-lg">Função / Perfil de Acesso</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-2">
-            <Label>Selecione a função do usuário *</Label>
-            <Select
-              value={role}
-              onValueChange={(v: 'participante' | 'educador' | 'admin') => {
-                setRole(v)
-                setFieldErrors({})
-              }}
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="participante">
-                  Cliente (Formulário completo de jornada e login)
-                </SelectItem>
-                <SelectItem value="educador">
-                  Educador (Acesso ao Painel 3R e programas vinculados)
-                </SelectItem>
-                <SelectItem value="admin">Administrador Geral</SelectItem>
-              </SelectContent>
-            </Select>
-            <p className="text-xs text-muted-foreground mt-1">
-              {role === 'participante' &&
-                'Cria a conta de acesso e o perfil completo do participante com vinculação direta.'}
-              {role === 'educador' &&
-                'Cria o acesso para educador-guia e permite selecionar os programas autorizados.'}
-              {role === 'admin' && 'Cria um usuário com acesso administrativo completo.'}
-            </p>
-          </div>
-        </CardContent>
-      </Card>
+      {isAdmin && (
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="text-lg">Função / Perfil de Acesso</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-2">
+              <Label>Selecione a função do usuário *</Label>
+              <Select
+                value={role}
+                onValueChange={(v: 'participante' | 'educador' | 'admin') => {
+                  setRole(v)
+                  setFieldErrors({})
+                }}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="participante">
+                    Cliente (Formulário completo de jornada e login)
+                  </SelectItem>
+                  <SelectItem value="educador">
+                    Educador (Acesso ao Painel 3R e programas vinculados)
+                  </SelectItem>
+                  <SelectItem value="admin">Administrador Geral</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground mt-1">
+                {role === 'participante' &&
+                  'Cria a conta de acesso e o perfil completo do participante com vinculação direta.'}
+                {role === 'educador' &&
+                  'Cria o acesso para educador-guia e permite selecionar os programas autorizados.'}
+                {role === 'admin' && 'Cria um usuário com acesso administrativo completo.'}
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      )}
 
       {/* FORMULÁRIO COMPLETO DE CLIENTE (PARTICIPANTE) */}
       {role === 'participante' && (
