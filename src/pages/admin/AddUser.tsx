@@ -19,6 +19,7 @@ import {
 import { Save, ArrowLeft, Loader2, Upload, UserPlus } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { extractFieldErrors, getErrorMessage, type FieldErrors } from '@/lib/pocketbase/errors'
+import { formatPhoneBR } from '@/lib/phone-utils'
 import { getPrograms } from '@/services/programs'
 import { isMetanoiaProgram } from '@/lib/program-utils'
 import { ProgramName } from '@/components/ProgramName'
@@ -99,6 +100,12 @@ export default function AddUser() {
   const handleStandardChange = (field: string, value: string) => {
     setStandardFormData((prev) => ({ ...prev, [field]: value }))
     setFieldErrors((prev) => ({ ...prev, [field]: '' }))
+  }
+
+  const handleCelularChange = (field: 'clientFormData' | 'standardFormData', value: string) => {
+    const setter = field === 'clientFormData' ? setClientFormData : setStandardFormData
+    setter((prev: any) => ({ ...prev, celular: formatPhoneBR(value) }))
+    setFieldErrors((prev) => ({ ...prev, celular: '' }))
   }
 
   const toggleEducatorProgram = (programId: string) => {
@@ -433,7 +440,7 @@ export default function AddUser() {
                   <Input
                     type="tel"
                     value={clientFormData.celular}
-                    onChange={(e) => handleClientChange('celular', e.target.value)}
+                    onChange={(e) => handleCelularChange('clientFormData', e.target.value)}
                     placeholder="(00) 00000-0000"
                   />
                   {fieldErrors.celular && (
@@ -627,7 +634,7 @@ export default function AddUser() {
                   <Label>Telefone celular {role === 'educador' ? '*' : ''}</Label>
                   <Input
                     value={standardFormData.celular}
-                    onChange={(e) => handleStandardChange('celular', e.target.value)}
+                    onChange={(e) => handleCelularChange('standardFormData', e.target.value)}
                     placeholder="(00) 00000-0000"
                   />
                   {fieldErrors.celular && (

@@ -42,6 +42,7 @@ import {
 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { extractFieldErrors, getErrorMessage, type FieldErrors } from '@/lib/pocketbase/errors'
+import { formatPhoneBR } from '@/lib/phone-utils'
 import { getPrograms } from '@/services/programs'
 import { isMetanoiaProgram } from '@/lib/program-utils'
 import { ProgramName } from '@/components/ProgramName'
@@ -667,7 +668,7 @@ export default function UserDetail() {
                 type="tel"
                 value={celular}
                 onChange={(e) => {
-                  setCelular(e.target.value)
+                  setCelular(formatPhoneBR(e.target.value))
                   setFieldErrors((prev) => ({ ...prev, celular: '' }))
                 }}
                 placeholder="(00) 00000-0000"

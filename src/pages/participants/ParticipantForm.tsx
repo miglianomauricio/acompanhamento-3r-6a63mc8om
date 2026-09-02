@@ -20,6 +20,7 @@ import { getPrograms } from '@/services/programs'
 import { isMetanoiaProgram } from '@/lib/program-utils'
 import { ProgramName } from '@/components/ProgramName'
 import { extractFieldErrors, getErrorMessage, type FieldErrors } from '@/lib/pocketbase/errors'
+import { formatPhoneBR } from '@/lib/phone-utils'
 import { useEducatorPrograms } from '@/hooks/use-educator-programs'
 import { ImageCropDialog } from '@/components/ImageCropDialog'
 
@@ -90,6 +91,9 @@ export default function ParticipantForm() {
 
   const handleChange = (field: string, value: any) =>
     setFormData((prev) => ({ ...prev, [field]: value }))
+
+  const handleCelularChange = (value: string) =>
+    setFormData((prev) => ({ ...prev, celular: formatPhoneBR(value) }))
 
   const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -307,7 +311,7 @@ export default function ParticipantForm() {
               <Input
                 type="tel"
                 value={formData.celular}
-                onChange={(e) => handleChange('celular', e.target.value)}
+                onChange={(e) => handleCelularChange(e.target.value)}
                 placeholder="(00) 00000-0000"
               />
               {fieldErrors.celular && <p className="text-sm text-red-500">{fieldErrors.celular}</p>}
@@ -417,6 +421,7 @@ export default function ParticipantForm() {
         <Button variant="outline" onClick={() => navigate(-1)}>
           Cancelar
         </Button>
+
         <Button onClick={handleSave} disabled={loading}>
           {loading ? (
             <Loader2 className="w-4 h-4 mr-2 animate-spin" />

@@ -9,14 +9,10 @@ import { Save, Loader2, KeyRound, User, Users, Upload } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useToast } from '@/hooks/use-toast'
 import { extractFieldErrors, type FieldErrors } from '@/lib/pocketbase/errors'
+import { formatPhoneBR } from '@/lib/phone-utils'
 import { ImageCropDialog } from '@/components/ImageCropDialog'
 
-function formatPhone(value: string): string {
-  const digits = value.replace(/\D/g, '').slice(0, 11)
-  if (digits.length <= 2) return digits
-  if (digits.length <= 7) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`
-  return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`
-}
+const formatPhone = formatPhoneBR
 
 export default function Settings() {
   const { user } = useAuth()

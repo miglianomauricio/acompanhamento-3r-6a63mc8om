@@ -23,3 +23,14 @@ export const updateUser = (id: string, data: Record<string, any>) =>
   pb.collection('users').update(id, data)
 
 export const deleteUser = (id: string) => pb.collection('users').delete(id)
+
+/**
+ * Define (ou redefine) a senha de acesso de um usuário cliente.
+ * O PocketBase exige que password e passwordConfirm sejam enviados juntos
+ * ao atualizar a credencial de um auth record.
+ */
+export const setClientPassword = (id: string, password: string) =>
+  pb.collection('users').update(id, {
+    password,
+    passwordConfirm: password,
+  })
