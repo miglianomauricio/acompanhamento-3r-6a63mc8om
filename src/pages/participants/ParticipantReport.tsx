@@ -604,69 +604,87 @@ export default function ParticipantReport() {
                               )}
 
                               {/* Linha 2: Cards Realizações (3R) / Resultados (3R) / Região de Lucro (3R) */}
-                              {hasLine2Any && (
-                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                                  {/* Realizações (3R) */}
-                                  {hasRz && (
-                                    <div className="bg-stone-50/60 rounded-xl p-3.5 border border-stone-200/80 space-y-2">
-                                      <div className="flex items-center gap-1.5 text-stone-900 font-bold text-xs">
-                                        <CheckCircle2 className="w-3.5 h-3.5 text-[#004538]" />
-                                        <span>Realizações (3R)</span>
-                                      </div>
-                                      <ul className="space-y-1 text-xs text-stone-700">
-                                        {m.synthesis.realizacoes
-                                          .filter(hasRealText)
-                                          .map((item, rIdx) => (
-                                            <li key={rIdx} className="flex items-start gap-1.5">
-                                              <span className="text-stone-400 mt-1">•</span>
-                                              <span className="leading-tight">{item}</span>
-                                            </li>
-                                          ))}
-                                      </ul>
-                                    </div>
-                                  )}
+                              {hasLine2Any &&
+                                (() => {
+                                  const line2Count =
+                                    (hasRz ? 1 : 0) + (hasRes ? 1 : 0) + (hasRl ? 1 : 0)
+                                  const gridClass =
+                                    line2Count === 3
+                                      ? 'grid grid-cols-1 sm:grid-cols-3 gap-3'
+                                      : line2Count === 2
+                                        ? 'grid grid-cols-1 sm:grid-cols-2 gap-3'
+                                        : 'grid grid-cols-1 gap-3'
 
-                                  {/* Resultados (3R) */}
-                                  {hasRes && (
-                                    <div className="bg-stone-50/60 rounded-xl p-3.5 border border-stone-200/80 space-y-2">
-                                      <div className="flex items-center gap-1.5 text-stone-900 font-bold text-xs">
-                                        <Briefcase className="w-3.5 h-3.5 text-[#004538]" />
-                                        <span>Resultados (3R)</span>
-                                      </div>
-                                      <ul className="space-y-1 text-xs text-stone-700">
-                                        {m.synthesis.resultados
-                                          .filter(hasRealText)
-                                          .map((item, resIdx) => (
-                                            <li key={resIdx} className="flex items-start gap-1.5">
-                                              <span className="text-stone-400 mt-1">•</span>
-                                              <span className="leading-tight">{item}</span>
-                                            </li>
-                                          ))}
-                                      </ul>
-                                    </div>
-                                  )}
+                                  return (
+                                    <div className={gridClass}>
+                                      {/* Realizações (3R) */}
+                                      {hasRz && (
+                                        <div className="bg-stone-50/60 rounded-xl p-3.5 border border-stone-200/80 space-y-2">
+                                          <div className="flex items-center gap-1.5 text-stone-900 font-bold text-xs">
+                                            <CheckCircle2 className="w-3.5 h-3.5 text-[#004538]" />
+                                            <span>Realizações (3R)</span>
+                                          </div>
+                                          <ul className="space-y-1 text-xs text-stone-700">
+                                            {m.synthesis.realizacoes
+                                              .filter(hasRealText)
+                                              .map((item, rIdx) => (
+                                                <li key={rIdx} className="flex items-start gap-1.5">
+                                                  <span className="text-stone-400 mt-1">•</span>
+                                                  <span className="leading-tight">{item}</span>
+                                                </li>
+                                              ))}
+                                          </ul>
+                                        </div>
+                                      )}
 
-                                  {/* Região de Lucro (3R) */}
-                                  {hasRl && (
-                                    <div className="bg-stone-50/60 rounded-xl p-3.5 border border-stone-200/80 space-y-2">
-                                      <div className="flex items-center gap-1.5 text-stone-900 font-bold text-xs">
-                                        <DollarSign className="w-3.5 h-3.5 text-[#D76B00]" />
-                                        <span>Região de Lucro (3R)</span>
-                                      </div>
-                                      <ul className="space-y-1 text-xs text-stone-700">
-                                        {m.synthesis.regiao_de_lucro
-                                          .filter(hasRealText)
-                                          .map((item, rlIdx) => (
-                                            <li key={rlIdx} className="flex items-start gap-1.5">
-                                              <span className="text-stone-400 mt-1">•</span>
-                                              <span className="leading-tight">{item}</span>
-                                            </li>
-                                          ))}
-                                      </ul>
+                                      {/* Resultados (3R) */}
+                                      {hasRes && (
+                                        <div className="bg-stone-50/60 rounded-xl p-3.5 border border-stone-200/80 space-y-2">
+                                          <div className="flex items-center gap-1.5 text-stone-900 font-bold text-xs">
+                                            <Briefcase className="w-3.5 h-3.5 text-[#004538]" />
+                                            <span>Resultados (3R)</span>
+                                          </div>
+                                          <ul className="space-y-1 text-xs text-stone-700">
+                                            {m.synthesis.resultados
+                                              .filter(hasRealText)
+                                              .map((item, resIdx) => (
+                                                <li
+                                                  key={resIdx}
+                                                  className="flex items-start gap-1.5"
+                                                >
+                                                  <span className="text-stone-400 mt-1">•</span>
+                                                  <span className="leading-tight">{item}</span>
+                                                </li>
+                                              ))}
+                                          </ul>
+                                        </div>
+                                      )}
+
+                                      {/* Região de Lucro (3R) */}
+                                      {hasRl && (
+                                        <div className="bg-stone-50/60 rounded-xl p-3.5 border border-stone-200/80 space-y-2">
+                                          <div className="flex items-center gap-1.5 text-stone-900 font-bold text-xs">
+                                            <DollarSign className="w-3.5 h-3.5 text-[#D76B00]" />
+                                            <span>Região de Lucro (3R)</span>
+                                          </div>
+                                          <ul className="space-y-1 text-xs text-stone-700">
+                                            {m.synthesis.regiao_de_lucro
+                                              .filter(hasRealText)
+                                              .map((item, rlIdx) => (
+                                                <li
+                                                  key={rlIdx}
+                                                  className="flex items-start gap-1.5"
+                                                >
+                                                  <span className="text-stone-400 mt-1">•</span>
+                                                  <span className="leading-tight">{item}</span>
+                                                </li>
+                                              ))}
+                                          </ul>
+                                        </div>
+                                      )}
                                     </div>
-                                  )}
-                                </div>
-                              )}
+                                  )
+                                })()}
                             </div>
                           )}
 
