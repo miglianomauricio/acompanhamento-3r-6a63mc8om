@@ -623,7 +623,7 @@ export default function UserDetail() {
         </Alert>
       )}
 
-      {/* Card 1: Informações Principais e Foto */}
+      {/* Card 1: Informações Principais e Contato */}
       <Card>
         <CardHeader className="pb-3 border-b">
           <CardTitle className="text-lg flex items-center gap-2">

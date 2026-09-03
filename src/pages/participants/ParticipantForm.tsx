@@ -352,8 +352,6 @@ export default function ParticipantForm() {
           Salvar
         </Button>
       </div>
-
-      {/* Modal de recorte / enquadramento da foto */}
     </div>
   )
 }

@@ -313,15 +313,13 @@ export default function ParticipantDetail() {
         </div>
       </div>
 
-      {/* Card 1: Foto e Identificação */}
+      {/* Card 1: Identificação e Contato */}
       <Card>
         <CardHeader className="pb-3 border-b">
           <CardTitle className="text-lg flex items-center gap-2">
             <User className="w-5 h-5 text-primary" /> Informações Pessoais & Contato
           </CardTitle>
-          <CardDescription>
-            Foto de perfil, nome completo, data de nascimento e canais de contato.
-          </CardDescription>
+          <CardDescription>Nome completo, data de nascimento e canais de contato.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-5 pt-5">
           <div className="space-y-2">
