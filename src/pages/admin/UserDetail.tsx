@@ -53,7 +53,6 @@ import {
 } from '@/services/educator-programs'
 import { getParticipantPrograms, syncParticipantPrograms } from '@/services/participant-programs'
 import { getUsers } from '@/services/users'
-import { Checkbox } from '@/components/ui/checkbox'
 
 export default function UserDetail() {
   const { id } = useParams<{ id: string }>()

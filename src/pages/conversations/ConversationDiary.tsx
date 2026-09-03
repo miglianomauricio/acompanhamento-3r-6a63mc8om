@@ -70,6 +70,22 @@ interface DiaryDiscovery {
   health_restrictions?: string
   attachment?: string
   attachmentUrl?: string | null
+  expand?: {
+    program_id?: {
+      id?: string
+      name?: string
+    }
+    participant_id?: {
+      id?: string
+      name?: string
+      expand?: {
+        program_id?: {
+          id?: string
+          name?: string
+        }
+      }
+    }
+  }
 }
 
 type DiaryTimelineItem =
@@ -131,6 +147,7 @@ export default function ConversationDiary() {
           health_restrictions: d.health_restrictions || '',
           attachment: d.attachment || '',
           attachmentUrl: d.attachment ? pb.files.getUrl(d, d.attachment) : null,
+          expand: d.expand,
         })),
       )
 
