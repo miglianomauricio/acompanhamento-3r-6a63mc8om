@@ -497,11 +497,20 @@ export default function UserDetail() {
         // Regra PocketBase para auth collection (users):
         // Se o e-mail foi alterado, enviar 'email' e 'emailConfirm' com o mesmo valor.
         // Se o e-mail NÃO foi alterado, NÃO enviar nenhum dos dois no payload de update.
-        // Nunca enviar password ou passwordConfirm vazios ou desiguais.
-        const currentEmail = (targetUser?.email || '').trim().toLowerCase()
-        const newEmailLower = trimmedEmail.toLowerCase()
+        // Comparar com targetUser.email E com o email atual de users no banco para evitar disparar
+        // validações de e-mail desnecessárias ou deixar de enviar quando necessário.
+        let userEmailInDb = (targetUser?.email || '').trim().toLowerCase()
+        if (targetUser?._isParticipantRecordOnly || !targetUser?.email) {
+          try {
+            const freshU = await pb.collection('users').getOne(actualUserId)
+            userEmailInDb = (freshU.email || '').trim().toLowerCase()
+          } catch {
+            /* intentionally ignored */
+          }
+        }
 
-        if (trimmedEmail && newEmailLower !== currentEmail) {
+        const newEmailLower = trimmedEmail.toLowerCase()
+        if (trimmedEmail && newEmailLower !== userEmailInDb) {
           userPayload.email = trimmedEmail
           userPayload.emailConfirm = trimmedEmail
         }
@@ -510,7 +519,11 @@ export default function UserDetail() {
           userPayload.role = role
         }
 
-        await pb.collection('users').update(actualUserId, userPayload)
+        const updatedUserRecord = await pb.collection('users').update(actualUserId, userPayload)
+        // Atualizar estado de targetUser com os dados retornados pela API
+        if (updatedUserRecord) {
+          setTargetUser(updatedUserRecord)
+        }
 
         // Se for educador, atualizar programas vinculados
         if (role === 'educador') {
@@ -581,7 +594,7 @@ export default function UserDetail() {
       toast({ description: 'Dados atualizados com sucesso!' })
       setTargetUser((prev: any) => ({
         ...prev,
-        id: actualUserId || prev?.id || id,
+        ...(actualUserId ? { id: actualUserId } : {}),
         name: name.trim(),
         email: trimmedEmail || prev?.email || '',
         celular: celular.trim(),
@@ -590,6 +603,7 @@ export default function UserDetail() {
         active: isActive,
         _isParticipantRecordOnly: !actualUserId,
       }))
+      setEmail(trimmedEmail)
     } catch (err) {
       console.error(err)
       const errors = extractFieldErrors(err)
