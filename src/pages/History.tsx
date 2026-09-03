@@ -43,7 +43,11 @@ import { ParticipantAvatar } from '@/components/ParticipantAvatar'
 import { ProgramName, ProgramBadge } from '@/components/ProgramName'
 import { AltaPotenciaSpeedometer } from '@/components/AltaPotenciaSpeedometer'
 import { Monthly3RSection } from '@/components/Monthly3RSection'
-import { getMonthly3RHistory, type Monthly3RSummary } from '@/services/history-3r'
+import {
+  getMonthly3RHistory,
+  type Monthly3RSummary,
+  type Participant3RMonthly,
+} from '@/services/history-3r'
 import { format } from 'date-fns'
 
 interface ConversationItem {
@@ -118,6 +122,7 @@ export default function History() {
   const [searchTerm, setSearchTerm] = useState('')
   const [expandedParticipants, setExpandedParticipants] = useState<Record<string, boolean>>({})
   const [monthly3R, setMonthly3R] = useState<Monthly3RSummary[]>([])
+  const [monthly3RParticipants, setMonthly3RParticipants] = useState<Participant3RMonthly[]>([])
   const [loading3R, setLoading3R] = useState(false)
   const [currentClientParticipant, setCurrentClientParticipant] = useState<any>(null)
 
@@ -176,10 +181,12 @@ export default function History() {
       getMonthly3RHistory(threeRParams)
         .then((res) => {
           setMonthly3R(res?.months || [])
+          setMonthly3RParticipants(res?.participants || [])
         })
         .catch((err) => {
           console.error('Error fetching monthly 3R history:', err)
           setMonthly3R([])
+          setMonthly3RParticipants([])
         })
         .finally(() => {
           setLoading3R(false)
@@ -604,7 +611,13 @@ export default function History() {
       )}
 
       {/* Seção 3Rs consolidados por mês - Posicionada ACIMA da linha do tempo detalhada existente */}
-      {(selectedProgram || isClient) && <Monthly3RSection months={monthly3R} loading={loading3R} />}
+      {(selectedProgram || isClient) && (
+        <Monthly3RSection
+          participants={monthly3RParticipants}
+          months={monthly3R}
+          loading={loading3R}
+        />
+      )}
 
       {!loading &&
         selectedProgram &&

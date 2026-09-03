@@ -12,7 +12,7 @@ routerAdd(
 
     try {
       // 1. Determinar participantes elegíveis de acordo com perfil de acesso e parâmetros
-      var targetParticipantIds = []
+      var targetParticipantRecords = []
 
       if (userRole === 'participante') {
         // Se for participante, ele só tem acesso aos seus próprios dados
@@ -22,7 +22,7 @@ routerAdd(
           myParts = $app.findRecordsByFilter(
             'participants',
             'user_id = "' + userId + '" || (email != "" && email = "' + authEmail + '")',
-            '',
+            'name',
             10,
             0,
           )
@@ -30,26 +30,31 @@ routerAdd(
 
         if (myParts && myParts.length > 0) {
           for (var pidx = 0; pidx < myParts.length; pidx++) {
-            targetParticipantIds.push(myParts[pidx].id)
+            targetParticipantRecords.push(myParts[pidx])
           }
         }
       } else {
         // Educador ou Admin
         if (participantId) {
-          targetParticipantIds.push(participantId)
+          try {
+            var singlePart = $app.findRecordById('participants', participantId)
+            if (singlePart) {
+              targetParticipantRecords.push(singlePart)
+            }
+          } catch (_) {}
         } else if (programId) {
           // Buscar participantes vinculados ao programa tanto via participant_programs quanto por program_id direto
-          var progPartSet = {}
+          var progPartMap = {}
           try {
             var directParts = $app.findRecordsByFilter(
               'participants',
               'program_id = "' + programId + '"',
-              '',
+              'name',
               500,
               0,
             )
             for (var dpi = 0; dpi < directParts.length; dpi++) {
-              progPartSet[directParts[dpi].id] = true
+              progPartMap[directParts[dpi].id] = directParts[dpi]
             }
           } catch (_) {}
 
@@ -63,20 +68,39 @@ routerAdd(
             )
             for (var ppi = 0; ppi < pps.length; ppi++) {
               var pVal = pps[ppi].getString('participant_id')
-              if (pVal) progPartSet[pVal] = true
+              if (pVal && !progPartMap[pVal]) {
+                try {
+                  var pRecord = $app.findRecordById('participants', pVal)
+                  if (pRecord) progPartMap[pVal] = pRecord
+                } catch (_) {}
+              }
             }
           } catch (_) {}
 
-          targetParticipantIds = Object.keys(progPartSet)
+          var allPartKeys = Object.keys(progPartMap)
+          for (var apk = 0; apk < allPartKeys.length; apk++) {
+            targetParticipantRecords.push(progPartMap[allPartKeys[apk]])
+          }
         }
       }
 
-      if (targetParticipantIds.length === 0) {
-        return e.json(200, { months: [] })
+      if (targetParticipantRecords.length === 0) {
+        return e.json(200, { participants: [], months: [] })
+      }
+
+      // Ordenar participantes por nome
+      targetParticipantRecords.sort(function (a, b) {
+        var nameA = (a.getString('name') || '').toLowerCase()
+        var nameB = (b.getString('name') || '').toLowerCase()
+        return nameA.localeCompare(nameB)
+      })
+
+      var targetParticipantIds = []
+      for (var tpi = 0; tpi < targetParticipantRecords.length; tpi++) {
+        targetParticipantIds.push(targetParticipantRecords[tpi].id)
       }
 
       // 2. Buscar conversas dos participantes encontrados
-      // Dividir participantes em chunks para evitar filtros SQL excessivamente longos
       var conversations = []
       var chunkSize = 50
       for (var ci2 = 0; ci2 < targetParticipantIds.length; ci2 += chunkSize) {
@@ -109,204 +133,184 @@ routerAdd(
       }
 
       if (conversations.length === 0) {
-        return e.json(200, { months: [] })
+        return e.json(200, { participants: [], months: [] })
       }
 
-      // 3. Agrupar conversas por mês/ano (YYYY-MM)
-      var monthsMap = {}
-      var monthsOrder = []
+      // 3. Agrupar conversas por participante e depois por mês/ano (YYYY-MM)
+      // partMonthsData[participantId][monthKey] = { realizacoes: [], resultados: [], regiao_de_lucro: [], conversations_count: n }
+      var partConvsMap = {}
+      for (var cci2 = 0; cci2 < conversations.length; cci2++) {
+        var c = conversations[cci2]
+        var pId = c.getString('participant_id')
+        if (!pId) continue
+        if (!partConvsMap[pId]) partConvsMap[pId] = []
+        partConvsMap[pId].push(c)
+      }
 
-      for (var ci = 0; ci < conversations.length; ci++) {
-        var c = conversations[ci]
-        var rawDate = c.getString('date') || ''
-        var monthKey = ''
-        if (rawDate && rawDate.length >= 7) {
-          monthKey = rawDate.substring(0, 7)
-        } else {
-          monthKey = 'sem-data'
-        }
+      var participantsResult = []
+      var allOverallMonthsMap = {} // Para retrocompatibilidade com campo `months`
 
-        if (!monthsMap[monthKey]) {
-          monthsMap[monthKey] = {
-            key: monthKey,
-            conversations: [],
+      for (var pri = 0; pri < targetParticipantRecords.length; pri++) {
+        var pRec = targetParticipantRecords[pri]
+        var currPid = pRec.id
+        var pConvs = partConvsMap[currPid] || []
+        if (pConvs.length === 0) continue
+
+        var monthsMap = {}
+        var monthsOrder = []
+
+        for (var pci = 0; pci < pConvs.length; pci++) {
+          var singleConv = pConvs[pci]
+          var rawDate = singleConv.getString('date') || ''
+          var mKey = ''
+          if (rawDate && rawDate.length >= 7) {
+            mKey = rawDate.substring(0, 7)
+          } else {
+            mKey = 'sem-data'
           }
-          monthsOrder.push(monthKey)
+
+          if (!monthsMap[mKey]) {
+            monthsMap[mKey] = {
+              key: mKey,
+              conversations: [],
+            }
+            monthsOrder.push(mKey)
+          }
+
+          monthsMap[mKey].conversations.push(singleConv)
         }
 
-        monthsMap[monthKey].conversations.push({
-          id: c.id,
-          date: rawDate,
-          participant_id: c.getString('participant_id'),
-          synthesis: c.getString('synthesis'),
-          realizacoes: c.getString('realizacoes'),
-          resultados: c.getString('resultados'),
-          regiao_de_lucro: c.getString('regiao_de_lucro'),
+        // Ordenar cronologicamente: mais antigo -> mais recente
+        monthsOrder.sort(function (a, b) {
+          if (a === 'sem-data') return 1
+          if (b === 'sem-data') return -1
+          return a.localeCompare(b)
         })
-      }
 
-      // Ordenar chaves cronologicamente crescente (mais antigo -> mais recente)
-      monthsOrder.sort(function (a, b) {
-        if (a === 'sem-data') return 1
-        if (b === 'sem-data') return -1
-        return a.localeCompare(b)
-      })
+        // Extrair apenas meses com registros REAIS de 3R
+        var validMonthsForParticipant = []
+        var partRaw3R = {}
 
-      // 4. Extrair registros factuais de cada mês e verificar quais têm dados 3R reais
-      var monthRaw3R = {}
-      var monthsWith3R = []
+        for (var moi = 0; moi < monthsOrder.length; moi++) {
+          var monthKey = monthsOrder[moi]
+          var convList = monthsMap[monthKey].conversations
 
-      for (var mIdx = 0; mIdx < monthsOrder.length; mIdx++) {
-        var mKey = monthsOrder[mIdx]
-        var mConvs = monthsMap[mKey].conversations
+          var realRz = []
+          var realRes = []
+          var realRl = []
 
-        var realRz = []
-        var realRes = []
-        var realRl = []
+          for (var cli = 0; cli < convList.length; cli++) {
+            var itemConv = convList[cli]
+            var rzVal = itemConv.getString('realizacoes') || ''
+            var resVal = itemConv.getString('resultados') || ''
+            var rlVal = itemConv.getString('regiao_de_lucro') || ''
 
-        for (var cIdx2 = 0; cIdx2 < mConvs.length; cIdx2++) {
-          var convItem = mConvs[cIdx2]
+            if (rzVal && rzVal.trim()) {
+              var rzLines = rzVal.split('\n')
+              for (var rli = 0; rli < rzLines.length; rli++) {
+                var rzCl = rzLines[rli].replace(/^[-*•\d.)\]]\s*/, '').trim()
+                if (
+                  rzCl &&
+                  rzCl !== 'Não identificado neste período.' &&
+                  rzCl !== 'Não informado'
+                ) {
+                  if (realRz.indexOf(rzCl) === -1) realRz.push(rzCl)
+                }
+              }
+            }
 
-          if (convItem.realizacoes && convItem.realizacoes.trim()) {
-            var rzLines = convItem.realizacoes.split('\n')
-            for (var rli = 0; rli < rzLines.length; rli++) {
-              var rzCl = rzLines[rli].replace(/^[-*•\d.)\]]\s*/, '').trim()
-              if (rzCl && rzCl !== 'Não identificado neste período.' && rzCl !== 'Não informado') {
-                if (realRz.indexOf(rzCl) === -1) realRz.push(rzCl)
+            if (resVal && resVal.trim()) {
+              var resLines = resVal.split('\n')
+              for (var reli = 0; reli < resLines.length; reli++) {
+                var resCl = resLines[reli].replace(/^[-*•\d.)\]]\s*/, '').trim()
+                if (
+                  resCl &&
+                  resCl !== 'Não identificado neste período.' &&
+                  resCl !== 'Não informado'
+                ) {
+                  if (realRes.indexOf(resCl) === -1) realRes.push(resCl)
+                }
+              }
+            }
+
+            if (rlVal && rlVal.trim()) {
+              var rlLines = rlVal.split('\n')
+              for (var rli2 = 0; rli2 < rlLines.length; rli2++) {
+                var rlCl = rlLines[rli2].replace(/^[-*•\d.)\]]\s*/, '').trim()
+                if (
+                  rlCl &&
+                  rlCl !== 'Não identificado neste período.' &&
+                  rlCl !== 'Não informado'
+                ) {
+                  if (realRl.indexOf(rlCl) === -1) realRl.push(rlCl)
+                }
               }
             }
           }
 
-          if (convItem.resultados && convItem.resultados.trim()) {
-            var resLines = convItem.resultados.split('\n')
-            for (var reli = 0; reli < resLines.length; reli++) {
-              var resCl = resLines[reli].replace(/^[-*•\d.)\]]\s*/, '').trim()
-              if (
-                resCl &&
-                resCl !== 'Não identificado neste período.' &&
-                resCl !== 'Não informado'
-              ) {
-                if (realRes.indexOf(resCl) === -1) realRes.push(resCl)
-              }
-            }
-          }
-
-          if (convItem.regiao_de_lucro && convItem.regiao_de_lucro.trim()) {
-            var rlLines = convItem.regiao_de_lucro.split('\n')
-            for (var rli2 = 0; rli2 < rlLines.length; rli2++) {
-              var rlCl = rlLines[rli2].replace(/^[-*•\d.)\]]\s*/, '').trim()
-              if (rlCl && rlCl !== 'Não identificado neste período.' && rlCl !== 'Não informado') {
-                if (realRl.indexOf(rlCl) === -1) realRl.push(rlCl)
-              }
+          // REGRA ANTI-INVENÇÃO: Mês sem NENHUM dos três registros não gera estação
+          if (realRz.length > 0 || realRes.length > 0 || realRl.length > 0) {
+            validMonthsForParticipant.push(monthKey)
+            partRaw3R[monthKey] = {
+              realizacoes: realRz,
+              resultados: realRes,
+              regiao_de_lucro: realRl,
+              conversations_count: convList.length,
             }
           }
         }
 
-        // Regra anti-invenção: se o mês não tiver NENHUM registro 3R real, descartamos o mês
-        if (realRz.length > 0 || realRes.length > 0 || realRl.length > 0) {
-          monthsWith3R.push(mKey)
-          monthRaw3R[mKey] = {
-            realizacoes: realRz,
-            resultados: realRes,
-            regiao_de_lucro: realRl,
-            conversations_count: mConvs.length,
-          }
-        }
-      }
-
-      if (monthsWith3R.length === 0) {
-        return e.json(200, { months: [] })
-      }
-
-      // 5. Consolidação por IA (com prompt anti-alucinação estrito apenas para 3Rs)
-      var monthlyAiSummary = {}
-
-      try {
-        var promptLines = []
-        promptLines.push(
-          'Você é o auditor e sintetizador da metodologia Metanoia (Educação para Realizações & Resultados • Metodologia Prosa & 3R).',
-        )
-        promptLines.push(
-          'Sua tarefa é consolidar EXCLUSIVAMENTE os 3Rs (Realizações, Resultados e Região de Lucro) das conversas de cada mês em bullets curtos e de alto impacto (3 a 5 por card), eliminando repetições e evidenciando a evolução.',
-        )
-        promptLines.push('')
-        promptLines.push('REGRA DE OURO ANTI-ALUCINAÇÃO (TOLERÂNCIA ZERO):')
-        promptLines.push(
-          '1. Baseie-se ESTRITAMENTE no texto dos registros de cada mês fornecido abaixo.',
-        )
-        promptLines.push(
-          '2. NUNCA invente, presuma, adivinhe ou extrapole dados, números, realizações ou projetos.',
-        )
-        promptLines.push(
-          '3. Se um campo (realizacoes, resultados ou regiao_de_lucro) não tiver nenhum dado naquele mês, retorne array VAZIO [] para esse campo. NUNCA use "Não identificado neste período." nem mensagens genéricas.',
-        )
-        promptLines.push(
-          '4. Mantenha os bullets curtos, diretos e objetivos (máximo 3 a 5 por card). Elimine duplicatas ou paráfrases do mesmo fato.',
-        )
-        promptLines.push('')
-        promptLines.push('FORMATO DE RESPOSTA OBRIGATÓRIO (JSON array puro):')
-        promptLines.push('[')
-        promptLines.push('  {')
-        promptLines.push('    "mes": "YYYY-MM",')
-        promptLines.push('    "realizacoes": ["bullet 1", "bullet 2"],')
-        promptLines.push('    "resultados": ["bullet 1"],')
-        promptLines.push('    "regiao_de_lucro": ["bullet 1"]')
-        promptLines.push('  }')
-        promptLines.push(']')
-        promptLines.push('')
-        promptLines.push('REGISTROS 3R POR MÊS:')
-
-        for (var mi = 0; mi < monthsWith3R.length; mi++) {
-          var k = monthsWith3R[mi]
-          var raw = monthRaw3R[k]
-          promptLines.push('\n=== MÊS: ' + k + ' (' + raw.conversations_count + ' conversas) ===')
-
-          if (raw.realizacoes.length > 0) {
-            promptLines.push('Realizações registradas:')
-            for (var rzi = 0; rzi < raw.realizacoes.length; rzi++) {
-              promptLines.push('  - ' + raw.realizacoes[rzi])
-            }
-          } else {
-            promptLines.push('Realizações registradas: (nenhuma)')
-          }
-
-          if (raw.resultados.length > 0) {
-            promptLines.push('Resultados registrados:')
-            for (var resi = 0; resi < raw.resultados.length; resi++) {
-              promptLines.push('  - ' + raw.resultados[resi])
-            }
-          } else {
-            promptLines.push('Resultados registrados: (nenhum)')
-          }
-
-          if (raw.regiao_de_lucro.length > 0) {
-            promptLines.push('Região de Lucro registrada:')
-            for (var rli3 = 0; rli3 < raw.regiao_de_lucro.length; rli3++) {
-              promptLines.push('  - ' + raw.regiao_de_lucro[rli3])
-            }
-          } else {
-            promptLines.push('Região de Lucro registrada: (nenhuma)')
-          }
+        if (validMonthsForParticipant.length === 0) {
+          continue
         }
 
-        var fullPrompt = promptLines.join('\n')
-        var aiResText = ''
-
-        // Tentar primeiro agente nativo
+        // Tentar síntese por IA para este participante, respeitando estritamente os fatos
+        var aiSummaryByMonth = {}
         try {
-          if (userId) {
-            var agentRes = $ai.agent('jornada-assistente').chat({
-              user_id: userId,
-              message: fullPrompt,
-            })
-            if (agentRes && agentRes.content) {
-              aiResText = agentRes.content
-            }
-          }
-        } catch (_) {}
+          var promptLines = []
+          promptLines.push(
+            'Você é o auditor e sintetizador da metodologia Metanoia (Educação para Realizações & Resultados • Metodologia Prosa & 3R).',
+          )
+          promptLines.push(
+            'Consolide os 3Rs de cada mês do participante "' +
+              pRec.getString('name') +
+              '" em bullets curtos e de alto impacto (3 a 5 por card), eliminando repetições e mantendo estritamente a verdade.',
+          )
+          promptLines.push('')
+          promptLines.push('REGRA DE OURO ANTI-ALUCINAÇÃO:')
+          promptLines.push('1. Baseie-se ESTRITAMENTE no texto fornecido abaixo.')
+          promptLines.push('2. NUNCA invente projetos, números, realizações ou metas não citados.')
+          promptLines.push(
+            '3. Se um campo não tiver nenhum dado naquele mês, retorne array VAZIO []. NUNCA use "Não identificado neste período."',
+          )
+          promptLines.push('4. Retorne APENAS um JSON array puro no seguinte formato:')
+          promptLines.push(
+            '[{"mes":"YYYY-MM","realizacoes":["bullet 1"],"resultados":["bullet 1"],"regiao_de_lucro":["bullet 1"]}]',
+          )
+          promptLines.push('')
+          promptLines.push('REGISTROS DO PARTICIPANTE:')
 
-        // Fallback para $ai.chat fast
-        if (!aiResText) {
+          for (var vmi = 0; vmi < validMonthsForParticipant.length; vmi++) {
+            var vmKey = validMonthsForParticipant[vmi]
+            var rawM = partRaw3R[vmKey]
+            promptLines.push('\n=== MÊS: ' + vmKey + ' ===')
+            promptLines.push(
+              'Realizações: ' +
+                (rawM.realizacoes.length > 0 ? rawM.realizacoes.join('; ') : '(nenhuma)'),
+            )
+            promptLines.push(
+              'Resultados: ' +
+                (rawM.resultados.length > 0 ? rawM.resultados.join('; ') : '(nenhum)'),
+            )
+            promptLines.push(
+              'Região de Lucro: ' +
+                (rawM.regiao_de_lucro.length > 0 ? rawM.regiao_de_lucro.join('; ') : '(nenhuma)'),
+            )
+          }
+
+          var fullPrompt = promptLines.join('\n')
+          var aiResText = ''
+
           try {
             var chatRes = $ai.chat({
               model: 'fast',
@@ -314,7 +318,7 @@ routerAdd(
                 {
                   role: 'system',
                   content:
-                    'Você é um assistente sênior da Metanoia que consolida os 3Rs (Realizações, Resultados e Região de Lucro) de conversas executivas. Responda APENAS com JSON válido sem texto adicional.',
+                    'Você consolida os 3Rs da Metanoia de forma factual e concisa. Responda APENAS JSON puro sem markdown ou texto adicional.',
                 },
                 { role: 'user', content: fullPrompt },
               ],
@@ -323,118 +327,174 @@ routerAdd(
               aiResText = chatRes.choices[0].message.content || ''
             }
           } catch (_) {}
+
+          if (aiResText) {
+            var cleanJson = aiResText.trim()
+            if (cleanJson.indexOf('```') !== -1) {
+              cleanJson = cleanJson
+                .replace(/^```json\s*/i, '')
+                .replace(/^```\s*/i, '')
+                .replace(/```\s*$/i, '')
+                .trim()
+            }
+            var parsed = JSON.parse(cleanJson)
+            if (Array.isArray(parsed)) {
+              for (var api2 = 0; api2 < parsed.length; api2++) {
+                var pItem = parsed[api2]
+                if (pItem && pItem.mes) {
+                  aiSummaryByMonth[pItem.mes] = pItem
+                }
+              }
+            }
+          }
+        } catch (_) {
+          // IA falhou; fallback factual será usado automaticamente
         }
 
-        if (aiResText) {
-          var cleanJson = aiResText.trim()
-          if (cleanJson.indexOf('```') !== -1) {
-            cleanJson = cleanJson
-              .replace(/^```json\s*/i, '')
-              .replace(/^```\s*/i, '')
-              .replace(/```\s*$/i, '')
-              .trim()
+        // Montar os meses consolidados finais do participante
+        var finalParticipantMonths = []
+        for (var fmi = 0; fmi < validMonthsForParticipant.length; fmi++) {
+          var fKey = validMonthsForParticipant[fmi]
+          var rawObj = partRaw3R[fKey]
+          var aiObj = aiSummaryByMonth[fKey]
+
+          var fRz = []
+          var fRes = []
+          var fRl = []
+
+          // Realizações: apenas se houver dado factual registrado
+          if (rawObj.realizacoes.length > 0) {
+            if (aiObj && Array.isArray(aiObj.realizacoes) && aiObj.realizacoes.length > 0) {
+              fRz = aiObj.realizacoes
+                .map(function (s) {
+                  return typeof s === 'string' ? s.trim() : ''
+                })
+                .filter(function (s) {
+                  return (
+                    s.length > 0 && s !== 'Não identificado neste período.' && s !== 'Não informado'
+                  )
+                })
+                .slice(0, 5)
+            }
+            if (fRz.length === 0) {
+              fRz = rawObj.realizacoes.slice(0, 5)
+            }
           }
-          var parsed = JSON.parse(cleanJson)
-          if (Array.isArray(parsed)) {
-            for (var pIdx2 = 0; pIdx2 < parsed.length; pIdx2++) {
-              var pItem = parsed[pIdx2]
-              if (pItem && pItem.mes) {
-                monthlyAiSummary[pItem.mes] = pItem
+
+          // Resultados: apenas se houver dado factual registrado
+          if (rawObj.resultados.length > 0) {
+            if (aiObj && Array.isArray(aiObj.resultados) && aiObj.resultados.length > 0) {
+              fRes = aiObj.resultados
+                .map(function (s) {
+                  return typeof s === 'string' ? s.trim() : ''
+                })
+                .filter(function (s) {
+                  return (
+                    s.length > 0 && s !== 'Não identificado neste período.' && s !== 'Não informado'
+                  )
+                })
+                .slice(0, 5)
+            }
+            if (fRes.length === 0) {
+              fRes = rawObj.resultados.slice(0, 5)
+            }
+          }
+
+          // Região de Lucro: apenas se houver dado factual registrado
+          if (rawObj.regiao_de_lucro.length > 0) {
+            if (aiObj && Array.isArray(aiObj.regiao_de_lucro) && aiObj.regiao_de_lucro.length > 0) {
+              fRl = aiObj.regiao_de_lucro
+                .map(function (s) {
+                  return typeof s === 'string' ? s.trim() : ''
+                })
+                .filter(function (s) {
+                  return (
+                    s.length > 0 && s !== 'Não identificado neste período.' && s !== 'Não informado'
+                  )
+                })
+                .slice(0, 5)
+            }
+            if (fRl.length === 0) {
+              fRl = rawObj.regiao_de_lucro.slice(0, 5)
+            }
+          }
+
+          // Se após filtros existir ao menos um eixo com bullets
+          if (fRz.length > 0 || fRes.length > 0 || fRl.length > 0) {
+            var mSummary = {
+              key: fKey,
+              conversations_count: rawObj.conversations_count,
+              realizacoes: fRz,
+              resultados: fRes,
+              regiao_de_lucro: fRl,
+            }
+            finalParticipantMonths.push(mSummary)
+
+            // Retrocompatibilidade para months geral
+            if (!allOverallMonthsMap[fKey]) {
+              allOverallMonthsMap[fKey] = {
+                key: fKey,
+                conversations_count: 0,
+                realizacoes: [],
+                resultados: [],
+                regiao_de_lucro: [],
+              }
+            }
+            allOverallMonthsMap[fKey].conversations_count += rawObj.conversations_count
+            for (var rzi = 0; rzi < fRz.length; rzi++) {
+              if (allOverallMonthsMap[fKey].realizacoes.indexOf(fRz[rzi]) === -1) {
+                allOverallMonthsMap[fKey].realizacoes.push(fRz[rzi])
+              }
+            }
+            for (var resi = 0; resi < fRes.length; resi++) {
+              if (allOverallMonthsMap[fKey].resultados.indexOf(fRes[resi]) === -1) {
+                allOverallMonthsMap[fKey].resultados.push(fRes[resi])
+              }
+            }
+            for (var rli3 = 0; rli3 < fRl.length; rli3++) {
+              if (allOverallMonthsMap[fKey].regiao_de_lucro.indexOf(fRl[rli3]) === -1) {
+                allOverallMonthsMap[fKey].regiao_de_lucro.push(fRl[rli3])
               }
             }
           }
         }
-      } catch (aiErr) {
-        // Falha na IA - usará fallback factual abaixo
-      }
 
-      // 6. Montar lista consolidada final com validação factual estrita
-      var finalResultMonths = []
-
-      for (var fIdx = 0; fIdx < monthsWith3R.length; fIdx++) {
-        var mKeyFinal = monthsWith3R[fIdx]
-        var rawData = monthRaw3R[mKeyFinal]
-        var aiData = monthlyAiSummary[mKeyFinal]
-
-        var finalRz = []
-        var finalRes = []
-        var finalRl = []
-
-        // Validação Realizações: só exibe se havia dados reais
-        if (rawData.realizacoes.length > 0) {
-          if (aiData && Array.isArray(aiData.realizacoes) && aiData.realizacoes.length > 0) {
-            finalRz = aiData.realizacoes
-              .map(function (s) {
-                return typeof s === 'string' ? s.trim() : ''
-              })
-              .filter(function (s) {
-                return (
-                  s.length > 0 && s !== 'Não identificado neste período.' && s !== 'Não informado'
-                )
-              })
-              .slice(0, 5)
-          }
-          if (finalRz.length === 0) {
-            finalRz = rawData.realizacoes.slice(0, 5)
-          }
-        }
-
-        // Validação Resultados: só exibe se havia dados reais
-        if (rawData.resultados.length > 0) {
-          if (aiData && Array.isArray(aiData.resultados) && aiData.resultados.length > 0) {
-            finalRes = aiData.resultados
-              .map(function (s) {
-                return typeof s === 'string' ? s.trim() : ''
-              })
-              .filter(function (s) {
-                return (
-                  s.length > 0 && s !== 'Não identificado neste período.' && s !== 'Não informado'
-                )
-              })
-              .slice(0, 5)
-          }
-          if (finalRes.length === 0) {
-            finalRes = rawData.resultados.slice(0, 5)
-          }
-        }
-
-        // Validação Região de Lucro: só exibe se havia dados reais
-        if (rawData.regiao_de_lucro.length > 0) {
-          if (
-            aiData &&
-            Array.isArray(aiData.regiao_de_lucro) &&
-            aiData.regiao_de_lucro.length > 0
-          ) {
-            finalRl = aiData.regiao_de_lucro
-              .map(function (s) {
-                return typeof s === 'string' ? s.trim() : ''
-              })
-              .filter(function (s) {
-                return (
-                  s.length > 0 && s !== 'Não identificado neste período.' && s !== 'Não informado'
-                )
-              })
-              .slice(0, 5)
-          }
-          if (finalRl.length === 0) {
-            finalRl = rawData.regiao_de_lucro.slice(0, 5)
-          }
-        }
-
-        // Se após filtro todos forem vazios, não inclui o mês
-        if (finalRz.length > 0 || finalRes.length > 0 || finalRl.length > 0) {
-          finalResultMonths.push({
-            key: mKeyFinal,
-            conversations_count: rawData.conversations_count,
-            realizacoes: finalRz,
-            resultados: finalRes,
-            regiao_de_lucro: finalRl,
+        if (finalParticipantMonths.length > 0) {
+          participantsResult.push({
+            id: pRec.id,
+            name: pRec.getString('name'),
+            company: pRec.getString('company') || '',
+            role: pRec.getString('role') || '',
+            avatar: pRec.getString('avatar') || '',
+            status: pRec.getString('status') || 'ativo',
+            months: finalParticipantMonths,
           })
         }
       }
 
+      // Ordenar months geral cronologicamente mais antigo -> mais recente
+      var overallKeys = Object.keys(allOverallMonthsMap)
+      overallKeys.sort(function (a, b) {
+        if (a === 'sem-data') return 1
+        if (b === 'sem-data') return -1
+        return a.localeCompare(b)
+      })
+      var overallMonthsList = []
+      for (var oki = 0; oki < overallKeys.length; oki++) {
+        var oKey = overallKeys[oki]
+        var oItem = allOverallMonthsMap[oKey]
+        overallMonthsList.push({
+          key: oKey,
+          conversations_count: oItem.conversations_count,
+          realizacoes: oItem.realizacoes.slice(0, 5),
+          resultados: oItem.resultados.slice(0, 5),
+          regiao_de_lucro: oItem.regiao_de_lucro.slice(0, 5),
+        })
+      }
+
       return e.json(200, {
-        months: finalResultMonths,
+        participants: participantsResult,
+        months: overallMonthsList,
       })
     } catch (err) {
       console.log('ERRO 3R MONTHLY HOOK: ' + (err && err.message ? err.message : String(err)))

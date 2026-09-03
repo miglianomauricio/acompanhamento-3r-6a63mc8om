@@ -8,13 +8,24 @@ export interface Monthly3RSummary {
   regiao_de_lucro: string[]
 }
 
-export interface Monthly3RResponse {
+export interface Participant3RMonthly {
+  id: string
+  name: string
+  company?: string
+  role?: string
+  avatar?: string
+  status?: string
   months: Monthly3RSummary[]
+}
+
+export interface Monthly3RResponse {
+  participants?: Participant3RMonthly[]
+  months?: Monthly3RSummary[]
 }
 
 /**
  * Busca a consolidação mensal dos 3Rs (Realizações, Resultados e Região de Lucro)
- * filtrando por programa e/ou participante, ou para o próprio participante logado.
+ * agrupada por participante e cronologicamente (mais antigo -> mais recente).
  */
 export async function getMonthly3RHistory(params?: {
   program_id?: string
