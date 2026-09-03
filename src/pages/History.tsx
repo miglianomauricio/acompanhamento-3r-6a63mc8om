@@ -39,6 +39,8 @@ import { isMetanoiaProgram, isAltaPotenciaProgram } from '@/lib/program-utils'
 import { ParticipantAvatar } from '@/components/ParticipantAvatar'
 import { ProgramName, ProgramBadge } from '@/components/ProgramName'
 import { AltaPotenciaSpeedometer } from '@/components/AltaPotenciaSpeedometer'
+import { Monthly3RSection } from '@/components/Monthly3RSection'
+import { getMonthly3RHistory, type Monthly3RSummary } from '@/services/history-3r'
 import { format } from 'date-fns'
 
 interface ConversationItem {
@@ -109,6 +111,8 @@ export default function History() {
   const [loading, setLoading] = useState(false)
   const [searchTerm, setSearchTerm] = useState('')
   const [expandedParticipants, setExpandedParticipants] = useState<Record<string, boolean>>({})
+  const [monthly3R, setMonthly3R] = useState<Monthly3RSummary[]>([])
+  const [loading3R, setLoading3R] = useState(false)
 
   // 1. Acesso Global: Carregar todos os programas Metanoia sem restrição para nenhum educador
   useEffect(() => {
@@ -129,7 +133,21 @@ export default function History() {
   const loadData = async () => {
     if (!selectedProgram) return
     setLoading(true)
+    setLoading3R(true)
     try {
+      // Buscar em paralelo a consolidação dos 3Rs para o programa
+      getMonthly3RHistory({ program_id: selectedProgram })
+        .then((res) => {
+          setMonthly3R(res?.months || [])
+        })
+        .catch((err) => {
+          console.error('Error fetching monthly 3R history:', err)
+          setMonthly3R([])
+        })
+        .finally(() => {
+          setLoading3R(false)
+        })
+
       // Buscar todos os participantes vinculados ao programa
       // Podem estar vinculados tanto pelo program_id legado quanto via participant_programs
       const [ppMatches, legacyParts] = await Promise.all([
@@ -452,6 +470,9 @@ export default function History() {
           </p>
         </div>
       )}
+
+      {/* Seção 3Rs consolidados por mês - Posicionada ACIMA da linha do tempo detalhada existente */}
+      {selectedProgram && <Monthly3RSection months={monthly3R} loading={loading3R} />}
 
       {!loading &&
         selectedProgram &&
