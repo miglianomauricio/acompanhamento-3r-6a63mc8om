@@ -29,6 +29,7 @@ import {
   ShieldAlert,
   ChevronDown,
   ChevronUp,
+  ExternalLink,
 } from 'lucide-react'
 import { format } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
@@ -731,6 +732,160 @@ export default function ParticipantReport() {
                             )}
                           </div>
                         </div>
+
+                        {/* Linha 3: Descobertas do Mês na Síntese Consolidada (com imagens legíveis ~300-400px e textos) */}
+                        {m.evidences && m.evidences.length > 0 && (
+                          <div className="pt-2 space-y-3">
+                            <div className="flex items-center justify-between border-t border-stone-100 pt-3">
+                              <div className="flex items-center gap-2">
+                                <Lightbulb className="w-4 h-4 text-[#D76B00]" />
+                                <span className="text-[11px] font-bold uppercase tracking-wider text-[#D76B00]">
+                                  Descobertas e Evidências Integradas à Síntese
+                                </span>
+                              </div>
+                              <span className="text-[10px] text-stone-500 font-mono">
+                                {m.evidences.length}{' '}
+                                {m.evidences.length === 1 ? 'registro' : 'registros'}
+                              </span>
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                              {m.evidences.map((ev, evIdx) => {
+                                const evTitle = getEvidenceName(ev)
+                                const evDate = fmtDate(ev.discovery_date || ev.created)
+                                const hasImg = isImageFile(ev.attachment)
+                                const resolvedUrl = resolveAttachmentUrl(ev)
+
+                                return (
+                                  <div
+                                    key={ev.id || evIdx}
+                                    className="bg-stone-50/70 rounded-xl p-4 border border-stone-200/90 space-y-3 flex flex-col justify-between hover:bg-stone-50 transition-colors shadow-2xs"
+                                  >
+                                    <div className="space-y-2">
+                                      {/* Cabeçalho do Card da Descoberta */}
+                                      <div className="flex items-start justify-between gap-2">
+                                        <div className="flex items-center gap-2">
+                                          <span className="w-2 h-2 rounded-full bg-[#D76B00] shrink-0" />
+                                          <h4 className="text-xs font-bold text-stone-900 leading-snug">
+                                            {evTitle}
+                                          </h4>
+                                        </div>
+                                        <span className="text-[10px] text-stone-500 font-mono shrink-0">
+                                          {evDate}
+                                        </span>
+                                      </div>
+
+                                      {/* Imagem em tamanho legível (~300-400px de largura) */}
+                                      {hasImg && resolvedUrl && (
+                                        <div className="rounded-lg overflow-hidden border border-stone-200 bg-white shadow-2xs group">
+                                          <a
+                                            href={resolvedUrl}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="block overflow-hidden relative cursor-zoom-in"
+                                            title="Clique para abrir imagem original em tela cheia"
+                                          >
+                                            <img
+                                              src={resolvedUrl}
+                                              alt={evTitle}
+                                              className="w-full max-h-[380px] object-contain object-center bg-stone-100 hover:scale-[1.01] transition-transform duration-200"
+                                              loading="lazy"
+                                            />
+                                            <div className="absolute bottom-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity bg-black/75 text-white text-[10px] px-2 py-1 rounded flex items-center gap-1 shadow">
+                                              <ExternalLink className="w-3 h-3" />
+                                              <span>Ampliar</span>
+                                            </div>
+                                          </a>
+                                          <div className="p-2 bg-stone-50/90 border-t border-stone-200 flex items-center justify-between text-[11px]">
+                                            <span className="truncate max-w-[220px] font-mono text-[10px] text-stone-500">
+                                              {ev.attachment}
+                                            </span>
+                                            <a
+                                              href={resolvedUrl}
+                                              target="_blank"
+                                              rel="noopener noreferrer"
+                                              className="text-[#004538] font-semibold hover:underline inline-flex items-center gap-1 shrink-0 ml-2 text-xs"
+                                            >
+                                              <ExternalLink className="w-3 h-3" />
+                                              Ver original
+                                            </a>
+                                          </div>
+                                        </div>
+                                      )}
+
+                                      {/* Anexo não imagem (PDF / arquivo) */}
+                                      {!hasImg && ev.attachment && (
+                                        <div className="p-3 rounded-lg border border-stone-200 bg-white flex items-center justify-between gap-2 shadow-2xs">
+                                          <div className="flex items-center gap-2 min-w-0">
+                                            <FileText className="w-4 h-4 text-stone-500 shrink-0" />
+                                            <span className="text-xs text-stone-700 truncate font-mono">
+                                              {ev.attachment}
+                                            </span>
+                                          </div>
+                                          {resolvedUrl && (
+                                            <a
+                                              href={resolvedUrl}
+                                              target="_blank"
+                                              rel="noopener noreferrer"
+                                              className="text-xs text-[#004538] font-semibold hover:underline inline-flex items-center gap-1 shrink-0"
+                                            >
+                                              <ExternalLink className="w-3 h-3" />
+                                              Abrir anexo
+                                            </a>
+                                          )}
+                                        </div>
+                                      )}
+
+                                      {/* Textos informativos da descoberta */}
+                                      <div className="space-y-1.5 text-xs text-stone-700 pt-1">
+                                        {ev.personal_history && (
+                                          <p className="leading-relaxed whitespace-pre-wrap">
+                                            <strong className="text-stone-900 font-semibold">
+                                              Histórico:
+                                            </strong>{' '}
+                                            {ev.personal_history}
+                                          </p>
+                                        )}
+                                        {ev.company_challenge && (
+                                          <p className="leading-relaxed">
+                                            <strong className="text-stone-900 font-semibold">
+                                              Desafio da empresa:
+                                            </strong>{' '}
+                                            {ev.company_challenge}
+                                          </p>
+                                        )}
+                                        {ev.personal_challenge && (
+                                          <p className="leading-relaxed">
+                                            <strong className="text-stone-900 font-semibold">
+                                              Desafio pessoal:
+                                            </strong>{' '}
+                                            {ev.personal_challenge}
+                                          </p>
+                                        )}
+                                        {ev.indispensable && (
+                                          <p className="leading-relaxed">
+                                            <strong className="text-stone-900 font-semibold">
+                                              Indispensável:
+                                            </strong>{' '}
+                                            {ev.indispensable}
+                                          </p>
+                                        )}
+                                        {ev.desires && (
+                                          <p className="leading-relaxed">
+                                            <strong className="text-stone-900 font-semibold">
+                                              Desejos:
+                                            </strong>{' '}
+                                            {ev.desires}
+                                          </p>
+                                        )}
+                                      </div>
+                                    </div>
+                                  </div>
+                                )
+                              })}
+                            </div>
+                          </div>
+                        )}
                       </div>
                     </div>
                   </section>
