@@ -11,6 +11,7 @@ import { Save, ArrowLeft, Loader2, Upload } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { extractFieldErrors, type FieldErrors } from '@/lib/pocketbase/errors'
 import { isMetanoiaProgram } from '@/lib/program-utils'
+import { extractDate } from '@/lib/date-utils'
 import { ProgramName } from '@/components/ProgramName'
 import { ImageCropDialog } from '@/components/ImageCropDialog'
 
@@ -114,14 +115,7 @@ export default function EducatorForm() {
       fd.append('passwordConfirm', formData.passwordConfirm)
       fd.append('role', 'educador')
       fd.append('active', 'true')
-      if (formData.birth_date) {
-        fd.append(
-          'birth_date',
-          formData.birth_date.includes('T')
-            ? formData.birth_date
-            : `${formData.birth_date} 12:00:00.000Z`,
-        )
-      }
+      fd.append('birth_date', extractDate(formData.birth_date))
       if (avatarFile) {
         fd.append('avatar', avatarFile)
       }

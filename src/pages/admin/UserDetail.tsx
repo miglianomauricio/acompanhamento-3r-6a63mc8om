@@ -45,6 +45,7 @@ import { extractFieldErrors, getErrorMessage, type FieldErrors } from '@/lib/poc
 import { formatPhoneBR } from '@/lib/phone-utils'
 import { getPrograms } from '@/services/programs'
 import { isMetanoiaProgram } from '@/lib/program-utils'
+import { extractDate } from '@/lib/date-utils'
 import { ProgramName } from '@/components/ProgramName'
 import { ImageCropDialog } from '@/components/ImageCropDialog'
 import {
@@ -196,7 +197,7 @@ export default function UserDetail() {
         const resolvedEmail = userRecord.email || pRec?.email || ''
         const resolvedCelular = userRecord.celular || pRec?.celular || ''
         const resolvedBirthDateRaw = userRecord.birth_date || pRec?.birth_date || ''
-        const resolvedBirthDate = resolvedBirthDateRaw ? resolvedBirthDateRaw.split('T')[0] : ''
+        const resolvedBirthDate = extractDate(resolvedBirthDateRaw)
 
         setName(resolvedName)
         setEmail(resolvedEmail)
@@ -227,7 +228,7 @@ export default function UserDetail() {
           setTeam(pRec.team || '')
           setStatus(pRec.status || 'ativo')
           setPeriodicityDays(pRec.periodicity_days || 15)
-          setNextDate(pRec.next_date ? pRec.next_date.split('T')[0] : '')
+          setNextDate(extractDate(pRec.next_date))
           setGoals(pRec.goals || '')
         }
 
@@ -356,11 +357,7 @@ export default function UserDetail() {
           })
           return
         }
-        const formattedBirthDate = birthDate
-          ? birthDate.includes('T')
-            ? birthDate
-            : `${birthDate} 12:00:00.000Z`
-          : ''
+        const formattedBirthDate = extractDate(birthDate)
         const newU = await pb.collection('users').create({
           email: email.trim(),
           emailConfirm: email.trim(),
@@ -444,11 +441,8 @@ export default function UserDetail() {
 
     setSaving(true)
     try {
-      const formattedBirthDate = birthDate
-        ? birthDate.includes('T')
-          ? birthDate
-          : `${birthDate} 12:00:00.000Z`
-        : ''
+      const formattedBirthDate = extractDate(birthDate)
+      const formattedNextDate = extractDate(nextDate)
 
       const trimmedEmail = email.trim()
 
@@ -547,14 +541,7 @@ export default function UserDetail() {
         participantFd.append('team', team.trim())
         participantFd.append('status', status || 'ativo')
         participantFd.append('periodicity_days', String(periodicityDays || 15))
-        if (nextDate) {
-          participantFd.append(
-            'next_date',
-            nextDate.includes('T') ? nextDate : `${nextDate} 12:00:00.000Z`,
-          )
-        } else {
-          participantFd.append('next_date', '')
-        }
+        participantFd.append('next_date', formattedNextDate)
         participantFd.append('goals', goals.trim())
         if (actualUserId) {
           participantFd.append('user_id', actualUserId)

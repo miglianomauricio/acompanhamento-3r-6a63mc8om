@@ -9,6 +9,7 @@ import { Save, Loader2, KeyRound, User, Users, Upload } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useToast } from '@/hooks/use-toast'
 import { extractFieldErrors, type FieldErrors } from '@/lib/pocketbase/errors'
+import { extractDate } from '@/lib/date-utils'
 import { formatPhoneBR } from '@/lib/phone-utils'
 import { ImageCropDialog } from '@/components/ImageCropDialog'
 
@@ -33,7 +34,7 @@ export default function Settings() {
       setProfileData({
         name: user.name || '',
         celular: user.celular || '',
-        birth_date: user.birth_date ? user.birth_date.split('T')[0] : '',
+        birth_date: extractDate(user.birth_date),
       })
       if (user.avatar) {
         setAvatarPreview(pb.files.getUrl(user, user.avatar))
@@ -67,11 +68,7 @@ export default function Settings() {
     }
     setSavingProfile(true)
     try {
-      const formattedBirthDate = profileData.birth_date
-        ? profileData.birth_date.includes('T')
-          ? profileData.birth_date
-          : `${profileData.birth_date} 12:00:00.000Z`
-        : ''
+      const formattedBirthDate = extractDate(profileData.birth_date)
 
       let updated: any
       if (avatarFile) {

@@ -11,6 +11,7 @@ import { Save, ArrowLeft, Loader2, Upload } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { extractFieldErrors, type FieldErrors } from '@/lib/pocketbase/errors'
 import { isMetanoiaProgram } from '@/lib/program-utils'
+import { extractDate } from '@/lib/date-utils'
 import { ProgramName } from '@/components/ProgramName'
 import { ImageCropDialog } from '@/components/ImageCropDialog'
 import {
@@ -53,9 +54,9 @@ export default function EducatorEdit() {
         setPrograms(progs.filter((p) => isMetanoiaProgram(p.name)))
         setFormData({
           name: educator.name || '',
-          email: educator.email || '',
           celular: educator.celular || '',
-          birth_date: educator.birth_date ? educator.birth_date.split('T')[0] : '',
+          birth_date: extractDate(educator.birth_date),
+          email: educator.email || '',
           password: '',
           passwordConfirm: '',
         })
@@ -127,16 +128,7 @@ export default function EducatorEdit() {
         fd.append('emailConfirm', trimmedEmail)
       }
       fd.append('celular', formData.celular)
-      if (formData.birth_date) {
-        fd.append(
-          'birth_date',
-          formData.birth_date.includes('T')
-            ? formData.birth_date
-            : `${formData.birth_date} 12:00:00.000Z`,
-        )
-      } else {
-        fd.append('birth_date', '')
-      }
+      fd.append('birth_date', extractDate(formData.birth_date))
       if (formData.password) {
         fd.append('password', formData.password)
         fd.append('passwordConfirm', formData.passwordConfirm)

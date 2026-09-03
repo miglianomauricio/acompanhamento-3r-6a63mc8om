@@ -252,11 +252,9 @@ export function ImageCropDialog({
                 transform: `translate(${position.x}px, ${position.y}px) rotate(${rotation}deg) scale(${zoom})`,
                 transformOrigin: 'center center',
                 transition: isDragging ? 'none' : 'transform 0.05s ease-out',
-                maxWidth: '100%',
-                maxHeight: '100%',
-                minWidth: '100%',
-                minHeight: '100%',
-                objectFit: 'contain',
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover',
               }}
               className="pointer-events-none select-none user-select-none"
             />

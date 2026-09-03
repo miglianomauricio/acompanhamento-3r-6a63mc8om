@@ -22,6 +22,7 @@ import { extractFieldErrors, getErrorMessage, type FieldErrors } from '@/lib/poc
 import { formatPhoneBR } from '@/lib/phone-utils'
 import { getPrograms } from '@/services/programs'
 import { isMetanoiaProgram } from '@/lib/program-utils'
+import { extractDate } from '@/lib/date-utils'
 import { ProgramName } from '@/components/ProgramName'
 import { ImageCropDialog } from '@/components/ImageCropDialog'
 
@@ -172,25 +173,14 @@ export default function AddUser() {
           role: 'participante',
           active: true,
         }
-        if (clientFormData.birth_date) {
-          userPayload.birth_date = clientFormData.birth_date.includes('T')
-            ? clientFormData.birth_date
-            : `${clientFormData.birth_date} 12:00:00.000Z`
-        }
+        userPayload.birth_date = extractDate(clientFormData.birth_date)
 
         const userRecord = await pb.collection('users').create(userPayload)
 
         // 2. Criar participante na coleção participants vinculado ao user_id
         const fd = new FormData()
         fd.append('name', clientFormData.name.trim())
-        if (clientFormData.birth_date) {
-          fd.append(
-            'birth_date',
-            clientFormData.birth_date.includes('T')
-              ? clientFormData.birth_date
-              : `${clientFormData.birth_date} 12:00:00.000Z`,
-          )
-        }
+        fd.append('birth_date', extractDate(clientFormData.birth_date))
         fd.append('celular', clientFormData.celular.trim())
         fd.append('email', clientFormData.email.trim())
         fd.append('company', clientFormData.company.trim())
@@ -199,14 +189,7 @@ export default function AddUser() {
         fd.append('team', clientFormData.team.trim())
         fd.append('status', clientFormData.status || 'ativo')
         fd.append('periodicity_days', String(clientFormData.periodicity_days || 15))
-        if (clientFormData.next_date) {
-          fd.append(
-            'next_date',
-            clientFormData.next_date.includes('T')
-              ? clientFormData.next_date
-              : `${clientFormData.next_date} 12:00:00.000Z`,
-          )
-        }
+        fd.append('next_date', extractDate(clientFormData.next_date))
         fd.append('goals', clientFormData.goals.trim())
         fd.append('user_id', userRecord.id)
         fd.append('educador_id', user?.id || '')
@@ -271,11 +254,7 @@ export default function AddUser() {
           role,
           active: true,
         }
-        if (standardFormData.birth_date) {
-          createData.birth_date = standardFormData.birth_date.includes('T')
-            ? standardFormData.birth_date
-            : `${standardFormData.birth_date} 12:00:00.000Z`
-        }
+        createData.birth_date = extractDate(standardFormData.birth_date)
 
         const userRecord = await pb.collection('users').create(createData)
 

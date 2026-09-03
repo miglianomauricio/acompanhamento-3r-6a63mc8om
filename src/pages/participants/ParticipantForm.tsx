@@ -18,6 +18,7 @@ import { Save, ArrowLeft, Loader2, Upload } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { getPrograms } from '@/services/programs'
 import { isMetanoiaProgram } from '@/lib/program-utils'
+import { extractDate } from '@/lib/date-utils'
 import { ProgramName } from '@/components/ProgramName'
 import { extractFieldErrors, getErrorMessage, type FieldErrors } from '@/lib/pocketbase/errors'
 import { formatPhoneBR } from '@/lib/phone-utils'
@@ -67,7 +68,7 @@ export default function ParticipantForm() {
         .then((data) => {
           setFormData({
             name: data.name || '',
-            birth_date: data.birth_date ? data.birth_date.split('T')[0] : '',
+            birth_date: extractDate(data.birth_date),
             celular: data.celular || '',
             email: data.email || '',
             company: data.company || '',
@@ -76,7 +77,7 @@ export default function ParticipantForm() {
             team: data.team || '',
             status: data.status || 'ativo',
             periodicity_days: data.periodicity_days || 15,
-            next_date: data.next_date ? data.next_date.split('T')[0] : '',
+            next_date: extractDate(data.next_date),
             goals: data.goals || '',
           })
           if (data.avatar) {
@@ -123,16 +124,7 @@ export default function ParticipantForm() {
     try {
       const fd = new FormData()
       fd.append('name', formData.name)
-      if (formData.birth_date) {
-        fd.append(
-          'birth_date',
-          formData.birth_date.includes('T')
-            ? formData.birth_date
-            : `${formData.birth_date} 12:00:00.000Z`,
-        )
-      } else {
-        fd.append('birth_date', '')
-      }
+      fd.append('birth_date', extractDate(formData.birth_date))
       fd.append('celular', formData.celular)
       fd.append('email', formData.email)
       fd.append('company', formData.company)
@@ -141,16 +133,7 @@ export default function ParticipantForm() {
       fd.append('team', formData.team)
       fd.append('status', formData.status)
       fd.append('periodicity_days', String(formData.periodicity_days))
-      if (formData.next_date) {
-        fd.append(
-          'next_date',
-          formData.next_date.includes('T')
-            ? formData.next_date
-            : `${formData.next_date} 12:00:00.000Z`,
-        )
-      } else {
-        fd.append('next_date', '')
-      }
+      fd.append('next_date', extractDate(formData.next_date))
       fd.append('goals', formData.goals)
       if (avatarFile) {
         fd.append('avatar', avatarFile)
@@ -165,11 +148,7 @@ export default function ParticipantForm() {
         const userUpdateData: Record<string, any> = {
           name: formData.name.trim(),
           celular: formData.celular.trim(),
-        }
-        if (formData.birth_date) {
-          userUpdateData.birth_date = formData.birth_date.includes('T')
-            ? formData.birth_date
-            : `${formData.birth_date} 12:00:00.000Z`
+          birth_date: extractDate(formData.birth_date),
         }
 
         try {
