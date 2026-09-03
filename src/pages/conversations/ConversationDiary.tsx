@@ -316,19 +316,19 @@ export default function ConversationDiary() {
               value="diary"
               className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-1 py-2 font-medium text-base"
             >
-              Diário {participant.name}
+              Diário {participant.name} ({timeline.length})
             </TabsTrigger>
             <TabsTrigger
               value="conversations"
               className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-1 py-2 font-medium text-base"
             >
-              Diário de Conversas
+              Diário de Conversas ({conversations.length})
             </TabsTrigger>
             <TabsTrigger
               value="discoveries"
               className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-1 py-2 font-medium text-base"
             >
-              Diário de Descobertas
+              Diário de Descobertas ({discoveries.length})
             </TabsTrigger>
             <TabsTrigger
               value="commitments"
@@ -341,7 +341,6 @@ export default function ConversationDiary() {
 
         {/* Tab 1: Diário [Cliente] — linha do tempo completa (conversas + descobertas) */}
         <TabsContent value="diary" className="space-y-6 pt-2">
-          <AddConversationActionBox participantName={participant.name} id={id} />
           <ChronologicalList
             items={timeline}
             user={user}
@@ -352,7 +351,6 @@ export default function ConversationDiary() {
 
         {/* Tab 2: Diário de Conversas — somente conversas */}
         <TabsContent value="conversations" className="space-y-6 pt-2">
-          <AddConversationActionBox participantName={participant.name} id={id} />
           <ChronologicalList
             items={timeline.filter((i) => i.type === 'conversation')}
             user={user}
@@ -439,39 +437,6 @@ export default function ConversationDiary() {
         </TabsContent>
       </Tabs>
     </div>
-  )
-}
-
-/** Caixa de ação "Adicionar Conversa" (reutilizada pelas abas do diário). */
-function AddConversationActionBox({
-  participantName,
-  id,
-}: {
-  participantName: string
-  id?: string
-}) {
-  return (
-    <Link to={`/conversations/new?participant=${id}`} className="block group focus:outline-none">
-      <div className="border-2 border-dashed border-primary/40 group-hover:border-primary group-hover:bg-primary/5 transition-all rounded-xl p-5 sm:p-6 bg-stone-50/50 flex items-center justify-between gap-4 shadow-sm">
-        <div className="flex items-center gap-4">
-          <div className="w-12 h-12 rounded-full bg-primary/10 group-hover:bg-primary group-hover:text-white text-primary flex items-center justify-center transition-colors">
-            <Plus className="w-6 h-6" />
-          </div>
-          <div>
-            <h3 className="font-semibold text-lg text-gray-900 group-hover:text-primary transition-colors">
-              Adicionar Conversa
-            </h3>
-            <p className="text-sm text-muted-foreground">
-              Registrar nova conversa no diário de <strong>{participantName}</strong> com
-              transcrição ou preenchimento guiado.
-            </p>
-          </div>
-        </div>
-        <Button className="shrink-0 group-hover:bg-primary bg-primary/90 pointer-events-none hidden sm:inline-flex">
-          <Plus className="w-4 h-4 mr-1.5" /> Nova Conversa
-        </Button>
-      </div>
-    </Link>
   )
 }
 
