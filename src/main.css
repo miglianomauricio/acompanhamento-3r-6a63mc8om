@@ -121,4 +121,29 @@
     break-inside: avoid !important;
     page-break-inside: avoid !important;
   }
+
+  .report-card,
+  [data-slot='card'],
+  .card {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .print-page-break-after {
+    page-break-after: always !important;
+    break-after: page !important;
+  }
+
+  .print-preserve-colors {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .report-cover-page {
+    page-break-after: always !important;
+    break-after: page !important;
+    min-height: 100vh !important;
+    box-sizing: border-box !important;
+    margin-bottom: 2rem !important;
+  }
 }
