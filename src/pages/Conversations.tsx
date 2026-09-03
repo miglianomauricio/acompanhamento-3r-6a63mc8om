@@ -9,10 +9,19 @@ import { Badge } from '@/components/ui/badge'
 import { getPrograms } from '@/services/programs'
 import { displayProgramName, isMetanoiaProgram } from '@/lib/program-utils'
 import { ParticipantAvatar } from '@/components/ParticipantAvatar'
-import { ProgramName } from '@/components/ProgramName'
+import { ProgramBadge } from '@/components/ProgramName'
 import { ListFilters } from '@/components/ListFilters'
-import { Plus, ChevronRight, MessageCircle, Clock, Calendar, Sparkles } from 'lucide-react'
+import {
+  getAllParticipantPrograms,
+  type ParticipantProgramRecord,
+} from '@/services/participant-programs'
+import { Plus, ChevronRight, MessageCircle, Calendar, Sparkles } from 'lucide-react'
 import { format } from 'date-fns'
+
+interface ParticipantProgramInfo {
+  id: string
+  name: string
+}
 
 interface ParticipantWithDiaryInfo {
   id: string
@@ -28,6 +37,7 @@ interface ParticipantWithDiaryInfo {
   completedCount: number
   lastConversationDate?: string | null
   nextScheduledDate?: string | null
+  programs: ParticipantProgramInfo[]
 }
 
 export default function Conversations() {
@@ -49,18 +59,35 @@ export default function Conversations() {
 
   const loadData = async () => {
     try {
-      // 1. Fetch all participants in alphabetical order
+      // 1. Fetch participants, conversations and participant_programs concurrently
       // Educadores veem TODOS os clientes (mesma lista que o admin) — sem filtro por programa.
-      const parts = await pb.collection('participants').getFullList({
-        sort: 'name',
-        expand: 'program_id,educador_id',
-      })
+      const [parts, allConvs, ppRecords] = await Promise.all([
+        pb.collection('participants').getFullList({
+          sort: 'name',
+          expand: 'program_id,educador_id',
+        }),
+        pb.collection('conversations').getFullList({
+          sort: '-date,-created',
+        }),
+        getAllParticipantPrograms().catch(() => [] as ParticipantProgramRecord[]),
+      ])
 
-      // 2. Fetch conversations to aggregate count & last conversation date per participant
-      const allConvs = await pb.collection('conversations').getFullList({
-        sort: '-date,-created',
-      })
+      // Map participant_programs per participant_id
+      const programsByParticipant = new Map<string, ParticipantProgramInfo[]>()
+      for (const pp of ppRecords) {
+        if (!pp.participant_id) continue
+        const progId = pp.program_id
+        const progName = pp.expand?.program_id?.name
+        if (!progId || !progName) continue
 
+        const currentList = programsByParticipant.get(pp.participant_id) || []
+        if (!currentList.some((item) => item.id === progId)) {
+          currentList.push({ id: progId, name: progName })
+        }
+        programsByParticipant.set(pp.participant_id, currentList)
+      }
+
+      // Map conversations per participant
       const convsByParticipant: Record<string, any[]> = {}
       allConvs.forEach((c) => {
         if (!convsByParticipant[c.participant_id]) {
@@ -78,6 +105,15 @@ export default function Conversations() {
           (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
         )[0]
 
+        // Resolved programs: from participant_programs, with fallback to legacy program_id
+        const clientPrograms = programsByParticipant.get(p.id) || []
+        if (clientPrograms.length === 0 && p.expand?.program_id?.name) {
+          clientPrograms.push({
+            id: p.program_id || 'direct',
+            name: p.expand.program_id.name,
+          })
+        }
+
         return {
           id: p.id,
           name: p.name,
@@ -92,6 +128,7 @@ export default function Conversations() {
           completedCount: completedConvs.length,
           lastConversationDate: lastCompleted?.date || userConvs[0]?.date || null,
           nextScheduledDate: nextScheduled?.date || null,
+          programs: clientPrograms,
         }
       })
 
@@ -109,6 +146,7 @@ export default function Conversations() {
 
   useRealtime('conversations', () => loadData())
   useRealtime('participants', () => loadData())
+  useRealtime('participant_programs', () => loadData())
 
   const filtered = useMemo(() => {
     return participants.filter((p) => {
@@ -121,7 +159,9 @@ export default function Conversations() {
         if (!matchName && !matchCompany) return false
       }
       if (selectedProgram !== 'all') {
-        if (p.program_id !== selectedProgram) return false
+        const hasProgram =
+          p.programs.some((prog) => prog.id === selectedProgram) || p.program_id === selectedProgram
+        if (!hasProgram) return false
       }
       if (dateFrom || dateTo) {
         const compareDate =
@@ -266,19 +306,9 @@ export default function Conversations() {
                       {p.role && <span>{p.role}</span>}
                       {p.role && p.company && <span>•</span>}
                       {p.company && <span>{p.company}</span>}
-                      {p.expand?.program_id && (
-                        <>
-                          <span>•</span>
-                          <ProgramName
-                            name={p.expand.program_id.name}
-                            display={false}
-                            className="text-primary font-medium"
-                          />
-                        </>
-                      )}
                       {p.nextScheduledDate && (
                         <>
-                          <span className="hidden sm:inline">•</span>
+                          {(p.role || p.company) && <span className="hidden sm:inline">•</span>}
                           <span className="hidden sm:flex items-center gap-1 text-xs text-metanoia-orange-700 font-medium">
                             <Calendar className="w-3 h-3 text-metanoia-orange-500" />
                             Próxima: {format(new Date(p.nextScheduledDate), 'dd/MM/yyyy')}
@@ -287,7 +317,7 @@ export default function Conversations() {
                       )}
                       {p.lastConversationDate && !p.nextScheduledDate && (
                         <>
-                          <span className="hidden sm:inline">•</span>
+                          {(p.role || p.company) && <span className="hidden sm:inline">•</span>}
                           <span className="hidden sm:flex items-center gap-1 text-xs text-stone-500">
                             <Calendar className="w-3 h-3" />
                             Última: {format(new Date(p.lastConversationDate), 'dd/MM/yyyy')}
@@ -295,6 +325,15 @@ export default function Conversations() {
                         </>
                       )}
                     </div>
+
+                    {/* Chips coloridos com o nome e a cor oficial de cada programa */}
+                    {p.programs.length > 0 && (
+                      <div className="flex items-center gap-1.5 flex-wrap mt-2">
+                        {p.programs.map((prog) => (
+                          <ProgramBadge key={prog.id} name={prog.name} size="sm" />
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
 
