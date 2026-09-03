@@ -755,9 +755,11 @@ routerAdd(
               'Período com ' +
               convsInMonth.length +
               ' conversa(s) de desenvolvimento registrada(s).'
-          } else {
+          } else if (monthEvidences.length > 0) {
             fraseSintese =
-              'Período com ' + monthEvidences.length + ' descoberta(s)/evidência(s) registrada(s).'
+              'Período com ' +
+              monthEvidences.length +
+              ' descoberta(s) e evidência(s) registrada(s).'
           }
         }
 
