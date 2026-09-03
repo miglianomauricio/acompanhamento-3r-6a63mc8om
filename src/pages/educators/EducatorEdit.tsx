@@ -12,8 +12,10 @@ import { useToast } from '@/hooks/use-toast'
 import { extractFieldErrors, type FieldErrors } from '@/lib/pocketbase/errors'
 import { isMetanoiaProgram } from '@/lib/program-utils'
 import { extractDate } from '@/lib/date-utils'
+import { formatPhoneBR } from '@/lib/phone-utils'
 import { ProgramName } from '@/components/ProgramName'
 import { ParticipantAvatar } from '@/components/ParticipantAvatar'
+import { Phone, Calendar } from 'lucide-react'
 import {
   deleteEducatorProgramsByEducator,
   createEducatorProgram,
@@ -48,7 +50,7 @@ export default function EducatorEdit() {
         setPrograms(progs.filter((p) => isMetanoiaProgram(p.name)))
         setFormData({
           name: educator.name || '',
-          celular: educator.celular || '',
+          celular: formatPhoneBR(educator.celular || ''),
           birth_date: extractDate(educator.birth_date),
           email: educator.email || '',
           password: '',
@@ -64,7 +66,8 @@ export default function EducatorEdit() {
   }, [id])
 
   const handleChange = (field: string, value: string) => {
-    setFormData((prev) => ({ ...prev, [field]: value }))
+    const finalValue = field === 'celular' ? formatPhoneBR(value) : value
+    setFormData((prev) => ({ ...prev, [field]: finalValue }))
     setFieldErrors((prev) => ({ ...prev, [field]: '' }))
   }
 
@@ -91,13 +94,14 @@ export default function EducatorEdit() {
     try {
       const fd = new FormData()
       const trimmedEmail = formData.email.trim()
-      fd.append('name', formData.name)
+      fd.append('name', formData.name.trim())
       fd.append('email', trimmedEmail)
       if (trimmedEmail) {
         fd.append('emailConfirm', trimmedEmail)
       }
-      fd.append('celular', formData.celular)
-      fd.append('birth_date', extractDate(formData.birth_date))
+      fd.append('celular', formData.celular.trim())
+      const formattedBirthDate = extractDate(formData.birth_date)
+      fd.append('birth_date', formattedBirthDate)
       if (formData.password) {
         fd.append('password', formData.password)
         fd.append('passwordConfirm', formData.passwordConfirm)
@@ -156,8 +160,11 @@ export default function EducatorEdit() {
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label>Telefone celular *</Label>
+              <Label className="flex items-center gap-1.5">
+                <Phone className="w-3.5 h-3.5 text-muted-foreground" /> Celular / WhatsApp *
+              </Label>
               <Input
+                type="tel"
                 value={formData.celular}
                 onChange={(e) => handleChange('celular', e.target.value)}
                 placeholder="(00) 00000-0000"
@@ -165,7 +172,9 @@ export default function EducatorEdit() {
               {fieldErrors.celular && <p className="text-sm text-red-500">{fieldErrors.celular}</p>}
             </div>
             <div className="space-y-2">
-              <Label>Data de Nascimento</Label>
+              <Label className="flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 text-muted-foreground" /> Data de Nascimento
+              </Label>
               <Input
                 type="date"
                 value={formData.birth_date}

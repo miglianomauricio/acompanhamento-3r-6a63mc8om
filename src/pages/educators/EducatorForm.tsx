@@ -12,8 +12,10 @@ import { useToast } from '@/hooks/use-toast'
 import { extractFieldErrors, type FieldErrors } from '@/lib/pocketbase/errors'
 import { isMetanoiaProgram } from '@/lib/program-utils'
 import { extractDate } from '@/lib/date-utils'
+import { formatPhoneBR } from '@/lib/phone-utils'
 import { ProgramName } from '@/components/ProgramName'
 import { ParticipantAvatar } from '@/components/ParticipantAvatar'
+import { Phone, Calendar } from 'lucide-react'
 
 export default function EducatorForm() {
   const navigate = useNavigate()
@@ -39,7 +41,8 @@ export default function EducatorForm() {
   }, [])
 
   const handleChange = (field: string, value: string) => {
-    setFormData((prev) => ({ ...prev, [field]: value }))
+    const finalValue = field === 'celular' ? formatPhoneBR(value) : value
+    setFormData((prev) => ({ ...prev, [field]: finalValue }))
     setFieldErrors((prev) => ({ ...prev, [field]: '' }))
   }
 
@@ -80,14 +83,17 @@ export default function EducatorForm() {
     setLoading(true)
     try {
       const fd = new FormData()
-      fd.append('name', formData.name)
-      fd.append('email', formData.email)
-      fd.append('celular', formData.celular)
+      fd.append('name', formData.name.trim())
+      fd.append('email', formData.email.trim())
+      fd.append('celular', formData.celular.trim())
       fd.append('password', formData.password)
       fd.append('passwordConfirm', formData.passwordConfirm)
       fd.append('role', 'educador')
       fd.append('active', 'true')
-      fd.append('birth_date', extractDate(formData.birth_date))
+      const formattedBirthDate = extractDate(formData.birth_date)
+      if (formattedBirthDate) {
+        fd.append('birth_date', formattedBirthDate)
+      }
       const userRecord = await pb.collection('users').create(fd)
       await Promise.all(
         selectedPrograms.map((programId) =>
@@ -147,8 +153,11 @@ export default function EducatorForm() {
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
-              <Label>Telefone celular *</Label>
+              <Label className="flex items-center gap-1.5">
+                <Phone className="w-3.5 h-3.5 text-muted-foreground" /> Celular / WhatsApp *
+              </Label>
               <Input
+                type="tel"
                 value={formData.celular}
                 onChange={(e) => handleChange('celular', e.target.value)}
                 placeholder="(00) 00000-0000"
@@ -156,7 +165,9 @@ export default function EducatorForm() {
               {fieldErrors.celular && <p className="text-sm text-red-500">{fieldErrors.celular}</p>}
             </div>
             <div className="space-y-2">
-              <Label>Data de Nascimento</Label>
+              <Label className="flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 text-muted-foreground" /> Data de Nascimento
+              </Label>
               <Input
                 type="date"
                 value={formData.birth_date}

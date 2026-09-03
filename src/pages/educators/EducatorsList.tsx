@@ -19,6 +19,7 @@ import {
 import { Plus, Mail, Phone, Loader2, KeyRound, Trash2, Pencil, Power } from 'lucide-react'
 import { ChangePasswordDialog } from '@/components/ChangePasswordDialog'
 import { displayProgramName, isMetanoiaProgram } from '@/lib/program-utils'
+import { formatPhoneBR } from '@/lib/phone-utils'
 import { ProgramName } from '@/components/ProgramName'
 import { ListFilters } from '@/components/ListFilters'
 import { ParticipantAvatar } from '@/components/ParticipantAvatar'
@@ -212,7 +213,7 @@ export default function EducatorsList() {
                     {u.celular && (
                       <p className="text-sm text-muted-foreground flex items-center gap-1">
                         <Phone className="w-3 h-3 shrink-0" />
-                        {u.celular}
+                        {formatPhoneBR(u.celular)}
                       </p>
                     )}
                   </div>
