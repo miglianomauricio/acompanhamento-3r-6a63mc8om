@@ -77,15 +77,36 @@ function getEvidenceName(disc: ReportDiscovery): string {
 
 function isImageFile(filename?: string): boolean {
   if (!filename) return false
-  const lower = filename.toLowerCase()
+  const cleanName = filename.split('?')[0].toLowerCase()
   return (
-    lower.endsWith('.png') ||
-    lower.endsWith('.jpg') ||
-    lower.endsWith('.jpeg') ||
-    lower.endsWith('.webp') ||
-    lower.endsWith('.gif') ||
-    lower.endsWith('.svg')
+    cleanName.endsWith('.png') ||
+    cleanName.endsWith('.jpg') ||
+    cleanName.endsWith('.jpeg') ||
+    cleanName.endsWith('.webp') ||
+    cleanName.endsWith('.gif') ||
+    cleanName.endsWith('.svg') ||
+    cleanName.endsWith('.bmp') ||
+    cleanName.endsWith('.avif')
   )
+}
+
+function resolveAttachmentUrl(ev: ReportDiscovery): string | null {
+  if (ev.attachment_url) {
+    if (ev.attachment_url.startsWith('http://') || ev.attachment_url.startsWith('https://')) {
+      return ev.attachment_url
+    }
+    const base = pb.baseUrl || ''
+    return base
+      ? `${base.replace(/\/$/, '')}${ev.attachment_url.startsWith('/') ? '' : '/'}${ev.attachment_url}`
+      : ev.attachment_url
+  }
+  if (ev.id && ev.attachment) {
+    return pb.files.getUrl(
+      { collectionId: 'pbc_1730285025', collectionName: 'discoveries', id: ev.id },
+      ev.attachment,
+    )
+  }
+  return null
 }
 
 export default function ParticipantReport() {
@@ -503,13 +524,14 @@ export default function ParticipantReport() {
                               const evTitle = getEvidenceName(ev)
                               const evDate = fmtDate(ev.discovery_date || ev.created)
                               const hasImg = isImageFile(ev.attachment)
-                              const imgUrl = ev.attachment_url
+                              const resolvedUrl = resolveAttachmentUrl(ev)
 
                               return (
                                 <div
                                   key={ev.id || evIdx}
-                                  className="bg-stone-50/70 rounded-xl p-3 border border-stone-200/80 space-y-2 hover:bg-stone-50 transition-colors"
+                                  className="bg-stone-50/70 rounded-xl p-3 border border-stone-200/80 space-y-2.5 hover:bg-stone-50 transition-colors"
                                 >
+                                  {/* Nome da evidência acima e data à direita */}
                                   <div className="flex items-start justify-between gap-2">
                                     <h4 className="text-xs font-bold text-stone-900 leading-snug line-clamp-2">
                                       {evTitle}
@@ -519,41 +541,49 @@ export default function ParticipantReport() {
                                     </span>
                                   </div>
 
-                                  {/* Preview real do anexo */}
+                                  {/* Miniatura renderizada para imagens ou ícone + link para outros anexos */}
                                   {ev.attachment && (
-                                    <div className="rounded-lg overflow-hidden border border-stone-200 bg-white">
-                                      {hasImg && imgUrl ? (
-                                        <div className="relative group">
-                                          <img
-                                            src={imgUrl}
-                                            alt={evTitle}
-                                            className="w-full h-36 object-contain bg-stone-100 p-1"
-                                            loading="lazy"
-                                          />
-                                          <div className="p-1.5 bg-stone-50 border-t border-stone-100 flex items-center justify-between text-[10px] text-stone-600">
-                                            <span className="truncate max-w-[150px]">
+                                    <div className="rounded-lg overflow-hidden border border-stone-200 bg-white shadow-2xs">
+                                      {hasImg && resolvedUrl ? (
+                                        <div className="relative group bg-stone-100">
+                                          <a
+                                            href={resolvedUrl}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="block overflow-hidden focus:outline-hidden"
+                                            title="Clique para abrir imagem original"
+                                          >
+                                            <img
+                                              src={resolvedUrl}
+                                              alt={evTitle}
+                                              className="w-full h-40 object-cover object-center bg-stone-50 hover:scale-[1.02] transition-transform duration-200"
+                                              loading="lazy"
+                                            />
+                                          </a>
+                                          <div className="p-1.5 bg-stone-50/95 border-t border-stone-200/80 flex items-center justify-between text-[10px] text-stone-600">
+                                            <span className="truncate max-w-[150px] font-mono text-[10px] text-stone-500">
                                               {ev.attachment}
                                             </span>
                                             <a
-                                              href={imgUrl}
+                                              href={resolvedUrl}
                                               target="_blank"
                                               rel="noopener noreferrer"
-                                              className="text-[#004538] font-semibold hover:underline"
+                                              className="text-[#004538] font-semibold hover:underline shrink-0 ml-2"
                                             >
                                               Ver original
                                             </a>
                                           </div>
                                         </div>
                                       ) : (
-                                        <div className="p-4 flex items-center gap-2.5 bg-stone-100/50">
-                                          <FileText className="w-6 h-6 text-stone-500 shrink-0" />
+                                        <div className="p-3.5 flex items-center gap-2.5 bg-stone-100/50">
+                                          <FileText className="w-5 h-5 text-stone-500 shrink-0" />
                                           <div className="min-w-0 flex-1">
                                             <p className="text-xs font-medium text-stone-800 truncate">
                                               {ev.attachment}
                                             </p>
-                                            {imgUrl && (
+                                            {resolvedUrl && (
                                               <a
-                                                href={imgUrl}
+                                                href={resolvedUrl}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 className="text-[11px] text-[#004538] font-semibold hover:underline"
@@ -569,7 +599,7 @@ export default function ParticipantReport() {
 
                                   {/* Conteúdo textual da descoberta (se houver) */}
                                   {ev.personal_history && (
-                                    <p className="text-xs text-stone-600 line-clamp-3 leading-relaxed">
+                                    <p className="text-xs text-stone-600 line-clamp-3 leading-relaxed pt-0.5">
                                       {ev.personal_history}
                                     </p>
                                   )}
