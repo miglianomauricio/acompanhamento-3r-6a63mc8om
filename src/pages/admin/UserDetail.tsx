@@ -501,7 +501,6 @@ export default function UserDetail() {
 
         if (trimmedEmail) {
           userPayload.email = trimmedEmail
-          userPayload.emailConfirm = trimmedEmail
         }
 
         if (isAdmin) {
