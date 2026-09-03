@@ -75,9 +75,6 @@ export default function ParticipantForm() {
             next_date: extractDate(data.next_date),
             goals: data.goals || '',
           })
-          if (data.avatar) {
-            setAvatarPreview(pb.files.getUrl(data, data.avatar))
-          }
         })
         .catch(() => navigate('/participants'))
     }
