@@ -181,7 +181,7 @@ export default function ParticipantForm() {
 
         // Sincronização automática com a conta de usuário (users) se houver user_id ou email correspondente
         const targetUserId = updatedParticipant.user_id
-        const targetEmail = updatedParticipant.email
+        const targetEmail = updatedParticipant.email ? updatedParticipant.email.trim() : ''
 
         const userUpdateData: Record<string, any> = {
           name: formData.name.trim(),
@@ -191,18 +191,29 @@ export default function ParticipantForm() {
 
         try {
           if (targetUserId) {
-            if (targetEmail) {
-              userUpdateData.email = targetEmail.trim()
-              userUpdateData.emailConfirm = targetEmail.trim()
+            const existingUser = await pb
+              .collection('users')
+              .getOne(targetUserId)
+              .catch(() => null)
+            if (
+              targetEmail &&
+              existingUser &&
+              existingUser.email?.toLowerCase() !== targetEmail.toLowerCase()
+            ) {
+              userUpdateData.email = targetEmail
+              userUpdateData.emailConfirm = targetEmail
             }
             await pb.collection('users').update(targetUserId, userUpdateData)
           } else if (targetEmail) {
             const matchedUser = await pb
               .collection('users')
-              .getFirstListItem(`email = "${targetEmail.trim()}"`)
+              .getFirstListItem(`email = "${targetEmail.toLowerCase()}"`)
+              .catch(() => null)
             if (matchedUser?.id) {
-              userUpdateData.email = targetEmail.trim()
-              userUpdateData.emailConfirm = targetEmail.trim()
+              if (matchedUser.email?.toLowerCase() !== targetEmail.toLowerCase()) {
+                userUpdateData.email = targetEmail
+                userUpdateData.emailConfirm = targetEmail
+              }
               await pb.collection('users').update(matchedUser.id, userUpdateData)
               // Também vincular o user_id no participante para manter relação formal
               await pb.collection('participants').update(id, { user_id: matchedUser.id })

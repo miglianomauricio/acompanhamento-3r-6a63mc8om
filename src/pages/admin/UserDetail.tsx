@@ -494,8 +494,16 @@ export default function UserDetail() {
           active: isActive,
         }
 
-        if (trimmedEmail) {
+        // Regra PocketBase para auth collection (users):
+        // Se o e-mail foi alterado, enviar 'email' e 'emailConfirm' com o mesmo valor.
+        // Se o e-mail NÃO foi alterado, NÃO enviar nenhum dos dois no payload de update.
+        // Nunca enviar password ou passwordConfirm vazios ou desiguais.
+        const currentEmail = (targetUser?.email || '').trim().toLowerCase()
+        const newEmailLower = trimmedEmail.toLowerCase()
+
+        if (trimmedEmail && newEmailLower !== currentEmail) {
           userPayload.email = trimmedEmail
+          userPayload.emailConfirm = trimmedEmail
         }
 
         if (isAdmin) {
@@ -575,8 +583,9 @@ export default function UserDetail() {
         ...prev,
         id: actualUserId || prev?.id || id,
         name: name.trim(),
-        email: trimmedEmail,
+        email: trimmedEmail || prev?.email || '',
         celular: celular.trim(),
+        birth_date: formattedBirthDate,
         role,
         active: isActive,
         _isParticipantRecordOnly: !actualUserId,

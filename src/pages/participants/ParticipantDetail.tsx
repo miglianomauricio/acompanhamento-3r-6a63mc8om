@@ -228,7 +228,7 @@ export default function ParticipantDetail() {
 
       // Sincronização automática com a tabela users
       const targetUserId = updatedParticipant.user_id
-      const targetEmail = (updatedParticipant.email || '').trim().toLowerCase()
+      const targetEmail = (updatedParticipant.email || '').trim()
 
       const userUpdateData: Record<string, any> = {
         name: formData.name.trim(),
@@ -238,7 +238,16 @@ export default function ParticipantDetail() {
 
       try {
         if (targetUserId) {
-          if (targetEmail) {
+          // Só enviar email/emailConfirm se o e-mail realmente foi alterado
+          const existingUser = await pb
+            .collection('users')
+            .getOne(targetUserId)
+            .catch(() => null)
+          if (
+            targetEmail &&
+            existingUser &&
+            existingUser.email?.toLowerCase() !== targetEmail.toLowerCase()
+          ) {
             userUpdateData.email = targetEmail
             userUpdateData.emailConfirm = targetEmail
           }
@@ -247,10 +256,12 @@ export default function ParticipantDetail() {
           try {
             const matchedUser = await pb
               .collection('users')
-              .getFirstListItem(`email = "${targetEmail}"`)
+              .getFirstListItem(`email = "${targetEmail.toLowerCase()}"`)
             if (matchedUser?.id) {
-              userUpdateData.email = targetEmail
-              userUpdateData.emailConfirm = targetEmail
+              if (matchedUser.email?.toLowerCase() !== targetEmail.toLowerCase()) {
+                userUpdateData.email = targetEmail
+                userUpdateData.emailConfirm = targetEmail
+              }
               await pb.collection('users').update(matchedUser.id, userUpdateData)
               await pb.collection('participants').update(id!, { user_id: matchedUser.id })
             }

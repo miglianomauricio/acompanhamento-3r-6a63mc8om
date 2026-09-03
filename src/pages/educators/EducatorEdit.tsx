@@ -95,10 +95,21 @@ export default function EducatorEdit() {
       const fd = new FormData()
       const trimmedEmail = formData.email.trim()
       fd.append('name', formData.name.trim())
-      fd.append('email', trimmedEmail)
-      if (trimmedEmail) {
+
+      // Apenas enviar email/emailConfirm se o e-mail mudou
+      const currentEducator = await pb
+        .collection('users')
+        .getOne(id)
+        .catch(() => null)
+      if (
+        trimmedEmail &&
+        currentEducator &&
+        currentEducator.email?.toLowerCase() !== trimmedEmail.toLowerCase()
+      ) {
+        fd.append('email', trimmedEmail)
         fd.append('emailConfirm', trimmedEmail)
       }
+
       fd.append('celular', formData.celular.trim())
       const formattedBirthDate = extractDate(formData.birth_date)
       fd.append('birth_date', formattedBirthDate)
