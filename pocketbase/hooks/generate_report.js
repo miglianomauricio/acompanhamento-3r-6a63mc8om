@@ -145,6 +145,40 @@ routerAdd(
         })
       }
 
+      // Buscar descobertas (discoveries) com anexos
+      var discoveries = $app.findRecordsByFilter(
+        'discoveries',
+        'participant_id = "' + participantRecordId + '"',
+        'discovery_date,created',
+        0,
+        0,
+      )
+
+      var discData = []
+      for (var d = 0; d < discoveries.length; d++) {
+        var dc = discoveries[d]
+        var attName = dc.getString('attachment')
+        var attUrl = ''
+        if (attName) {
+          attUrl = '/api/files/discoveries/' + dc.id + '/' + attName
+        }
+        discData.push({
+          id: dc.id,
+          discovery_date: dc.getString('discovery_date'),
+          created: dc.getString('created'),
+          personal_history: dc.getString('personal_history'),
+          company_name: dc.getString('company_name'),
+          company_business: dc.getString('company_business'),
+          company_challenge: dc.getString('company_challenge'),
+          personal_challenge: dc.getString('personal_challenge'),
+          indispensable: dc.getString('indispensable'),
+          desires: dc.getString('desires'),
+          health_restrictions: dc.getString('health_restrictions'),
+          attachment: attName,
+          attachment_url: attUrl,
+        })
+      }
+
       var commitments = $app.findRecordsByFilter(
         'commitments',
         'participant_id = "' + participantRecordId + '"',
@@ -166,77 +200,440 @@ routerAdd(
         })
       }
 
-      var prompt = 'Analise a jornada do participante ' + participantData.name
-      prompt += ' (cargo: ' + participantData.role + ', empresa: ' + participantData.company
-      prompt +=
-        ', estagio: ' +
-        participantData.stage +
-        ', programa: ' +
-        participantData.program_name +
-        ').\n\n'
+      // 1. Agrupar conversas por mês/ano (YYYY-MM)
+      // Extrai YYYY-MM da data (ex.: "2026-04-10" -> "2026-04")
+      var monthsMap = {}
+      var monthsOrder = []
 
-      if (convData.length > 0) {
-        prompt += 'HISTORICO DE CONVERSAS (' + convData.length + ' no total):\n'
-        for (var k = 0; k < convData.length; k++) {
-          var cv = convData[k]
-          prompt += '\nConversa ' + (k + 1) + ' (' + cv.date + '):\n'
-          if (cv.synthesis) prompt += '- Sintese: ' + cv.synthesis + '\n'
-          if (cv.consciencia) prompt += '- Revelacao: ' + cv.consciencia + '\n'
-          if (cv.escolha) prompt += '- Significacao: ' + cv.escolha + '\n'
-          if (cv.realizacao) prompt += '- Experimentacao: ' + cv.realizacao + '\n'
-          if (cv.impacto) prompt += '- Incorporacao: ' + cv.impacto + '\n'
-          if (cv.realizacoes) prompt += '- Realizacoes: ' + cv.realizacoes + '\n'
-          if (cv.resultados) prompt += '- Resultados: ' + cv.resultados + '\n'
-          if (cv.regiao_de_lucro) prompt += '- Regiao de Lucro: ' + cv.regiao_de_lucro + '\n'
-          if (cv.self_perception_index)
-            prompt += '- Indice de Percepcao: ' + cv.self_perception_index + '/10\n'
+      for (var ci = 0; ci < convData.length; ci++) {
+        var conversation = convData[ci]
+        var rawDate = conversation.date || ''
+        var monthKey = ''
+        if (rawDate && rawDate.length >= 7) {
+          monthKey = rawDate.substring(0, 7)
+        } else {
+          monthKey = 'sem-data'
         }
-      } else {
-        prompt += 'Nenhuma conversa registrada.\n'
-      }
 
-      if (commData.length > 0) {
-        prompt += '\nCOMPROMISSOS (' + commData.length + ' no total):\n'
-        for (var l = 0; l < commData.length; l++) {
-          var co = commData[l]
-          prompt +=
-            '- ' + co.description + ' (status: ' + co.status + ', prazo: ' + co.deadline + ')\n'
-        }
-      }
-
-      prompt +=
-        '\nCom base nesses dados, identifique padroes de progresso, gargalos e proximos passos.'
-      prompt += ' Escreva uma sintese narrativa em portugues, em 3-4 paragrafos.'
-
-      var synthesis = ''
-      try {
-        var result = $ai.agent('jornada-assistente').chat({
-          user_id: userId,
-          message: prompt,
-        })
-        synthesis = (result && result.content) || ''
-      } catch (aiErr) {
-        // Fallback para $ai.chat se o agente falhar por qualquer motivo
-        try {
-          var fallbackRes = $ai.chat({
-            model: 'fast',
-            messages: [{ role: 'user', content: prompt }],
-          })
-          if (fallbackRes && fallbackRes.choices && fallbackRes.choices.length > 0) {
-            synthesis = fallbackRes.choices[0].message.content || ''
+        if (!monthsMap[monthKey]) {
+          monthsMap[monthKey] = {
+            key: monthKey,
+            conversations: [],
           }
-        } catch (_) {}
-
-        if (!synthesis) {
-          synthesis = 'Síntese com IA temporariamente indisponível.'
+          monthsOrder.push(monthKey)
         }
+        monthsMap[monthKey].conversations.push(conversation)
+      }
+
+      // Ordenar chaves de meses em ordem cronológica crescente
+      monthsOrder.sort(function (a, b) {
+        if (a === 'sem-data') return 1
+        if (b === 'sem-data') return -1
+        return a.localeCompare(b)
+      })
+
+      // Associar descobertas aos meses (pela discovery_date ou created)
+      var discoveriesByMonth = {}
+      for (var di = 0; di < discData.length; di++) {
+        var disc = discData[di]
+        var dDate = disc.discovery_date || disc.created || ''
+        var dMonthKey = ''
+        if (dDate && dDate.length >= 7) {
+          dMonthKey = dDate.substring(0, 7)
+        } else {
+          dMonthKey = 'sem-data'
+        }
+        if (!discoveriesByMonth[dMonthKey]) {
+          discoveriesByMonth[dMonthKey] = []
+        }
+        discoveriesByMonth[dMonthKey].push(disc)
+      }
+
+      // 2. Calcular estatísticas de percepção
+      // Média geral da jornada
+      var totalScoreSum = 0
+      var totalScoreCount = 0
+      for (var sc = 0; sc < convData.length; sc++) {
+        var score = convData[sc].self_perception_index
+        if (score != null && typeof score === 'number' && !isNaN(score)) {
+          totalScoreSum += score
+          totalScoreCount++
+        }
+      }
+      var journeyAverageScore =
+        totalScoreCount > 0 ? Math.round((totalScoreSum / totalScoreCount) * 10) / 10 : null
+
+      // Contagem de evidências com anexo
+      var totalEvidences = 0
+      for (var ed = 0; ed < discData.length; ed++) {
+        if (discData[ed].attachment) {
+          totalEvidences++
+        }
+      }
+
+      // Compromissos ativos (não realizados / não cancelados)
+      var activeCommitmentsCount = 0
+      for (var ac = 0; ac < commData.length; ac++) {
+        var st = (commData[ac].status || '').toLowerCase()
+        if (st !== 'realizado' && st !== 'cancelado') {
+          activeCommitmentsCount++
+        }
+      }
+
+      // 3. Preparar estrutura de dados de cada mês para consolidação com IA
+      var monthlySummaryMap = {}
+
+      if (monthsOrder.length > 0) {
+        // Montar prompt para IA consolidar por mês
+        var promptLines = []
+        promptLines.push(
+          'Você é o especialista de consolidação da metodologia Metanoia (Educação para Realizações & Resultados • Metodologia Prosa & 3R).',
+        )
+        promptLines.push(
+          'Analise os registros mensais da jornada de desenvolvimento do participante: ' +
+            participantData.name +
+            ' (Empresa: ' +
+            participantData.company +
+            ', Cargo: ' +
+            participantData.role +
+            ', Programa: ' +
+            participantData.program_name +
+            ').',
+        )
+        promptLines.push('')
+        promptLines.push('INSTRUÇÕES RIGOROSAS:')
+        promptLines.push(
+          '1. Para CADA mês listado abaixo, gere uma síntese consolidada estruturada no formato JSON exato.',
+        )
+        promptLines.push(
+          '2. Elimine repetições, preservando fatos, decisões, aprendizados práticos e evolução.',
+        )
+        promptLines.push(
+          '3. Quando um mesmo assunto aparecer em conversas diferentes de um mesmo mês, consolide numa única ideia mostrando a evolução.',
+        )
+        promptLines.push(
+          '4. NUNCA invente informações ou dados que não estejam expressos nos registros.',
+        )
+        promptLines.push(
+          '5. Se um campo não tiver informação suficiente nos registros do mês, retorne EXATAMENTE o texto "Não identificado neste período." (sem variações).',
+        )
+        promptLines.push(
+          '6. "frase_sintese": 1 a 2 frases concisas e marcantes sintetizando o foco e o tom do mês.',
+        )
+        promptLines.push(
+          '7. "revelacao", "significado", "experimentacao", "incorporacao": parágrafos curtos de 2 a 3 linhas cada.',
+        )
+        promptLines.push(
+          '8. "realizacoes" e "resultados": DEVE SER um ARRAY DE STRINGS (JSON Array) contendo de 3 a 5 bullets curtos e objetivos por card. Se não houver itens suficientes, retorne os itens existentes ou ["Não identificado neste período."].',
+        )
+        promptLines.push(
+          '9. "regiao_de_lucro": DEVE SER um ARRAY DE STRINGS (JSON Array) contendo de 1 a 3 itens curtos, ou ["Não identificado neste período."].',
+        )
+        promptLines.push('')
+        promptLines.push(
+          'O retorno DEVE SER EXCLUSIVAMENTE um array JSON de objetos, com este formato exato:',
+        )
+        promptLines.push('[')
+        promptLines.push('  {')
+        promptLines.push('    "mes": "YYYY-MM",')
+        promptLines.push('    "frase_sintese": "...",')
+        promptLines.push('    "revelacao": "...",')
+        promptLines.push('    "significado": "...",')
+        promptLines.push('    "experimentacao": "...",')
+        promptLines.push('    "incorporacao": "...",')
+        promptLines.push('    "realizacoes": ["Item 1", "Item 2", "Item 3"],')
+        promptLines.push('    "resultados": ["Item 1", "Item 2", "Item 3"],')
+        promptLines.push('    "regiao_de_lucro": ["Item 1"]')
+        promptLines.push('  }')
+        promptLines.push(']')
+        promptLines.push('')
+        promptLines.push('REGISTROS POR MÊS:')
+
+        for (var mi = 0; mi < monthsOrder.length; mi++) {
+          var mKey = monthsOrder[mi]
+          var mConvs = monthsMap[mKey].conversations
+          promptLines.push('\n=== MÊS: ' + mKey + ' (' + mConvs.length + ' conversas) ===')
+          for (var cidx = 0; cidx < mConvs.length; cidx++) {
+            var cItem = mConvs[cidx]
+            promptLines.push(
+              '--- Conversa ' + (cidx + 1) + ' (Data: ' + (cItem.date || 'N/D') + ') ---',
+            )
+            if (cItem.synthesis) promptLines.push('Síntese: ' + cItem.synthesis)
+            if (cItem.consciencia) promptLines.push('Consciência (Revelação): ' + cItem.consciencia)
+            if (cItem.escolha) promptLines.push('Escolha (Significado): ' + cItem.escolha)
+            if (cItem.realizacao)
+              promptLines.push('Realização (Experimentação): ' + cItem.realizacao)
+            if (cItem.impacto) promptLines.push('Impacto (Incorporação): ' + cItem.impacto)
+            if (cItem.realizacoes) promptLines.push('Realizações: ' + cItem.realizacoes)
+            if (cItem.resultados) promptLines.push('Resultados: ' + cItem.resultados)
+            if (cItem.regiao_de_lucro) promptLines.push('Região de Lucro: ' + cItem.regiao_de_lucro)
+            if (cItem.self_perception_index != null)
+              promptLines.push('Índice de autopercepção: ' + cItem.self_perception_index + '/10')
+          }
+        }
+
+        var fullAiPrompt = promptLines.join('\n')
+
+        var aiResponseText = ''
+        try {
+          var chatRes = $ai.chat({
+            model: 'fast',
+            messages: [
+              {
+                role: 'system',
+                content:
+                  'Você é um assistente sênior da Metanoia que consolida relatórios mensais de desenvolvimento executivo. Responda APENAS com o JSON válido solicitado, sem blocos markdown extras ou preâmbulos.',
+              },
+              { role: 'user', content: fullAiPrompt },
+            ],
+          })
+          if (chatRes && chatRes.choices && chatRes.choices.length > 0) {
+            aiResponseText = chatRes.choices[0].message.content || ''
+          }
+        } catch (chatErr) {
+          // IA falhou; fallback sem quebrar relatório
+        }
+
+        if (aiResponseText) {
+          try {
+            var cleanJson = aiResponseText.trim()
+            if (cleanJson.indexOf('```') !== -1) {
+              cleanJson = cleanJson
+                .replace(/^```json\s*/i, '')
+                .replace(/^```\s*/i, '')
+                .replace(/```\s*$/i, '')
+                .trim()
+            }
+            var parsed = JSON.parse(cleanJson)
+            if (Array.isArray(parsed)) {
+              for (var p = 0; p < parsed.length; p++) {
+                var item = parsed[p]
+                if (item && item.mes) {
+                  monthlySummaryMap[item.mes] = item
+                }
+              }
+            }
+          } catch (_) {
+            // Falha de parse JSON da IA — o fallback concatenado será acionado mês a mês
+          }
+        }
+      }
+
+      // 4. Montar a lista final de meses estruturados (months)
+      var finalMonths = []
+      for (var m = 0; m < monthsOrder.length; m++) {
+        var key = monthsOrder[m]
+        var group = monthsMap[key]
+        var convsInMonth = group.conversations
+
+        // Cálculo da média mensal de percepção (sem IA, 1 casa decimal)
+        var mScoreSum = 0
+        var mScoreCount = 0
+        for (var ms = 0; ms < convsInMonth.length; ms++) {
+          var val = convsInMonth[ms].self_perception_index
+          if (val != null && typeof val === 'number' && !isNaN(val)) {
+            mScoreSum += val
+            mScoreCount++
+          }
+        }
+        var monthAverageScore =
+          mScoreCount > 0 ? Math.round((mScoreSum / mScoreCount) * 10) / 10 : null
+
+        // Evidências deste mês
+        var monthEvidences = discoveriesByMonth[key] || []
+
+        // Síntese consolidada da IA ou fallback de concatenação
+        var aiMonth = monthlySummaryMap[key]
+
+        var fraseSintese = ''
+        var revelacao = ''
+        var significado = ''
+        var experimentacao = ''
+        var incorporacao = ''
+        var realizacoesList = []
+        var resultadosList = []
+        var regiaoLucroList = []
+
+        if (aiMonth) {
+          fraseSintese = aiMonth.frase_sintese || ''
+          revelacao = aiMonth.revelacao || 'Não identificado neste período.'
+          significado = aiMonth.significado || 'Não identificado neste período.'
+          experimentacao = aiMonth.experimentacao || 'Não identificado neste período.'
+          incorporacao = aiMonth.incorporacao || 'Não identificado neste período.'
+
+          // Normalizar realizacoes (array de strings)
+          if (Array.isArray(aiMonth.realizacoes)) {
+            realizacoesList = aiMonth.realizacoes
+          } else if (typeof aiMonth.realizacoes === 'string' && aiMonth.realizacoes.trim()) {
+            realizacoesList = aiMonth.realizacoes
+              .split('\n')
+              .map(function (s) {
+                return s.replace(/^[-*•]\s*/, '').trim()
+              })
+              .filter(function (s) {
+                return s.length > 0
+              })
+          }
+
+          // Normalizar resultados (array de strings)
+          if (Array.isArray(aiMonth.resultados)) {
+            resultadosList = aiMonth.resultados
+          } else if (typeof aiMonth.resultados === 'string' && aiMonth.resultados.trim()) {
+            resultadosList = aiMonth.resultados
+              .split('\n')
+              .map(function (s) {
+                return s.replace(/^[-*•]\s*/, '').trim()
+              })
+              .filter(function (s) {
+                return s.length > 0
+              })
+          }
+
+          // Normalizar regiao_de_lucro (array de strings)
+          if (Array.isArray(aiMonth.regiao_de_lucro)) {
+            regiaoLucroList = aiMonth.regiao_de_lucro
+          } else if (
+            typeof aiMonth.regiao_de_lucro === 'string' &&
+            aiMonth.regiao_de_lucro.trim()
+          ) {
+            regiaoLucroList = aiMonth.regiao_de_lucro
+              .split('\n')
+              .map(function (s) {
+                return s.replace(/^[-*•]\s*/, '').trim()
+              })
+              .filter(function (s) {
+                return s.length > 0
+              })
+          }
+        }
+
+        // Fallback robusto se a IA falhou ou retornou vazio
+        if (!fraseSintese) {
+          var synthParts = []
+          for (var sp = 0; sp < convsInMonth.length; sp++) {
+            if (convsInMonth[sp].synthesis) {
+              synthParts.push(convsInMonth[sp].synthesis)
+            }
+          }
+          fraseSintese =
+            synthParts.length > 0
+              ? synthParts.join(' ')
+              : 'Período com ' +
+                convsInMonth.length +
+                ' conversa(s) de desenvolvimento registrada(s).'
+        }
+
+        if (!revelacao || revelacao === 'Não identificado neste período.') {
+          var revParts = []
+          for (var rp = 0; rp < convsInMonth.length; rp++) {
+            if (convsInMonth[rp].consciencia) revParts.push(convsInMonth[rp].consciencia)
+          }
+          revelacao = revParts.length > 0 ? revParts.join(' ') : 'Não identificado neste período.'
+        }
+
+        if (!significado || significado === 'Não identificado neste período.') {
+          var sigParts = []
+          for (var sg = 0; sg < convsInMonth.length; sg++) {
+            if (convsInMonth[sg].escolha) sigParts.push(convsInMonth[sg].escolha)
+          }
+          significado = sigParts.length > 0 ? sigParts.join(' ') : 'Não identificado neste período.'
+        }
+
+        if (!experimentacao || experimentacao === 'Não identificado neste período.') {
+          var expParts = []
+          for (var ep = 0; ep < convsInMonth.length; ep++) {
+            if (convsInMonth[ep].realizacao) expParts.push(convsInMonth[ep].realizacao)
+          }
+          experimentacao =
+            expParts.length > 0 ? expParts.join(' ') : 'Não identificado neste período.'
+        }
+
+        if (!incorporacao || incorporacao === 'Não identificado neste período.') {
+          var incParts = []
+          for (var ip = 0; ip < convsInMonth.length; ip++) {
+            if (convsInMonth[ip].impacto) incParts.push(convsInMonth[ip].impacto)
+          }
+          incorporacao =
+            incParts.length > 0 ? incParts.join(' ') : 'Não identificado neste período.'
+        }
+
+        if (realizacoesList.length === 0) {
+          var rzParts = []
+          for (var rzi = 0; rzi < convsInMonth.length; rzi++) {
+            if (convsInMonth[rzi].realizacoes) {
+              var lines = convsInMonth[rzi].realizacoes.split('\n')
+              for (var li = 0; li < lines.length; li++) {
+                var cleaned = lines[li].replace(/^[-*•]\s*/, '').trim()
+                if (cleaned) rzParts.push(cleaned)
+              }
+            }
+          }
+          realizacoesList = rzParts.length > 0 ? rzParts : ['Não identificado neste período.']
+        }
+
+        if (resultadosList.length === 0) {
+          var resParts = []
+          for (var resi = 0; resi < convsInMonth.length; resi++) {
+            if (convsInMonth[resi].resultados) {
+              var rLines = convsInMonth[resi].resultados.split('\n')
+              for (var rli = 0; rli < rLines.length; rli++) {
+                var rCleaned = rLines[rli].replace(/^[-*•]\s*/, '').trim()
+                if (rCleaned) resParts.push(rCleaned)
+              }
+            }
+          }
+          resultadosList = resParts.length > 0 ? resParts : ['Não identificado neste período.']
+        }
+
+        if (regiaoLucroList.length === 0) {
+          var rlParts = []
+          for (var rli2 = 0; rli2 < convsInMonth.length; rli2++) {
+            if (convsInMonth[rli2].regiao_de_lucro) {
+              var rlLines = convsInMonth[rli2].regiao_de_lucro.split('\n')
+              for (var rlli = 0; rlli < rlLines.length; rlli++) {
+                var rlCleaned = rlLines[rlli].replace(/^[-*•]\s*/, '').trim()
+                if (rlCleaned) rlParts.push(rlCleaned)
+              }
+            }
+          }
+          regiaoLucroList = rlParts.length > 0 ? rlParts : ['Não identificado neste período.']
+        }
+
+        finalMonths.push({
+          key: key,
+          conversations_count: convsInMonth.length,
+          average_score: monthAverageScore,
+          evidences: monthEvidences,
+          synthesis: {
+            frase_sintese: fraseSintese,
+            revelacao: revelacao,
+            significado: significado,
+            experimentacao: experimentacao,
+            incorporacao: incorporacao,
+            realizacoes: realizacoesList,
+            resultados: resultadosList,
+            regiao_de_lucro: regiaoLucroList,
+          },
+        })
+      }
+
+      // Indicadores gerais para a faixa horizontal do cabeçalho
+      var indicators = {
+        conversations_count: convData.length,
+        discoveries_count: discData.length,
+        active_commitments_count: activeCommitmentsCount,
+        total_commitments_count: commData.length,
+        evidences_count: totalEvidences,
+        journey_average_score: journeyAverageScore,
       }
 
       return e.json(200, {
         participant: participantData,
         conversations: convData,
+        discoveries: discData,
         commitments: commData,
-        synthesis: synthesis,
+        months: finalMonths,
+        indicators: indicators,
       })
     } catch (err) {
       return e.json(500, { error: 'Falha ao gerar relatorio: ' + err.message })

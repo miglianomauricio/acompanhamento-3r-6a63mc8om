@@ -1,16 +1,16 @@
 import { useEffect, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader } from '@/components/ui/card'
+import { Card } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { AltaPotenciaSpeedometer } from '@/components/AltaPotenciaSpeedometer'
-import { ParticipantProgressChart } from '@/components/ParticipantProgressChart'
+import { MetanoiaLogo } from '@/components/MetanoiaLogo'
 import { ReportCover } from '@/components/ReportCover'
-import { ExecutiveSummaryCards } from '@/components/ExecutiveSummaryCards'
-import { JourneyVisualMap } from '@/components/journey/JourneyVisualMap'
-import { ReportFooter } from '@/components/ReportFooter'
-import { isAltaPotenciaProgram } from '@/lib/program-utils'
-import { getParticipantReport, type ReportData } from '@/services/reports'
+import {
+  getParticipantReport,
+  type ReportData,
+  type ReportMonth,
+  type ReportDiscovery,
+} from '@/services/reports'
 import pb from '@/lib/pocketbase/client'
 import {
   ArrowLeft,
@@ -20,33 +20,37 @@ import {
   Clock,
   Sparkles,
   Lightbulb,
-  Target,
-  TrendingUp,
+  Compass,
   CheckCircle2,
   Briefcase,
-  Layers,
-  Award,
-  ShieldAlert,
-  HelpCircle,
+  TrendingUp,
   FileText,
   DollarSign,
+  MessageSquare,
+  ShieldAlert,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react'
 import { format } from 'date-fns'
+import { ptBR } from 'date-fns/locale'
 
-const FORMAT_LABELS: Record<string, string> = {
-  presencial: 'Presencial',
-  video: 'Vídeo',
-  telefone: 'Telefone',
+function formatMonthBadge(monthKey: string): { month: string; year: string } {
+  if (!monthKey || monthKey === 'sem-data' || monthKey.length < 7) {
+    return { month: 'GERAL', year: '' }
+  }
+  try {
+    const parts = monthKey.split('-')
+    const year = parts[0]
+    const monthNum = parseInt(parts[1], 10) - 1
+    const date = new Date(parseInt(year, 10), monthNum, 1)
+    const monthStr = format(date, 'MMM', { locale: ptBR }).toUpperCase().replace('.', '')
+    return { month: monthStr, year }
+  } catch {
+    return { month: monthKey, year: '' }
+  }
 }
 
-const COMM_STATUS_LABELS: Record<string, string> = {
-  agendado: 'Agendado',
-  em_andamento: 'Em Andamento',
-  realizado: 'Realizado',
-  cancelado: 'Cancelado',
-}
-
-function fmt(dateStr: string): string {
+function fmtDate(dateStr?: string): string {
   if (!dateStr) return '—'
   try {
     return format(new Date(dateStr), 'dd/MM/yyyy')
@@ -55,13 +59,33 @@ function fmt(dateStr: string): string {
   }
 }
 
-function fmtDateTime(dateStr: string): string {
-  if (!dateStr) return '—'
-  try {
-    return format(new Date(dateStr), 'dd/MM/yyyy HH:mm')
-  } catch {
-    return '—'
+function getEvidenceName(disc: ReportDiscovery): string {
+  if (disc.company_name) return disc.company_name
+  if (disc.personal_history) {
+    const firstLine = disc.personal_history.split('\n')[0].trim()
+    if (firstLine.length > 0 && firstLine.length <= 40) return firstLine
   }
+  if (disc.attachment) {
+    const clean = disc.attachment
+      .replace(/_[a-zA-Z0-9]{10}\./, '.')
+      .replace(/_/g, ' ')
+      .replace(/\.[^/.]+$/, '')
+    if (clean.length > 0) return clean
+  }
+  return 'Evidência Registrada'
+}
+
+function isImageFile(filename?: string): boolean {
+  if (!filename) return false
+  const lower = filename.toLowerCase()
+  return (
+    lower.endsWith('.png') ||
+    lower.endsWith('.jpg') ||
+    lower.endsWith('.jpeg') ||
+    lower.endsWith('.webp') ||
+    lower.endsWith('.gif') ||
+    lower.endsWith('.svg')
+  )
 }
 
 export default function ParticipantReport() {
@@ -69,6 +93,7 @@ export default function ParticipantReport() {
   const [data, setData] = useState<ReportData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [showCoverPage, setShowCoverPage] = useState(false)
 
   useEffect(() => {
     if (!id) return
@@ -113,27 +138,9 @@ export default function ParticipantReport() {
   if (!data) return null
 
   const p = data.participant
-  const isAltaPotencia = isAltaPotenciaProgram(p.program_name)
 
-  // Filter conversations that contain a score for the chart (ordered chronologically ascending)
-  const chartConvs = data.conversations
-    .filter((c) => c.self_perception_index != null)
-    .sort((a, b) => {
-      const timeA = a.date ? new Date(a.date).getTime() : 0
-      const timeB = b.date ? new Date(b.date).getTime() : 0
-      return timeA - timeB
-    })
-
-  // Sort all conversations chronological descending (most recent first) for the timeline cards
-  const sortedConversations = [...data.conversations].sort((a, b) => {
-    const timeA = a.date ? new Date(a.date).getTime() : 0
-    const timeB = b.date ? new Date(b.date).getTime() : 0
-    return timeB - timeA
-  })
-
-  // Calculate chronological journey period range
   let periodRange = 'Jornada em andamento'
-  if (data.conversations.length > 0) {
+  if (data.conversations && data.conversations.length > 0) {
     const validDateConvs = data.conversations
       .filter((c) => c.date)
       .map((c) => new Date(c.date).getTime())
@@ -144,11 +151,12 @@ export default function ParticipantReport() {
     } else if (validDateConvs.length > 1) {
       const first = format(new Date(validDateConvs[0]), 'dd/MM/yyyy')
       const last = format(new Date(validDateConvs[validDateConvs.length - 1]), 'dd/MM/yyyy')
-      periodRange = `${first} — ${last}`
+      periodRange = `${first} a ${last}`
     }
   }
 
-  // Full avatar URL resolution
+  const generationDate = format(new Date(), 'dd/MM/yyyy')
+
   let avatarUrl: string | null = null
   if (p.avatar_url) {
     avatarUrl = pb.baseUrl ? `${pb.baseUrl}${p.avatar_url}` : p.avatar_url
@@ -156,25 +164,28 @@ export default function ParticipantReport() {
     avatarUrl = `/api/files/participants/${p.id}/${p.avatar}`
   }
 
-  const completedCommitments = data.commitments.filter((c) => c.status === 'realizado')
-  const pendingCommitments = data.commitments.filter((c) => c.status !== 'realizado')
+  const indicators = data.indicators || {
+    conversations_count: data.conversations.length,
+    discoveries_count: data.discoveries?.length || 0,
+    active_commitments_count: data.commitments.filter((c) => c.status !== 'realizado').length,
+    total_commitments_count: data.commitments.length,
+    evidences_count:
+      data.discoveries?.filter((d) => Boolean(d.attachment)).length ||
+      data.discoveries?.length ||
+      0,
+    journey_average_score: null,
+  }
 
-  const latestIndex =
-    chartConvs.length > 0 ? chartConvs[chartConvs.length - 1].self_perception_index : null
-  const firstIndex = chartConvs.length > 0 ? chartConvs[0].self_perception_index : null
-  const scoreDiff =
-    latestIndex != null && firstIndex != null ? Number((latestIndex - firstIndex).toFixed(1)) : 0
-
-  const generationDate = format(new Date(), 'dd/MM/yyyy')
+  const months: ReportMonth[] = data.months || []
 
   return (
-    <div className="max-w-5xl mx-auto space-y-8 pb-16 print:p-0 print:m-0 print:space-y-8 print:max-w-none">
-      {/* Top action bar - Hidden during print */}
-      <div className="flex flex-wrap items-center justify-between gap-4 print:hidden bg-white p-4 rounded-2xl border border-stone-200/90 shadow-2xs">
+    <div className="max-w-6xl mx-auto space-y-6 pb-20 print:p-0 print:m-0 print:space-y-6 print:max-w-none bg-stone-50/40 min-h-screen">
+      {/* Barra de Ações Superior (Oculta na Impressão) */}
+      <div className="flex flex-wrap items-center justify-between gap-3 print:hidden bg-white p-3.5 sm:p-4 rounded-2xl border border-stone-200/90 shadow-2xs">
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" asChild>
             <Link to={`/usuarios/${p.id || id}`}>
-              <ArrowLeft className="w-4 h-4 mr-2" /> Voltar para Ficha do Cliente
+              <ArrowLeft className="w-4 h-4 mr-1.5" /> Ficha do Cliente
             </Link>
           </Button>
           <Button variant="ghost" size="sm" asChild>
@@ -183,500 +194,610 @@ export default function ParticipantReport() {
         </div>
         <div className="flex items-center gap-2">
           <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setShowCoverPage(!showCoverPage)}
+            className="text-xs"
+          >
+            {showCoverPage ? (
+              <>
+                <ChevronUp className="w-3.5 h-3.5 mr-1" /> Ocultar Capa
+              </>
+            ) : (
+              <>
+                <ChevronDown className="w-3.5 h-3.5 mr-1" /> Ver Capa Dedicada
+              </>
+            )}
+          </Button>
+          <Button
             variant="default"
             size="sm"
             onClick={() => window.print()}
-            className="bg-metanoia-green-600 hover:bg-metanoia-green-700 text-white shadow-xs"
+            className="bg-[#004538] hover:bg-[#00342a] text-white shadow-xs"
           >
             <Printer className="w-4 h-4 mr-2" /> Imprimir Relatório / Salvar PDF
           </Button>
         </div>
       </div>
 
-      {/* 1. Capa dedicada estilo apresentação (Metanoia gradient, full hero, page break for PDF) */}
-      <ReportCover
-        participant={p}
-        avatarUrl={avatarUrl}
-        periodRange={periodRange}
-        generationDate={generationDate}
-        completedConversationsCount={data.conversations.length}
-      />
+      {/* Capa Opcional dedicada (se expandida pelo usuário) */}
+      {showCoverPage && (
+        <div className="print:hidden">
+          <ReportCover
+            participant={p}
+            avatarUrl={avatarUrl}
+            periodRange={periodRange}
+            generationDate={generationDate}
+            completedConversationsCount={data.conversations.length}
+          />
+        </div>
+      )}
 
-      {/* INÍCIO DO CONTEÚDO PRINCIPAL (após a capa com quebra de página) */}
-      <div className="space-y-8 pt-2">
-        {/* 2. Resumo Executivo no Topo do Conteúdo (4 mini-cards) */}
-        <ExecutiveSummaryCards
-          totalConversations={data.conversations.length}
-          currentIndex={latestIndex}
-          firstIndex={firstIndex}
-          completedCommitmentsCount={completedCommitments.length}
-          totalCommitmentsCount={data.commitments.length}
-          isAltaPotencia={isAltaPotencia}
-        />
+      {/* DOCUMENTO PRINCIPAL / MAPA DA JORNADA */}
+      <main className="bg-white rounded-3xl border border-stone-200/90 shadow-xs p-6 sm:p-10 print:p-8 print:border-none print:shadow-none space-y-8">
+        {/* ========================================================================= */}
+        {/* A. CABEÇALHO EXECUTIVO (FIEL AO MOCKUP)                                   */}
+        {/* ========================================================================= */}
+        <header className="border-b border-stone-200 pb-8 space-y-6">
+          <div className="flex flex-col md:flex-row md:items-start justify-between gap-6">
+            {/* Esquerda: Logotipo Metanoia */}
+            <div className="shrink-0">
+              <MetanoiaLogo className="h-10" />
+            </div>
 
-        {/* 3. Mapa Visual da Jornada (7 estágios: Consciência → Escolha → Experimentação → Realização → Impacto → Evidência → Expansão) */}
-        <JourneyVisualMap currentStage={p.stage} />
-
-        {/* 3.1. Objetivos da Jornada (se definidos no participante) */}
-        {p.goals && (
-          <div className="p-5 rounded-2xl bg-amber-50/50 border border-amber-200/80 text-stone-800 space-y-1.5 break-inside-avoid shadow-2xs">
-            <span className="text-xs font-bold uppercase tracking-wider text-amber-900 flex items-center gap-1.5">
-              <Target className="w-4 h-4 text-metanoia-orange-500" />
-              Objetivos de Desenvolvimento da Jornada
-            </span>
-            <p className="text-sm text-stone-700 whitespace-pre-wrap leading-relaxed">{p.goals}</p>
-          </div>
-        )}
-
-        {/* 4. Gráfico de Evolução e Velocímetro/Barra de Percepção */}
-        <Card className="print:shadow-none print:border-stone-300 overflow-hidden break-inside-avoid">
-          <CardHeader className="bg-stone-50/80 border-b border-stone-100 py-4 px-6">
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <div className="flex items-center gap-2">
-                <TrendingUp className="w-5 h-5 text-metanoia-green-600" />
-                <h2 className="font-serif font-bold text-lg text-stone-900">
-                  Evolução do Índice de Percepção de Progresso
-                </h2>
-              </div>
-              <span className="text-xs font-medium text-muted-foreground">
-                Baseado em {chartConvs.length} avaliação(ões) em encontros
+            {/* Centro: Nome do cliente em destaque + Empresa e Programa */}
+            <div className="flex-1 text-left md:px-4 space-y-1">
+              <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-stone-500 block">
+                RELATÓRIO DA JORNADA
               </span>
-            </div>
-          </CardHeader>
-          <CardContent className="p-6 space-y-6">
-            {chartConvs.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground bg-stone-50/50 rounded-xl border border-dashed text-sm">
-                Nenhum índice de percepção registrado nas conversas até o momento.
+              <h1 className="text-3xl sm:text-4xl font-serif font-bold text-stone-900 tracking-tight leading-tight">
+                {p.name}
+              </h1>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-stone-700 pt-0.5">
+                {p.company && (
+                  <span className="font-semibold text-stone-900">
+                    Empresa: <span className="font-normal text-stone-700">{p.company}</span>
+                  </span>
+                )}
+                {p.company && p.program_name && <span className="text-stone-300">|</span>}
+                {p.program_name && (
+                  <span className="font-semibold text-stone-900">
+                    Programa: <span className="font-normal text-stone-700">{p.program_name}</span>
+                  </span>
+                )}
               </div>
-            ) : (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-                {/* Left side: Progression Line Chart */}
-                <div className="lg:col-span-7 bg-stone-50/50 p-4 sm:p-5 rounded-2xl border border-stone-200/80">
-                  <ParticipantProgressChart
-                    conversations={chartConvs.map((c) => ({
-                      date: c.date,
-                      self_perception_index: c.self_perception_index as number,
-                    }))}
-                  />
-                </div>
+            </div>
 
-                {/* Right side: Current score gauge or bar */}
-                <div className="lg:col-span-5 bg-white p-5 rounded-2xl border border-stone-200 shadow-2xs flex flex-col items-center justify-center text-center space-y-3">
-                  <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-stone-600">
-                    <Award className="w-4 h-4 text-metanoia-orange-500" />
-                    <span>Índice Mais Recente</span>
-                  </div>
-
-                  <div className="w-full flex flex-col items-center space-y-3">
-                    {isAltaPotencia ? (
-                      <div className="py-2 flex flex-col items-center">
-                        <AltaPotenciaSpeedometer
-                          value={latestIndex ?? 0}
-                          max={10}
-                          size="md"
-                          showNeedle
-                          showScaleLabels
-                          showValueText
-                        />
-                        <div className="mt-2 flex items-center gap-2">
-                          <Badge className="bg-metanoia-green-600 hover:bg-metanoia-green-700 text-white text-xs font-bold px-2.5 py-0.5">
-                            {latestIndex} / 10
-                          </Badge>
-                          <span className="text-xs text-stone-500">
-                            {scoreDiff > 0
-                              ? `+${scoreDiff} pts de evolução`
-                              : scoreDiff < 0
-                                ? `${scoreDiff} pts`
-                                : 'Estável'}
-                          </span>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="w-full space-y-3 py-2 px-2">
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-medium text-stone-500">
-                            Progresso Atual
-                          </span>
-                          <Badge className="bg-metanoia-green-600 text-white text-xs font-bold px-2.5 py-0.5">
-                            {latestIndex} / 10
-                          </Badge>
-                        </div>
-                        <div className="relative w-full h-3.5 bg-stone-100 rounded-full overflow-hidden border border-stone-200">
-                          <div
-                            className="h-full bg-gradient-to-r from-metanoia-green-600 to-metanoia-orange-500 rounded-full transition-all duration-500"
-                            style={{ width: `${((latestIndex ?? 0) / 10) * 100}%` }}
-                          />
-                        </div>
-                        <div className="flex justify-between text-[11px] text-muted-foreground font-mono">
-                          <span>0 (Início)</span>
-                          <span>5 (Moderado)</span>
-                          <span>10 (Pleno)</span>
-                        </div>
-                        <p className="text-xs text-stone-600 italic text-center pt-1">
-                          {scoreDiff > 0
-                            ? `Evolução positiva de +${scoreDiff} pontos desde o início.`
-                            : scoreDiff < 0
-                              ? `Variação de ${scoreDiff} pontos ao longo da jornada.`
-                              : `Índice mantido estável ao longo da jornada.`}
-                        </p>
-                      </div>
-                    )}
-                  </div>
+            {/* Direita: Metadados (Período, Geração) + Chip Laranja do Programa */}
+            <div className="shrink-0 flex flex-col items-start md:items-end gap-3 text-xs text-stone-600">
+              {/* Período da Jornada */}
+              <div className="flex items-start md:items-center gap-2">
+                <Calendar className="w-4 h-4 text-stone-500 mt-0.5 md:mt-0" />
+                <div className="text-left md:text-right">
+                  <span className="font-semibold text-stone-800 block text-[11px]">
+                    Período da Jornada
+                  </span>
+                  <span className="text-stone-600 text-xs font-mono">{periodRange}</span>
                 </div>
               </div>
-            )}
-          </CardContent>
-        </Card>
 
-        {/* 5. Linha do Tempo das Conversas (Cards 3R detalhados) */}
-        <div className="space-y-4">
-          <div className="flex items-center justify-between border-b border-stone-200 pb-2">
-            <div className="flex items-center gap-2">
-              <Layers className="w-5 h-5 text-metanoia-green-600" />
-              <h2 className="text-xl font-serif font-bold text-stone-900">
-                Diário da Jornada — Linha do Tempo de Conversas
-              </h2>
+              {/* Data de Geração */}
+              <div className="flex items-start md:items-center gap-2">
+                <Clock className="w-4 h-4 text-stone-500 mt-0.5 md:mt-0" />
+                <div className="text-left md:text-right">
+                  <span className="font-semibold text-stone-800 block text-[11px]">
+                    Relatório gerado em
+                  </span>
+                  <span className="text-stone-600 text-xs font-mono">{generationDate}</span>
+                </div>
+              </div>
+
+              {/* Chip Laranja do Programa */}
+              {p.program_name && (
+                <div className="mt-1 flex flex-col items-start md:items-end">
+                  <span className="text-[10px] text-stone-500 font-medium">Programa</span>
+                  <Badge className="bg-[#D76B00] hover:bg-[#c16000] text-white font-bold text-xs px-3 py-1 uppercase tracking-wider rounded-md shadow-2xs border-0">
+                    {p.program_name.replace(/^metanoia\s+/i, '')}
+                  </Badge>
+                </div>
+              )}
             </div>
-            <span className="text-xs font-medium text-muted-foreground font-mono">
-              {sortedConversations.length} encontro(s) registrado(s)
-            </span>
           </div>
 
-          {sortedConversations.length === 0 ? (
-            <div className="text-center py-12 text-muted-foreground bg-stone-50/60 border rounded-2xl border-dashed">
-              Nenhuma conversa registrada na jornada deste cliente até o momento.
+          {/* ========================================================================= */}
+          {/* B. FAIXA HORIZONTAL DE INDICADORES (5 CARDS COM ÍCONES)                   */}
+          {/* ========================================================================= */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 pt-2">
+            {/* 1. Conversas realizadas */}
+            <div className="bg-stone-50/80 rounded-2xl border border-stone-200/80 p-3.5 sm:p-4 flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-white border border-stone-200/80 flex items-center justify-center text-stone-700 shrink-0 shadow-2xs">
+                <MessageSquare className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <span className="text-[11px] font-semibold text-stone-600 block leading-tight truncate">
+                  Conversas realizadas
+                </span>
+                <span className="text-2xl font-serif font-bold text-stone-900 block mt-0.5">
+                  {indicators.conversations_count}
+                </span>
+              </div>
             </div>
-          ) : (
-            <div className="space-y-6">
-              {sortedConversations.map((conv, index) => {
-                const convDateFormatted = conv.date ? fmt(conv.date) : 'Data não definida'
+
+            {/* 2. Descobertas registradas */}
+            <div className="bg-stone-50/80 rounded-2xl border border-stone-200/80 p-3.5 sm:p-4 flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-white border border-stone-200/80 flex items-center justify-center text-stone-700 shrink-0 shadow-2xs">
+                <Lightbulb className="w-5 h-5 text-[#D76B00]" />
+              </div>
+              <div className="min-w-0">
+                <span className="text-[11px] font-semibold text-stone-600 block leading-tight truncate">
+                  Descobertas registradas
+                </span>
+                <span className="text-2xl font-serif font-bold text-stone-900 block mt-0.5">
+                  {indicators.discoveries_count}
+                </span>
+              </div>
+            </div>
+
+            {/* 3. Compromissos ativos */}
+            <div className="bg-stone-50/80 rounded-2xl border border-stone-200/80 p-3.5 sm:p-4 flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-white border border-stone-200/80 flex items-center justify-center text-stone-700 shrink-0 shadow-2xs">
+                <Compass className="w-5 h-5 text-[#004538]" />
+              </div>
+              <div className="min-w-0">
+                <span className="text-[11px] font-semibold text-stone-600 block leading-tight truncate">
+                  Compromissos ativos
+                </span>
+                <span className="text-2xl font-serif font-bold text-stone-900 block mt-0.5">
+                  {indicators.active_commitments_count}
+                </span>
+              </div>
+            </div>
+
+            {/* 4. Evidências (anexos) */}
+            <div className="bg-stone-50/80 rounded-2xl border border-stone-200/80 p-3.5 sm:p-4 flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-white border border-stone-200/80 flex items-center justify-center text-stone-700 shrink-0 shadow-2xs">
+                <FileText className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <span className="text-[11px] font-semibold text-stone-600 block leading-tight truncate">
+                  Evidências (anexos)
+                </span>
+                <span className="text-2xl font-serif font-bold text-stone-900 block mt-0.5">
+                  {indicators.evidences_count}
+                </span>
+              </div>
+            </div>
+
+            {/* 5. Progresso geral da jornada */}
+            <div className="bg-stone-50/80 rounded-2xl border border-stone-200/80 p-3.5 sm:p-4 flex items-center gap-3 col-span-2 sm:col-span-1">
+              <div className="w-10 h-10 rounded-xl bg-white border border-stone-200/80 flex items-center justify-center text-stone-700 shrink-0 shadow-2xs">
+                <TrendingUp className="w-5 h-5 text-[#004538]" />
+              </div>
+              <div className="min-w-0">
+                <span className="text-[11px] font-semibold text-stone-600 block leading-tight truncate">
+                  Progresso geral da jornada
+                </span>
+                <div className="flex items-baseline gap-1 mt-0.5">
+                  <span className="text-2xl font-serif font-bold text-[#004538]">
+                    {indicators.journey_average_score != null
+                      ? indicators.journey_average_score.toLocaleString('pt-BR', {
+                          minimumFractionDigits: 1,
+                          maximumFractionDigits: 1,
+                        })
+                      : '—'}
+                  </span>
+                  <span className="text-xs text-stone-500 font-medium">/10</span>
+                </div>
+                <span className="text-[10px] text-stone-400 block -mt-0.5">média da jornada</span>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        {/* ========================================================================= */}
+        {/* C. LINHA DO TEMPO MENSAL CONSOLIDADA (ESTAÇÕES MENSAIS)                    */}
+        {/* ========================================================================= */}
+        {months.length === 0 ? (
+          <div className="text-center py-16 text-muted-foreground bg-stone-50/60 border rounded-3xl border-dashed">
+            <MessageSquare className="w-8 h-8 text-stone-300 mx-auto mb-2" />
+            <p className="font-medium text-stone-700">Nenhum encontro mensal registrado.</p>
+            <p className="text-xs text-stone-500 mt-1">
+              As conversas e evidências serão agrupadas por mês conforme forem registradas.
+            </p>
+          </div>
+        ) : (
+          <div className="relative pt-4">
+            {/* Linha vertical contínua conectando as estações */}
+            <div
+              className="absolute left-[39px] sm:left-[43px] top-6 bottom-6 w-0.5 bg-stone-300 pointer-events-none hidden md:block"
+              aria-hidden="true"
+            />
+
+            <div className="space-y-12 sm:space-y-16">
+              {months.map((m, index) => {
+                const { month, year } = formatMonthBadge(m.key)
+                const isEven = index % 2 === 0
+                const badgeBg = isEven ? 'bg-[#004538]' : 'bg-[#D76B00]'
+                const hasEvidences = m.evidences && m.evidences.length > 0
 
                 return (
-                  <Card
-                    key={conv.id}
-                    className="overflow-hidden border-stone-200/90 shadow-2xs hover:shadow-xs transition-all print:shadow-none print:border-stone-300 break-inside-avoid"
+                  <section
+                    key={m.key}
+                    className="relative flex flex-col md:flex-row items-start gap-5 sm:gap-8 break-inside-avoid print:page-break-after"
                   >
-                    {/* Header do Card de Conversa */}
-                    <CardHeader className="bg-stone-50/90 border-b border-stone-200/70 py-3.5 px-6">
-                      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
-                        <div className="flex items-center gap-3 flex-wrap">
+                    {/* Badge do Mês na Linha do Tempo */}
+                    <div className="shrink-0 flex md:flex-col items-center gap-2 self-start z-10 w-full md:w-24">
+                      {/* Círculo destacado */}
+                      <div
+                        className={`w-20 h-20 sm:w-[86px] sm:h-[86px] rounded-full ${badgeBg} text-white flex flex-col items-center justify-center shadow-md ring-4 ring-white border-2 border-white/20 select-none`}
+                      >
+                        <span className="font-serif font-extrabold text-sm sm:text-base tracking-wider uppercase leading-tight">
+                          {month}
+                        </span>
+                        {year && (
+                          <span className="text-[11px] font-medium text-white/85 tracking-widest leading-none mt-0.5">
+                            {year}
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Contagem de conversas abaixo do círculo */}
+                      <div className="flex items-center gap-1 text-[11px] font-semibold text-stone-600 bg-white px-2 py-0.5 rounded-full border border-stone-200/80 shadow-2xs">
+                        <MessageSquare className="w-3 h-3 text-stone-400" />
+                        <span>
+                          {m.conversations_count}{' '}
+                          {m.conversations_count === 1 ? 'conversa' : 'conversas'}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Conteúdo da Estação: Coluna Esquerda (Evidências) + Coluna Direita (Síntese) */}
+                    <div className="flex-1 w-full grid grid-cols-1 lg:grid-cols-12 gap-6 bg-white rounded-2xl border border-stone-200/80 p-5 sm:p-6 shadow-2xs">
+                      {/* ============================================================== */}
+                      {/* 1. COLUNA ESQUERDA: EVIDÊNCIAS DO PERÍODO (~1/3 DA LARGURA)     */}
+                      {/* ============================================================== */}
+                      {hasEvidences ? (
+                        <div className="lg:col-span-4 space-y-4 border-b lg:border-b-0 lg:border-r border-stone-200/80 pb-6 lg:pb-0 lg:pr-6">
+                          <div className="flex items-center gap-2 text-stone-800">
+                            <FileText className="w-4 h-4 text-[#004538]" />
+                            <h3 className="text-xs font-bold uppercase tracking-wider text-stone-800">
+                              Evidências do Período
+                            </h3>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
+                            {m.evidences.map((ev, evIdx) => {
+                              const evTitle = getEvidenceName(ev)
+                              const evDate = fmtDate(ev.discovery_date || ev.created)
+                              const hasImg = isImageFile(ev.attachment)
+                              const imgUrl = ev.attachment_url
+
+                              return (
+                                <div
+                                  key={ev.id || evIdx}
+                                  className="bg-stone-50/70 rounded-xl p-3 border border-stone-200/80 space-y-2 hover:bg-stone-50 transition-colors"
+                                >
+                                  <div className="flex items-start justify-between gap-2">
+                                    <h4 className="text-xs font-bold text-stone-900 leading-snug line-clamp-2">
+                                      {evTitle}
+                                    </h4>
+                                    <span className="text-[10px] text-stone-500 font-mono shrink-0">
+                                      {evDate}
+                                    </span>
+                                  </div>
+
+                                  {/* Preview real do anexo */}
+                                  {ev.attachment && (
+                                    <div className="rounded-lg overflow-hidden border border-stone-200 bg-white">
+                                      {hasImg && imgUrl ? (
+                                        <div className="relative group">
+                                          <img
+                                            src={imgUrl}
+                                            alt={evTitle}
+                                            className="w-full h-36 object-contain bg-stone-100 p-1"
+                                            loading="lazy"
+                                          />
+                                          <div className="p-1.5 bg-stone-50 border-t border-stone-100 flex items-center justify-between text-[10px] text-stone-600">
+                                            <span className="truncate max-w-[150px]">
+                                              {ev.attachment}
+                                            </span>
+                                            <a
+                                              href={imgUrl}
+                                              target="_blank"
+                                              rel="noopener noreferrer"
+                                              className="text-[#004538] font-semibold hover:underline"
+                                            >
+                                              Ver original
+                                            </a>
+                                          </div>
+                                        </div>
+                                      ) : (
+                                        <div className="p-4 flex items-center gap-2.5 bg-stone-100/50">
+                                          <FileText className="w-6 h-6 text-stone-500 shrink-0" />
+                                          <div className="min-w-0 flex-1">
+                                            <p className="text-xs font-medium text-stone-800 truncate">
+                                              {ev.attachment}
+                                            </p>
+                                            {imgUrl && (
+                                              <a
+                                                href={imgUrl}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="text-[11px] text-[#004538] font-semibold hover:underline"
+                                              >
+                                                Abrir anexo
+                                              </a>
+                                            )}
+                                          </div>
+                                        </div>
+                                      )}
+                                    </div>
+                                  )}
+
+                                  {/* Conteúdo textual da descoberta (se houver) */}
+                                  {ev.personal_history && (
+                                    <p className="text-xs text-stone-600 line-clamp-3 leading-relaxed">
+                                      {ev.personal_history}
+                                    </p>
+                                  )}
+                                </div>
+                              )
+                            })}
+                          </div>
+                        </div>
+                      ) : null}
+
+                      {/* ============================================================== */}
+                      {/* 2. COLUNA DIREITA: SÍNTESE CONSOLIDADA DO MÊS (~2/3 OU TOTAL)    */}
+                      {/* ============================================================== */}
+                      <div
+                        className={`${hasEvidences ? 'lg:col-span-8' : 'lg:col-span-12'} space-y-5`}
+                      >
+                        {/* Topo do Bloco da Síntese: Título + Média do Mês */}
+                        <div className="flex items-center justify-between gap-4 border-b border-stone-100 pb-3">
                           <div className="flex items-center gap-2">
-                            <Calendar className="w-4 h-4 text-metanoia-green-600" />
-                            <span className="font-serif font-bold text-lg text-stone-900">
-                              {convDateFormatted}
+                            <Sparkles className="w-4 h-4 text-[#D76B00]" />
+                            <h3 className="text-xs font-bold uppercase tracking-wider text-[#D76B00]">
+                              Síntese Consolidada do Mês
+                            </h3>
+                          </div>
+
+                          {/* Média do Mês (1 casa decimal) */}
+                          <div className="flex items-center gap-1.5 bg-stone-50 px-3 py-1 rounded-full border border-stone-200/80 text-xs shadow-2xs">
+                            <span className="text-stone-500 font-medium">Média do mês:</span>
+                            <span className="font-serif font-bold text-stone-900 text-sm">
+                              {m.average_score != null
+                                ? `${m.average_score.toLocaleString('pt-BR', {
+                                    minimumFractionDigits: 1,
+                                    maximumFractionDigits: 1,
+                                  })}/10`
+                                : '—'}
                             </span>
                           </div>
-                          <Badge
-                            variant="secondary"
-                            className="text-xs bg-stone-200/70 text-stone-800 font-medium"
-                          >
-                            Encontro #{sortedConversations.length - index}
-                          </Badge>
-                          <Badge
-                            variant={conv.is_draft ? 'outline' : 'secondary'}
-                            className={`text-xs ${
-                              conv.is_draft
-                                ? 'border-amber-300 bg-amber-50 text-amber-800'
-                                : 'bg-emerald-50 text-emerald-800 border-emerald-200 border'
-                            }`}
-                          >
-                            {conv.is_draft ? 'Rascunho' : 'Registrado'}
-                          </Badge>
-                          <Badge
-                            variant="outline"
-                            className="text-xs border-stone-300 text-stone-700 bg-white"
-                          >
-                            {FORMAT_LABELS[conv.format] || conv.format || 'Conversa'}
-                          </Badge>
-                          {conv.duration ? (
-                            <span className="text-xs text-muted-foreground flex items-center gap-1 font-mono">
-                              <Clock className="w-3.5 h-3.5" /> {conv.duration} min
-                            </span>
-                          ) : null}
                         </div>
 
-                        {/* Right indicator if perception index is present */}
-                        {conv.self_perception_index != null && (
-                          <div className="flex items-center gap-1.5 self-end sm:self-auto bg-white px-2.5 py-1 rounded-lg border border-stone-200 text-xs shadow-2xs">
-                            <span className="text-stone-500 font-medium">Índice:</span>
-                            <span
-                              className={`font-bold ${
-                                isAltaPotencia
-                                  ? 'text-metanoia-green-600'
-                                  : 'text-metanoia-orange-600'
-                              }`}
-                            >
-                              {conv.self_perception_index} / 10
+                        {/* FRASE SÍNTESE DO MÊS */}
+                        {m.synthesis?.frase_sintese && (
+                          <div className="space-y-1">
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-[#D76B00] block">
+                              FRASE SÍNTESE DO MÊS
                             </span>
+                            <p className="text-stone-800 text-sm sm:text-base font-medium leading-relaxed">
+                              {m.synthesis.frase_sintese}
+                            </p>
                           </div>
                         )}
-                      </div>
-                    </CardHeader>
 
-                    <CardContent className="p-6 space-y-6">
-                      {/* Síntese do Encontro */}
-                      {conv.synthesis && (
-                        <div className="p-4 bg-metanoia-orange-50/70 rounded-xl text-stone-800 border-l-4 border-metanoia-orange-500 shadow-2xs">
-                          <span className="text-xs font-bold uppercase tracking-wider text-metanoia-orange-800 block mb-1">
-                            Síntese do Encontro
-                          </span>
-                          <p className="italic text-sm leading-relaxed text-stone-800">
-                            "{conv.synthesis}"
-                          </p>
-                        </div>
-                      )}
-
-                      {/* Blocos Metodologia Prosa & 3R em Grid Didático com Ícones */}
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {/* Revelação (Consciência) */}
-                        <div className="p-4 rounded-xl bg-stone-50/70 border border-stone-200/80 space-y-1.5">
-                          <div className="flex items-center gap-1.5 text-metanoia-green-800 font-semibold text-sm">
-                            <Sparkles className="w-4 h-4 text-metanoia-green-600" />
-                            <span>Revelação (Consciência)</span>
+                        {/* Linha 1: Cards Revelação / Significado / Experimentação / Incorporação */}
+                        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 pt-1">
+                          {/* Revelação */}
+                          <div className="bg-stone-50/60 rounded-xl p-3.5 border border-stone-200/80 space-y-1.5 flex flex-col justify-start">
+                            <div className="flex items-center gap-1.5 text-stone-900 font-bold text-xs">
+                              <Sparkles className="w-3.5 h-3.5 text-[#004538]" />
+                              <span>Revelação</span>
+                            </div>
+                            <p className="text-xs text-stone-700 leading-relaxed whitespace-pre-wrap">
+                              {m.synthesis?.revelacao || 'Não identificado neste período.'}
+                            </p>
                           </div>
-                          <p className="text-sm text-stone-700 whitespace-pre-wrap leading-relaxed">
-                            {conv.consciencia || (
-                              <span className="text-stone-400 italic">Não informado</span>
-                            )}
-                          </p>
-                        </div>
 
-                        {/* Significado (Escolha) */}
-                        <div className="p-4 rounded-xl bg-stone-50/70 border border-stone-200/80 space-y-1.5">
-                          <div className="flex items-center gap-1.5 text-metanoia-green-800 font-semibold text-sm">
-                            <Lightbulb className="w-4 h-4 text-metanoia-green-600" />
-                            <span>Significado & Decisão (Escolha)</span>
+                          {/* Significado */}
+                          <div className="bg-stone-50/60 rounded-xl p-3.5 border border-stone-200/80 space-y-1.5 flex flex-col justify-start">
+                            <div className="flex items-center gap-1.5 text-stone-900 font-bold text-xs">
+                              <Lightbulb className="w-3.5 h-3.5 text-[#004538]" />
+                              <span>Significado</span>
+                            </div>
+                            <p className="text-xs text-stone-700 leading-relaxed whitespace-pre-wrap">
+                              {m.synthesis?.significado || 'Não identificado neste período.'}
+                            </p>
                           </div>
-                          <p className="text-sm text-stone-700 whitespace-pre-wrap leading-relaxed">
-                            {conv.escolha || (
-                              <span className="text-stone-400 italic">Não informado</span>
-                            )}
-                          </p>
-                        </div>
 
-                        {/* Experimentação */}
-                        <div className="p-4 rounded-xl bg-stone-50/70 border border-stone-200/80 space-y-1.5">
-                          <div className="flex items-center gap-1.5 text-metanoia-orange-700 font-semibold text-sm">
-                            <Target className="w-4 h-4 text-metanoia-orange-600" />
-                            <span>Experimentação Prática</span>
+                          {/* Experimentação */}
+                          <div className="bg-stone-50/60 rounded-xl p-3.5 border border-stone-200/80 space-y-1.5 flex flex-col justify-start">
+                            <div className="flex items-center gap-1.5 text-stone-900 font-bold text-xs">
+                              <Compass className="w-3.5 h-3.5 text-[#D76B00]" />
+                              <span>Experimentação</span>
+                            </div>
+                            <p className="text-xs text-stone-700 leading-relaxed whitespace-pre-wrap">
+                              {m.synthesis?.experimentacao || 'Não identificado neste período.'}
+                            </p>
                           </div>
-                          <p className="text-sm text-stone-700 whitespace-pre-wrap leading-relaxed">
-                            {conv.realizacao || (
-                              <span className="text-stone-400 italic">Não informado</span>
-                            )}
-                          </p>
-                        </div>
 
-                        {/* Incorporação (Impacto) */}
-                        <div className="p-4 rounded-xl bg-stone-50/70 border border-stone-200/80 space-y-1.5">
-                          <div className="flex items-center gap-1.5 text-metanoia-orange-700 font-semibold text-sm">
-                            <TrendingUp className="w-4 h-4 text-metanoia-orange-600" />
-                            <span>Incorporação & Impacto</span>
+                          {/* Incorporação */}
+                          <div className="bg-stone-50/60 rounded-xl p-3.5 border border-stone-200/80 space-y-1.5 flex flex-col justify-start">
+                            <div className="flex items-center gap-1.5 text-stone-900 font-bold text-xs">
+                              <TrendingUp className="w-3.5 h-3.5 text-[#D76B00]" />
+                              <span>Incorporação</span>
+                            </div>
+                            <p className="text-xs text-stone-700 leading-relaxed whitespace-pre-wrap">
+                              {m.synthesis?.incorporacao || 'Não identificado neste período.'}
+                            </p>
                           </div>
-                          <p className="text-sm text-stone-700 whitespace-pre-wrap leading-relaxed">
-                            {conv.impacto || (
-                              <span className="text-stone-400 italic">Não informado</span>
-                            )}
-                          </p>
                         </div>
 
-                        {/* Realizações (3R) */}
-                        <div className="p-4 rounded-xl bg-emerald-50/40 border border-emerald-200/80 space-y-1.5">
-                          <div className="flex items-center gap-1.5 text-stone-900 font-semibold text-sm">
-                            <CheckCircle2 className="w-4 h-4 text-metanoia-green-600" />
-                            <span>Realizações (3R)</span>
+                        {/* Linha 2: Cards Realizações (3R) / Resultados (3R) / Região de Lucro (3R) */}
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                          {/* Realizações (3R) */}
+                          <div className="bg-stone-50/60 rounded-xl p-3.5 border border-stone-200/80 space-y-2">
+                            <div className="flex items-center gap-1.5 text-stone-900 font-bold text-xs">
+                              <CheckCircle2 className="w-3.5 h-3.5 text-[#004538]" />
+                              <span>Realizações (3R)</span>
+                            </div>
+                            {m.synthesis?.realizacoes && m.synthesis.realizacoes.length > 0 ? (
+                              <ul className="space-y-1 text-xs text-stone-700">
+                                {m.synthesis.realizacoes.map((item, rIdx) => (
+                                  <li key={rIdx} className="flex items-start gap-1.5">
+                                    <span className="text-stone-400 mt-1">•</span>
+                                    <span className="leading-tight">{item}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : (
+                              <p className="text-xs text-stone-400 italic">
+                                Não identificado neste período.
+                              </p>
+                            )}
                           </div>
-                          <p className="text-sm text-stone-700 whitespace-pre-wrap leading-relaxed">
-                            {conv.realizacoes || (
-                              <span className="text-stone-400 italic">Não informado</span>
-                            )}
-                          </p>
-                        </div>
 
-                        {/* Resultados (3R) */}
-                        <div className="p-4 rounded-xl bg-emerald-50/40 border border-emerald-200/80 space-y-1.5">
-                          <div className="flex items-center gap-1.5 text-stone-900 font-semibold text-sm">
-                            <Briefcase className="w-4 h-4 text-metanoia-green-600" />
-                            <span>Resultados (3R)</span>
+                          {/* Resultados (3R) */}
+                          <div className="bg-stone-50/60 rounded-xl p-3.5 border border-stone-200/80 space-y-2">
+                            <div className="flex items-center gap-1.5 text-stone-900 font-bold text-xs">
+                              <Briefcase className="w-3.5 h-3.5 text-[#004538]" />
+                              <span>Resultados (3R)</span>
+                            </div>
+                            {m.synthesis?.resultados && m.synthesis.resultados.length > 0 ? (
+                              <ul className="space-y-1 text-xs text-stone-700">
+                                {m.synthesis.resultados.map((item, resIdx) => (
+                                  <li key={resIdx} className="flex items-start gap-1.5">
+                                    <span className="text-stone-400 mt-1">•</span>
+                                    <span className="leading-tight">{item}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : (
+                              <p className="text-xs text-stone-400 italic">
+                                Não identificado neste período.
+                              </p>
+                            )}
                           </div>
-                          <p className="text-sm text-stone-700 whitespace-pre-wrap leading-relaxed">
-                            {conv.resultados || (
-                              <span className="text-stone-400 italic">Não informado</span>
-                            )}
-                          </p>
-                        </div>
 
-                        {/* Região de Lucro (3R) */}
-                        <div className="p-4 rounded-xl bg-amber-50/40 border border-amber-200/80 space-y-1.5 md:col-span-2">
-                          <div className="flex items-center gap-1.5 text-stone-900 font-semibold text-sm">
-                            <DollarSign className="w-4 h-4 text-metanoia-orange-600" />
-                            <span>Região de Lucro (3R)</span>
+                          {/* Região de Lucro (3R) */}
+                          <div className="bg-stone-50/60 rounded-xl p-3.5 border border-stone-200/80 space-y-2">
+                            <div className="flex items-center gap-1.5 text-stone-900 font-bold text-xs">
+                              <DollarSign className="w-3.5 h-3.5 text-[#D76B00]" />
+                              <span>Região de Lucro (3R)</span>
+                            </div>
+                            {m.synthesis?.regiao_de_lucro &&
+                            m.synthesis.regiao_de_lucro.length > 0 ? (
+                              <ul className="space-y-1 text-xs text-stone-700">
+                                {m.synthesis.regiao_de_lucro.map((item, rlIdx) => (
+                                  <li key={rlIdx} className="flex items-start gap-1.5">
+                                    <span className="text-stone-400 mt-1">•</span>
+                                    <span className="leading-tight">{item}</span>
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : (
+                              <p className="text-xs text-stone-400 italic">
+                                Não identificado neste período.
+                              </p>
+                            )}
                           </div>
-                          <p className="text-sm text-stone-700 whitespace-pre-wrap leading-relaxed">
-                            {conv.regiao_de_lucro || (
-                              <span className="text-stone-400 italic">Não informado</span>
-                            )}
-                          </p>
-                        </div>
-                      </div>
-
-                      {/* Continuidade / Próximos Passos */}
-                      {conv.continuidade && (
-                        <div className="p-4 bg-stone-100/80 rounded-xl text-xs sm:text-sm text-stone-700 space-y-1.5 border border-stone-200/70">
-                          <span className="font-semibold text-stone-900 flex items-center gap-1.5">
-                            <Target className="w-3.5 h-3.5 text-metanoia-green-700" />
-                            Continuidade & Próximos Passos Acordados:
-                          </span>
-                          <p className="whitespace-pre-wrap leading-relaxed">{conv.continuidade}</p>
-                        </div>
-                      )}
-                    </CardContent>
-                  </Card>
-                )
-              })}
-            </div>
-          )}
-        </div>
-
-        {/* 6. Síntese Inteligente da Jornada (Assistente Metanoia) */}
-        {data.synthesis && (
-          <Card className="border-metanoia-green-200 bg-gradient-to-br from-metanoia-green-50/40 via-white to-amber-50/20 shadow-xs print:shadow-none print:border-stone-300 break-inside-avoid">
-            <CardHeader className="border-b border-metanoia-green-100/70 py-4 px-6">
-              <div className="flex items-center gap-3 text-primary">
-                <div className="w-9 h-9 rounded-xl bg-metanoia-green-100/70 flex items-center justify-center text-metanoia-green-800 shadow-2xs">
-                  <Sparkles className="w-4 h-4 text-metanoia-orange-600" />
-                </div>
-                <div>
-                  <h2 className="font-serif font-bold text-lg text-stone-900">
-                    Síntese Inteligente da Jornada
-                  </h2>
-                  <p className="text-xs text-muted-foreground">
-                    Análise narrativa e consolidação dos avanços pelo Assistente Metanoia
-                  </p>
-                </div>
-              </div>
-            </CardHeader>
-            <CardContent className="p-6">
-              <div className="prose prose-stone max-w-none text-stone-800 text-sm sm:text-base leading-relaxed space-y-3.5">
-                {data.synthesis.split('\n\n').map((paragraph, pIdx) => (
-                  <p key={pIdx} className="leading-relaxed whitespace-pre-wrap">
-                    {paragraph}
-                  </p>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* 7. Compromissos e Desdobramentos da Jornada */}
-        <Card className="print:shadow-none print:border-stone-300 break-inside-avoid">
-          <CardHeader className="bg-stone-50/80 border-b border-stone-100 py-4 px-6">
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-5 h-5 text-metanoia-green-600" />
-                <h2 className="font-serif font-bold text-lg text-stone-900">
-                  Compromissos & Próximos Desafios
-                </h2>
-              </div>
-              <div className="flex items-center gap-2 text-xs">
-                <Badge
-                  variant="outline"
-                  className="bg-white border-metanoia-green-300 text-metanoia-green-800 font-semibold"
-                >
-                  {completedCommitments.length} concluído(s)
-                </Badge>
-                <Badge
-                  variant="outline"
-                  className="bg-white border-amber-300 text-amber-800 font-semibold"
-                >
-                  {pendingCommitments.length} em aberto
-                </Badge>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent className="p-6 space-y-4">
-            {data.commitments.length === 0 ? (
-              <p className="text-muted-foreground text-center py-6 text-sm">
-                Nenhum compromisso registrado para este cliente.
-              </p>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {data.commitments.map((c) => {
-                  const isCompleted = c.status === 'realizado'
-                  return (
-                    <div
-                      key={c.id}
-                      className={`p-4 rounded-xl border transition-all flex items-start gap-3.5 ${
-                        isCompleted
-                          ? 'bg-stone-50/70 border-stone-200 text-stone-600'
-                          : 'bg-white border-amber-200/90 shadow-2xs text-stone-900'
-                      }`}
-                    >
-                      <div className="shrink-0 mt-0.5">
-                        {isCompleted ? (
-                          <CheckCircle2 className="w-5 h-5 text-metanoia-green-600" />
-                        ) : (
-                          <Clock className="w-5 h-5 text-metanoia-orange-500" />
-                        )}
-                      </div>
-                      <div className="flex-1 min-w-0 space-y-1.5">
-                        <div className="flex items-start justify-between gap-2">
-                          <p
-                            className={`font-semibold text-sm leading-snug ${
-                              isCompleted ? 'line-through text-stone-500' : 'text-stone-900'
-                            }`}
-                          >
-                            {c.description}
-                          </p>
-                          <Badge
-                            variant="outline"
-                            className={`shrink-0 text-[10px] font-semibold uppercase ${
-                              isCompleted
-                                ? 'border-metanoia-green-300 bg-metanoia-green-50 text-metanoia-green-800'
-                                : 'border-amber-300 bg-amber-50 text-amber-800'
-                            }`}
-                          >
-                            {COMM_STATUS_LABELS[c.status] || c.status}
-                          </Badge>
-                        </div>
-
-                        {c.result_expected && (
-                          <p className="text-xs text-stone-600 leading-relaxed">
-                            <strong className="text-stone-700">Resultado Esperado:</strong>{' '}
-                            {c.result_expected}
-                          </p>
-                        )}
-
-                        <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground pt-1">
-                          {c.deadline && (
-                            <span className="flex items-center gap-1 font-mono text-[11px]">
-                              <Calendar className="w-3 h-3 text-stone-400" />
-                              Prazo: {fmtDateTime(c.deadline)}
-                            </span>
-                          )}
-                          {isCompleted && c.completion_date && (
-                            <span className="flex items-center gap-1 text-metanoia-green-700 font-medium text-[11px]">
-                              <CheckCircle2 className="w-3 h-3" />
-                              Concluído em: {fmt(c.completion_date)}
-                            </span>
-                          )}
                         </div>
                       </div>
                     </div>
-                  )
-                })}
-              </div>
-            )}
-          </CardContent>
-        </Card>
+                  </section>
+                )
+              })}
+            </div>
+          </div>
+        )}
 
-        {/* 8. Rodapé Metanoia em todas as páginas de impressão */}
-        <ReportFooter
-          participantName={p.name}
-          programName={p.program_name}
-          generationDate={generationDate}
-        />
-      </div>
+        {/* ========================================================================= */}
+        {/* D. COMPROMISSOS DA JORNADA                                                */}
+        {/* ========================================================================= */}
+        {data.commitments && data.commitments.length > 0 && (
+          <div className="pt-8 border-t border-stone-200 space-y-4 break-inside-avoid">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-[#004538]" />
+                <h3 className="text-xs font-bold uppercase tracking-wider text-stone-800">
+                  Compromissos & Próximos Desafios da Jornada
+                </h3>
+              </div>
+              <span className="text-xs text-stone-500 font-mono">
+                {data.commitments.filter((c) => c.status === 'realizado').length} concluído(s) de{' '}
+                {data.commitments.length}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {data.commitments.map((c) => {
+                const isCompleted = c.status === 'realizado'
+                return (
+                  <div
+                    key={c.id}
+                    className={`p-3.5 rounded-xl border flex items-start gap-3 ${
+                      isCompleted
+                        ? 'bg-stone-50/60 border-stone-200 text-stone-600'
+                        : 'bg-white border-stone-200 shadow-2xs text-stone-900'
+                    }`}
+                  >
+                    <div className="shrink-0 mt-0.5">
+                      {isCompleted ? (
+                        <CheckCircle2 className="w-4 h-4 text-[#004538]" />
+                      ) : (
+                        <Clock className="w-4 h-4 text-[#D76B00]" />
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0 space-y-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <p
+                          className={`font-semibold text-xs leading-snug ${
+                            isCompleted ? 'line-through text-stone-500' : 'text-stone-900'
+                          }`}
+                        >
+                          {c.description}
+                        </p>
+                        <Badge
+                          variant="outline"
+                          className={`shrink-0 text-[10px] font-semibold uppercase ${
+                            isCompleted
+                              ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                              : 'border-amber-300 bg-amber-50 text-amber-800'
+                          }`}
+                        >
+                          {c.status}
+                        </Badge>
+                      </div>
+                      {c.result_expected && (
+                        <p className="text-[11px] text-stone-600">
+                          <strong className="text-stone-700">Resultado esperado:</strong>{' '}
+                          {c.result_expected}
+                        </p>
+                      )}
+                      {c.deadline && (
+                        <span className="text-[10px] text-stone-400 font-mono block">
+                          Prazo: {fmtDate(c.deadline)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Rodapé institucional impresso */}
+        <div className="pt-6 border-t border-stone-100 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-stone-400">
+          <div className="flex items-center gap-2">
+            <span className="font-serif font-bold text-stone-600 lowercase">metanoia</span>
+            <span>• Educação para Realizações & Resultados</span>
+          </div>
+          <span>Documento confidencial gerado em {generationDate}</span>
+        </div>
+      </main>
     </div>
   )
 }

@@ -40,6 +40,22 @@ export interface ReportConversation {
   is_authorized: boolean
 }
 
+export interface ReportDiscovery {
+  id: string
+  discovery_date?: string
+  created?: string
+  personal_history?: string
+  company_name?: string
+  company_business?: string
+  company_challenge?: string
+  personal_challenge?: string
+  indispensable?: string
+  desires?: string
+  health_restrictions?: string
+  attachment?: string
+  attachment_url?: string
+}
+
 export interface ReportCommitment {
   id: string
   description: string
@@ -49,11 +65,42 @@ export interface ReportCommitment {
   completion_date: string
 }
 
+export interface MonthlySynthesis {
+  frase_sintese: string
+  revelacao: string
+  significado: string
+  experimentacao: string
+  incorporacao: string
+  realizacoes: string[]
+  resultados: string[]
+  regiao_de_lucro: string[]
+}
+
+export interface ReportMonth {
+  key: string // YYYY-MM ou 'sem-data'
+  conversations_count: number
+  average_score: number | null
+  evidences: ReportDiscovery[]
+  synthesis: MonthlySynthesis
+}
+
+export interface ReportIndicators {
+  conversations_count: number
+  discoveries_count: number
+  active_commitments_count: number
+  total_commitments_count: number
+  evidences_count: number
+  journey_average_score: number | null
+}
+
 export interface ReportData {
   participant: ReportParticipant
   conversations: ReportConversation[]
+  discoveries?: ReportDiscovery[]
   commitments: ReportCommitment[]
-  synthesis: string
+  months?: ReportMonth[]
+  indicators?: ReportIndicators
+  synthesis?: string
 }
 
 export const getParticipantReport = (id: string) =>
