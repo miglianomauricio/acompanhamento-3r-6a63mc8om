@@ -3,7 +3,6 @@ import { useParams, Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
-import { MetanoiaLogo } from '@/components/MetanoiaLogo'
 import { ReportCover } from '@/components/ReportCover'
 import {
   getParticipantReport,
@@ -290,17 +289,12 @@ export default function ParticipantReport() {
       {/* DOCUMENTO PRINCIPAL / MAPA DA JORNADA */}
       <main className="bg-white rounded-3xl border border-stone-200/90 shadow-xs p-6 sm:p-10 print:p-8 print:border-none print:shadow-none space-y-8">
         {/* ========================================================================= */}
-        {/* A. CABEÇALHO EXECUTIVO (FIEL AO MOCKUP)                                   */}
+        {/* A. CABEÇALHO EXECUTIVO                                                    */}
         {/* ========================================================================= */}
         <header className="border-b border-stone-200 pb-8 space-y-6">
           <div className="flex flex-col md:flex-row md:items-start justify-between gap-6">
-            {/* Esquerda: Logotipo Metanoia */}
-            <div className="shrink-0">
-              <MetanoiaLogo className="h-10" />
-            </div>
-
-            {/* Centro: Nome do cliente em destaque + Empresa e Programa */}
-            <div className="flex-1 text-left md:px-4 space-y-1">
+            {/* Esquerda: Nome do cliente em destaque + Empresa e Programa */}
+            <div className="flex-1 text-left space-y-1">
               <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-stone-500 block">
                 RELATÓRIO DA JORNADA
               </span>
@@ -359,9 +353,9 @@ export default function ParticipantReport() {
           </div>
 
           {/* ========================================================================= */}
-          {/* B. FAIXA HORIZONTAL DE INDICADORES (5 CARDS COM ÍCONES)                   */}
+          {/* B. FAIXA HORIZONTAL DE INDICADORES (3 CARDS COM ÍCONES)                   */}
           {/* ========================================================================= */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 pt-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
             {/* 1. Conversas realizadas */}
             <div className="bg-stone-50/80 rounded-2xl border border-stone-200/80 p-3.5 sm:p-4 flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl bg-white border border-stone-200/80 flex items-center justify-center text-stone-700 shrink-0 shadow-2xs">
@@ -392,38 +386,8 @@ export default function ParticipantReport() {
               </div>
             </div>
 
-            {/* 3. Compromissos ativos */}
+            {/* 3. Progresso geral da jornada */}
             <div className="bg-stone-50/80 rounded-2xl border border-stone-200/80 p-3.5 sm:p-4 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-white border border-stone-200/80 flex items-center justify-center text-stone-700 shrink-0 shadow-2xs">
-                <Compass className="w-5 h-5 text-[#004538]" />
-              </div>
-              <div className="min-w-0">
-                <span className="text-[11px] font-semibold text-stone-600 block leading-tight truncate">
-                  Compromissos ativos
-                </span>
-                <span className="text-2xl font-serif font-bold text-stone-900 block mt-0.5">
-                  {indicators.active_commitments_count}
-                </span>
-              </div>
-            </div>
-
-            {/* 4. Evidências (anexos) */}
-            <div className="bg-stone-50/80 rounded-2xl border border-stone-200/80 p-3.5 sm:p-4 flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-white border border-stone-200/80 flex items-center justify-center text-stone-700 shrink-0 shadow-2xs">
-                <FileText className="w-5 h-5" />
-              </div>
-              <div className="min-w-0">
-                <span className="text-[11px] font-semibold text-stone-600 block leading-tight truncate">
-                  Evidências (anexos)
-                </span>
-                <span className="text-2xl font-serif font-bold text-stone-900 block mt-0.5">
-                  {indicators.evidences_count}
-                </span>
-              </div>
-            </div>
-
-            {/* 5. Progresso geral da jornada */}
-            <div className="bg-stone-50/80 rounded-2xl border border-stone-200/80 p-3.5 sm:p-4 flex items-center gap-3 col-span-2 sm:col-span-1">
               <div className="w-10 h-10 rounded-xl bg-white border border-stone-200/80 flex items-center justify-center text-stone-700 shrink-0 shadow-2xs">
                 <TrendingUp className="w-5 h-5 text-[#004538]" />
               </div>
