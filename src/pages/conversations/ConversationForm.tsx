@@ -40,6 +40,7 @@ import { processTranscription } from '@/services/conversations'
 import { isAltaPotenciaProgram, displayProgramName, isMetanoiaProgram } from '@/lib/program-utils'
 import { getPrograms } from '@/services/programs'
 import { AltaPotenciaSpeedometer } from '@/components/AltaPotenciaSpeedometer'
+import { ClientContextCard, ClientContextParticipant } from '@/components/ClientContextCard'
 
 const ACCEPTED_EXTS = ['.txt', '.docx']
 const MAX_FILE_SIZE = 10 * 1024 * 1024 // 10MB
@@ -114,13 +115,16 @@ export default function ConversationForm() {
   const convId = isNew ? null : id
 
   const [selectedParticipantId, setSelectedParticipantId] = useState<string>(urlParticipantId || '')
+  const [selectedParticipantData, setSelectedParticipantData] =
+    useState<ClientContextParticipant | null>(null)
   const [participantsList, setParticipantsList] = useState<any[]>([])
   const [loadingParticipants, setLoadingParticipants] = useState(false)
   const [programs, setPrograms] = useState<any[]>([])
   const [selectedProgramId, setSelectedProgramId] = useState<string>('')
 
   // Identify if selected participant belongs to METANOIA ALTA POTÊNCIA
-  const selectedParticipant = participantsList.find((p) => p.id === selectedParticipantId)
+  const selectedParticipant =
+    selectedParticipantData || participantsList.find((p) => p.id === selectedParticipantId)
   const isSelectedAltaPotencia = isAltaPotenciaProgram(
     selectedParticipant?.expand?.program_id?.name || selectedParticipant?.program_name,
   )
@@ -222,16 +226,38 @@ export default function ConversationForm() {
   useEffect(() => {
     if (urlParticipantId) {
       setSelectedParticipantId(urlParticipantId)
-      pb.collection('participants')
-        .getOne(urlParticipantId)
-        .then((p) => {
-          if (p.program_id) {
-            setSelectedProgramId(p.program_id)
-          }
-        })
-        .catch(() => {})
     }
   }, [urlParticipantId])
+
+  // Dedicated effect to fetch full participant data whenever selectedParticipantId changes
+  useEffect(() => {
+    if (!selectedParticipantId) {
+      setSelectedParticipantData(null)
+      return
+    }
+
+    let isMounted = true
+    pb.collection('participants')
+      .getOne(selectedParticipantId, { expand: 'program_id,educador_id' })
+      .then((p: any) => {
+        if (!isMounted) return
+        setSelectedParticipantData(p)
+        if (p.program_id && !selectedProgramId) {
+          setSelectedProgramId(p.program_id)
+        }
+      })
+      .catch((err) => {
+        console.error('Error fetching participant data for header:', err)
+        const fallback = participantsList.find((p) => p.id === selectedParticipantId)
+        if (isMounted && fallback) {
+          setSelectedParticipantData(fallback)
+        }
+      })
+
+    return () => {
+      isMounted = false
+    }
+  }, [selectedParticipantId, participantsList, selectedProgramId])
 
   useEffect(() => {
     if (!isNew && convId) {
@@ -445,6 +471,9 @@ export default function ConversationForm() {
 
   return (
     <div className="max-w-6xl mx-auto space-y-6 pb-12">
+      {/* Persistent Client Header when participant is selected */}
+      {selectedParticipantData && <ClientContextCard participant={selectedParticipantData} />}
+
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
@@ -452,9 +481,9 @@ export default function ConversationForm() {
             <ArrowLeft className="w-5 h-5" />
           </Button>
           <div>
-            <h1 className="text-2xl sm:text-3xl font-serif font-bold text-gray-900">
+            <h2 className="text-2xl sm:text-3xl font-serif font-bold text-gray-900">
               {isNew ? 'Nova Conversa' : 'Editar Conversa'}
-            </h1>
+            </h2>
             <p className="text-sm text-muted-foreground">
               Preencha os campos da metodologia Prosa & 3R ou use a transcrição com IA.
             </p>

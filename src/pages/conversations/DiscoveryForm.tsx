@@ -32,6 +32,7 @@ import { useEducatorPrograms } from '@/hooks/use-educator-programs'
 import { useToast } from '@/hooks/use-toast'
 import { getPrograms } from '@/services/programs'
 import { displayProgramName, isMetanoiaProgram } from '@/lib/program-utils'
+import { ClientContextCard, ClientContextParticipant } from '@/components/ClientContextCard'
 import {
   createDiscovery,
   getDiscovery,
@@ -58,6 +59,8 @@ export default function DiscoveryForm() {
   const [programs, setPrograms] = useState<any[]>([])
   const [selectedProgramId, setSelectedProgramId] = useState<string>(queryProgram || '')
   const [selectedParticipantId, setSelectedParticipantId] = useState<string>(queryParticipant || '')
+  const [selectedParticipantData, setSelectedParticipantData] =
+    useState<ClientContextParticipant | null>(null)
   const [participantsList, setParticipantsList] = useState<any[]>([])
   const [loadingParticipants, setLoadingParticipants] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -132,6 +135,34 @@ export default function DiscoveryForm() {
       })
       .finally(() => setLoading(false))
   }, [editingId])
+
+  // Efeito dedicado para buscar/manter os dados completos do participante selecionado
+  useEffect(() => {
+    if (!selectedParticipantId) {
+      setSelectedParticipantData(null)
+      return
+    }
+
+    let isMounted = true
+    pb.collection('participants')
+      .getOne(selectedParticipantId, { expand: 'program_id,educador_id' })
+      .then((p: any) => {
+        if (!isMounted) return
+        setSelectedParticipantData(p)
+      })
+      .catch((err) => {
+        console.error('Error fetching participant data for header:', err)
+        // Fallback para o item já em memória na lista caso exista
+        const fallback = participantsList.find((p) => p.id === selectedParticipantId)
+        if (isMounted && fallback) {
+          setSelectedParticipantData(fallback)
+        }
+      })
+
+    return () => {
+      isMounted = false
+    }
+  }, [selectedParticipantId, participantsList])
 
   // 2. Carregar lista de clientes (filtrado por programa quando selecionado, ou programas do educador)
   useEffect(() => {
@@ -323,6 +354,9 @@ export default function DiscoveryForm() {
 
   return (
     <div className="max-w-4xl mx-auto space-y-6 pb-16">
+      {/* Persistent Client Header when participant is selected */}
+      {selectedParticipantData && <ClientContextCard participant={selectedParticipantData} />}
+
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
@@ -331,9 +365,9 @@ export default function DiscoveryForm() {
           </Button>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-2xl sm:text-3xl font-serif font-bold text-gray-900">
+              <h2 className="text-2xl sm:text-3xl font-serif font-bold text-gray-900">
                 {editingId ? 'Editar Descobertas' : 'Novas Descobertas'}
-              </h1>
+              </h2>
               <span className="p-1.5 rounded-md bg-metanoia-orange-100 text-metanoia-orange-700">
                 <Sparkles className="w-4 h-4 text-metanoia-orange-500" />
               </span>

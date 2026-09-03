@@ -34,8 +34,7 @@ import {
   FileText,
 } from 'lucide-react'
 import { format } from 'date-fns'
-import { ParticipantAvatar } from '@/components/ParticipantAvatar'
-import { ProgramName } from '@/components/ProgramName'
+import { ClientContextCard } from '@/components/ClientContextCard'
 import { isAltaPotenciaProgram } from '@/lib/program-utils'
 import { AltaPotenciaSpeedometer } from '@/components/AltaPotenciaSpeedometer'
 import { DeleteConfirmationDialog } from '@/components/DeleteConfirmationDialog'
@@ -223,90 +222,7 @@ export default function ConversationDiary() {
   return (
     <div className="max-w-5xl mx-auto space-y-8 pb-16">
       {/* Top Header Card */}
-      <div className="flex flex-col md:flex-row gap-6 justify-between items-start md:items-center bg-white p-6 rounded-xl border shadow-sm">
-        <div className="flex items-center gap-5">
-          <ParticipantAvatar
-            name={participant.name}
-            avatarUrl={participant.avatar ? pb.files.getUrl(participant, participant.avatar) : null}
-            size="lg"
-          />
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <h1 className="text-2xl sm:text-3xl font-serif font-bold text-gray-900">
-                {participant.name}
-              </h1>
-              <Badge
-                variant="outline"
-                className={
-                  participant.status === 'ativo'
-                    ? 'border-metanoia-green-300 bg-metanoia-green-50 text-metanoia-green-800'
-                    : participant.status === 'concluido'
-                      ? 'border-blue-300 bg-blue-50 text-blue-700'
-                      : 'border-stone-300 bg-stone-50 text-stone-700'
-                }
-              >
-                {participant.status === 'ativo'
-                  ? 'Ativo'
-                  : participant.status === 'concluido'
-                    ? 'Concluído'
-                    : 'Pausado'}
-              </Badge>
-            </div>
-            <p className="text-muted-foreground mt-0.5 text-sm sm:text-base">
-              {participant.role || 'Cliente'}
-              {participant.company ? ` • ${participant.company}` : ''}
-              {participant.expand?.program_id?.name ? (
-                <>
-                  {' '}
-                  •{' '}
-                  <ProgramName
-                    name={participant.expand.program_id.name}
-                    className="text-primary font-medium"
-                  />
-                </>
-              ) : null}
-            </p>
-            <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground mt-2">
-              {participant.birth_date && (
-                <span className="flex items-center gap-1">
-                  <Cake className="w-3.5 h-3.5 text-primary" />
-                  {format(new Date(participant.birth_date), 'dd/MM/yyyy')}
-                </span>
-              )}
-              {participant.celular && (
-                <span className="flex items-center gap-1">
-                  <Phone className="w-3.5 h-3.5 text-primary" />
-                  {participant.celular}
-                </span>
-              )}
-              {participant.email && (
-                <span className="flex items-center gap-1">
-                  <Mail className="w-3.5 h-3.5 text-primary" />
-                  {participant.email}
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap gap-2 sm:gap-3 w-full md:w-auto justify-start md:justify-end">
-          <Button variant="outline" size="sm" asChild>
-            <Link to="/conversations">
-              <ArrowLeft className="w-4 h-4 mr-1.5" /> Lista de Conversas
-            </Link>
-          </Button>
-          <Button size="sm" asChild className="bg-primary hover:bg-primary/90">
-            <Link to={`/conversations/discoveries/new?participant=${id}`}>
-              <Sparkles className="w-4 h-4 mr-1.5 text-metanoia-orange-500" /> Novas Descobertas
-            </Link>
-          </Button>
-          <Button size="sm" asChild className="bg-primary hover:bg-primary/90">
-            <Link to={`/conversations/new?participant=${id}`}>
-              <Plus className="w-4 h-4 mr-1.5" /> Adicionar Conversa
-            </Link>
-          </Button>
-        </div>
-      </div>
+      <ClientContextCard participant={participant} />
 
       {/* Tabs: Diário [Cliente] | Diário de Conversas | Diário de Descobertas | Compromissos */}
       <Tabs defaultValue="diary" className="space-y-6">
