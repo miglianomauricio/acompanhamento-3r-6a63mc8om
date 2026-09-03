@@ -84,6 +84,9 @@ export default function UserDetail() {
   const [changingPassword, setChangingPassword] = useState(false)
   const [sendingResetEmail, setSendingResetEmail] = useState(false)
 
+  // Senha inicial caso o cliente ainda não possua conta em users
+  const [initialPassword, setInitialPassword] = useState('metanoia123')
+
   // Form states
   const [role, setRole] = useState<'admin' | 'educador' | 'participante'>('educador')
   const [name, setName] = useState('')
@@ -244,9 +247,11 @@ export default function UserDetail() {
   // Determinar se o usuário logado tem permissão para editar esta página
   // Admin: permissão total de edição sem restrições.
   // Educador: pode editar apenas clientes (participantes) vinculados aos programas sob sua gestão.
+  // Educador NÃO edita outros educadores nem admins.
   // Próprio usuário: pode editar dados do seu próprio perfil.
   const isEducatorAuthorizedForClient =
     currentUser?.role === 'educador' &&
+    targetUser?.role !== 'admin' &&
     (targetUser?.role === 'participante' || role === 'participante')
 
   const isEditable = isAdmin || isSelf || isEducatorAuthorizedForClient
@@ -313,7 +318,6 @@ export default function UserDetail() {
 
   // Ação de Alterar Senha Manualmente
   const handleChangePassword = async () => {
-    if (!id) return
     if (newPassword.length < 8) {
       toast({
         description: 'A nova senha deve ter no mínimo 8 caracteres.',
@@ -328,13 +332,55 @@ export default function UserDetail() {
 
     setChangingPassword(true)
     try {
-      await pb.collection('users').update(id, {
-        password: newPassword,
-        passwordConfirm: newPasswordConfirm,
-      })
-      toast({ description: 'Senha atualizada com sucesso!' })
-      setNewPassword('')
-      setNewPasswordConfirm('')
+      const targetUserId =
+        targetUser?._isParticipantRecordOnly ||
+        !targetUser?.id ||
+        targetUser.id === participantRecord?.id
+          ? participantRecord?.user_id
+          : targetUser.id
+
+      if (targetUserId) {
+        await pb.collection('users').update(targetUserId, {
+          password: newPassword,
+          passwordConfirm: newPasswordConfirm,
+        })
+        toast({ description: 'Senha atualizada com sucesso!' })
+        setNewPassword('')
+        setNewPasswordConfirm('')
+      } else {
+        // Se ainda não tem conta users, verifica se tem e-mail para criar agora com essa senha
+        if (!email.trim()) {
+          toast({
+            description: 'Preencha o e-mail do cliente acima antes de definir a senha.',
+            variant: 'destructive',
+          })
+          return
+        }
+        const formattedBirthDate = birthDate
+          ? birthDate.includes('T')
+            ? birthDate
+            : `${birthDate} 12:00:00.000Z`
+          : ''
+        const newU = await pb.collection('users').create({
+          email: email.trim(),
+          emailConfirm: email.trim(),
+          password: newPassword,
+          passwordConfirm: newPasswordConfirm,
+          name: name.trim() || email.trim(),
+          celular: celular.trim(),
+          birth_date: formattedBirthDate,
+          role: 'participante',
+          active: isActive,
+        })
+        if (participantRecord?.id) {
+          await pb.collection('participants').update(participantRecord.id, { user_id: newU.id })
+          setParticipantRecord((prev: any) => ({ ...prev, user_id: newU.id }))
+        }
+        setTargetUser(newU)
+        toast({ description: 'Conta de acesso criada e senha configurada com sucesso!' })
+        setNewPassword('')
+        setNewPasswordConfirm('')
+      }
     } catch (err) {
       console.error(err)
       toast({
@@ -348,10 +394,18 @@ export default function UserDetail() {
 
   // Ação de Ativar / Desativar acesso
   const handleToggleActive = async (newVal: boolean) => {
-    if (!id) return
     setTogglingActive(true)
     try {
-      await pb.collection('users').update(id, { active: newVal })
+      const targetUserId =
+        targetUser?._isParticipantRecordOnly ||
+        !targetUser?.id ||
+        targetUser.id === participantRecord?.id
+          ? participantRecord?.user_id
+          : targetUser.id
+
+      if (targetUserId) {
+        await pb.collection('users').update(targetUserId, { active: newVal })
+      }
       setIsActive(newVal)
       toast({
         description: newVal
@@ -377,7 +431,8 @@ export default function UserDetail() {
     if (!name.trim()) {
       return setFieldErrors({ name: 'Nome é obrigatório.' })
     }
-    if (!email.trim()) {
+    // E-mail é obrigatório para educador ou admin; para participante sem conta ainda, se informado criará conta
+    if (role !== 'participante' && !email.trim()) {
       return setFieldErrors({ email: 'E-mail é obrigatório.' })
     }
     if (role === 'educador' && selectedEducatorPrograms.length === 0) {
@@ -395,48 +450,95 @@ export default function UserDetail() {
           : `${birthDate} 12:00:00.000Z`
         : ''
 
-      // 1. Atualizar registro do usuário
       const trimmedEmail = email.trim()
-      const userPayload: Record<string, any> = {
-        name: name.trim(),
-        email: trimmedEmail,
-        celular: celular.trim(),
-        birth_date: formattedBirthDate,
-        active: isActive,
-      }
 
-      // PocketBase auth collections require emailConfirm when email is provided/changed
-      if (trimmedEmail) {
-        userPayload.emailConfirm = trimmedEmail
-      }
+      // Determinar ID real do user caso exista
+      let actualUserId =
+        targetUser &&
+        !targetUser._isParticipantRecordOnly &&
+        targetUser.id !== participantRecord?.id
+          ? targetUser.id
+          : participantRecord?.user_id || ''
 
-      if (isAdmin) {
-        userPayload.role = role
-      }
-
-      // Se houver arquivo de foto, atualizar no user
-      if (avatarFile) {
-        const userFd = new FormData()
-        Object.entries(userPayload).forEach(([k, v]) => userFd.append(k, String(v)))
-        userFd.append('avatar', avatarFile)
-        await pb.collection('users').update(id, userFd)
-      } else {
-        await pb.collection('users').update(id, userPayload)
-      }
-
-      // 2. Se for educador, atualizar programas vinculados
-      if (role === 'educador') {
-        await deleteEducatorProgramsByEducator(id)
-        if (selectedEducatorPrograms.length > 0) {
-          await Promise.all(selectedEducatorPrograms.map((pId) => createEducatorProgram(id, pId)))
+      // Se não temos actualUserId mas há e-mail, verificar se já existe no users
+      if (!actualUserId && trimmedEmail) {
+        try {
+          const foundU = await pb
+            .collection('users')
+            .getFirstListItem(`email = "${trimmedEmail.toLowerCase()}"`)
+          if (foundU?.id) {
+            actualUserId = foundU.id
+          }
+        } catch {
+          /* intentionally ignored */
         }
       }
 
-      // 3. Se for participante (cliente) ou se já existia ficha de participante vinculada
+      // Se continua sem actualUserId mas temos e-mail, criar conta agora!
+      if (!actualUserId && trimmedEmail) {
+        const passToUse = initialPassword.trim() || 'metanoia123'
+        try {
+          const createdUser = await pb.collection('users').create({
+            email: trimmedEmail,
+            emailConfirm: trimmedEmail,
+            password: passToUse,
+            passwordConfirm: passToUse,
+            name: name.trim(),
+            celular: celular.trim(),
+            birth_date: formattedBirthDate,
+            role: role || 'participante',
+            active: isActive,
+          })
+          actualUserId = createdUser.id
+          setTargetUser(createdUser)
+        } catch (createErr) {
+          console.error('Erro ao criar conta de usuário:', createErr)
+        }
+      }
+
+      // 1. Se temos conta users (existente ou recém criada), atualizar dados dela
+      if (actualUserId) {
+        const userPayload: Record<string, any> = {
+          name: name.trim(),
+          celular: celular.trim(),
+          birth_date: formattedBirthDate,
+          active: isActive,
+        }
+
+        if (trimmedEmail) {
+          userPayload.email = trimmedEmail
+          userPayload.emailConfirm = trimmedEmail
+        }
+
+        if (isAdmin) {
+          userPayload.role = role
+        }
+
+        if (avatarFile) {
+          const userFd = new FormData()
+          Object.entries(userPayload).forEach(([k, v]) => userFd.append(k, String(v)))
+          userFd.append('avatar', avatarFile)
+          await pb.collection('users').update(actualUserId, userFd)
+        } else {
+          await pb.collection('users').update(actualUserId, userPayload)
+        }
+
+        // Se for educador, atualizar programas vinculados
+        if (role === 'educador') {
+          await deleteEducatorProgramsByEducator(actualUserId)
+          if (selectedEducatorPrograms.length > 0) {
+            await Promise.all(
+              selectedEducatorPrograms.map((pId) => createEducatorProgram(actualUserId, pId)),
+            )
+          }
+        }
+      }
+
+      // 2. Se for participante (cliente) ou se já existia ficha de participante vinculada
       if (role === 'participante') {
         const participantFd = new FormData()
         participantFd.append('name', name.trim())
-        participantFd.append('email', email.trim())
+        participantFd.append('email', trimmedEmail)
         participantFd.append('celular', celular.trim())
         participantFd.append('birth_date', formattedBirthDate)
         participantFd.append('company', company.trim())
@@ -454,7 +556,9 @@ export default function UserDetail() {
           participantFd.append('next_date', '')
         }
         participantFd.append('goals', goals.trim())
-        participantFd.append('user_id', id)
+        if (actualUserId) {
+          participantFd.append('user_id', actualUserId)
+        }
         if (avatarFile) {
           participantFd.append('avatar', avatarFile)
         }
@@ -470,26 +574,31 @@ export default function UserDetail() {
           setParticipantRecord(newP)
         }
       } else if (participantRecord?.id) {
-        // Se mudou de participante para outro perfil, manter sincronizado o nome, email, celular
+        // Se mudou de participante para outro perfil, manter sincronizado
         const syncFd = new FormData()
         syncFd.append('name', name.trim())
-        syncFd.append('email', email.trim())
+        syncFd.append('email', trimmedEmail)
         syncFd.append('celular', celular.trim())
         syncFd.append('birth_date', formattedBirthDate)
+        if (actualUserId) {
+          syncFd.append('user_id', actualUserId)
+        }
         if (avatarFile) {
           syncFd.append('avatar', avatarFile)
         }
         await pb.collection('participants').update(participantRecord.id, syncFd)
       }
 
-      toast({ description: 'Dados do usuário atualizados com sucesso!' })
+      toast({ description: 'Dados atualizados com sucesso!' })
       setTargetUser((prev: any) => ({
         ...prev,
+        id: actualUserId || prev?.id || id,
         name: name.trim(),
-        email: email.trim(),
+        email: trimmedEmail,
         celular: celular.trim(),
         role,
         active: isActive,
+        _isParticipantRecordOnly: !actualUserId,
       }))
     } catch (err) {
       console.error(err)
@@ -935,8 +1044,8 @@ export default function UserDetail() {
             </div>
           )}
 
-          {/* Redefinição de Senha */}
-          {(isAdmin || isSelf) && (
+          {/* Redefinição de Senha e Gestão de Acesso - Visível para Admin, Educador e Próprio Usuário */}
+          {(isAdmin || isEducatorAuthorizedForClient || isSelf) && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-2">
               {/* Bloco 1: Enviar link por e-mail */}
               <div className="p-4 rounded-lg border bg-stone-50/40 space-y-3 flex flex-col justify-between">
@@ -945,15 +1054,15 @@ export default function UserDetail() {
                     <Mail className="w-4 h-4 text-primary" /> Enviar Link de Recuperação
                   </h4>
                   <p className="text-xs text-muted-foreground">
-                    Envia um e-mail com instruções para o usuário redefinir a própria senha com
-                    segurança.
+                    Envia um e-mail com instruções para o cliente/usuário redefinir a própria senha
+                    com segurança.
                   </p>
                 </div>
                 <Button
                   type="button"
                   variant="outline"
                   onClick={handleSendResetEmail}
-                  disabled={sendingResetEmail}
+                  disabled={sendingResetEmail || !email.trim()}
                   className="w-full"
                 >
                   {sendingResetEmail ? (
@@ -972,7 +1081,8 @@ export default function UserDetail() {
                     <KeyRound className="w-4 h-4 text-primary" /> Definir Nova Senha Manualmente
                   </h4>
                   <p className="text-xs text-muted-foreground">
-                    Defina imediatamente uma nova senha de acesso para o usuário (mínimo 8 dígitos).
+                    Defina imediatamente uma nova senha de acesso para o cliente/usuário (mínimo 8
+                    dígitos).
                   </p>
                 </div>
 
@@ -1009,10 +1119,10 @@ export default function UserDetail() {
             </div>
           )}
 
-          {!isAdmin && !isSelf && (
+          {!isAdmin && !isEducatorAuthorizedForClient && !isSelf && (
             <div className="p-4 rounded-lg border bg-stone-50/40 text-sm text-muted-foreground">
-              Apenas administradores e o próprio usuário podem gerenciar as credenciais de acesso e
-              redefinir senhas.
+              Apenas administradores, educadores autorizados e o próprio usuário podem gerenciar as
+              credenciais de acesso e redefinir senhas.
             </div>
           )}
         </CardContent>

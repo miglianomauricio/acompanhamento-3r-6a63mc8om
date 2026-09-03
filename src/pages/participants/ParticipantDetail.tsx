@@ -195,7 +195,7 @@ export default function ParticipantDetail() {
 
       // Sincronização automática com a tabela users
       const targetUserId = updatedParticipant.user_id
-      const targetEmail = updatedParticipant.email
+      const targetEmail = (updatedParticipant.email || '').trim().toLowerCase()
 
       const userUpdateData: Record<string, any> = {
         name: formData.name.trim(),
@@ -213,25 +213,46 @@ export default function ParticipantDetail() {
         }
         if (targetUserId) {
           if (targetEmail) {
-            userUpdateData.email = targetEmail.trim()
-            userUpdateData.emailConfirm = targetEmail.trim()
+            userUpdateData.email = targetEmail
+            userUpdateData.emailConfirm = targetEmail
           }
           await pb.collection('users').update(targetUserId, userUpdateData)
         } else if (targetEmail) {
-          const matchedUser = await pb
-            .collection('users')
-            .getFirstListItem(`email = "${targetEmail.trim()}"`)
-          if (matchedUser?.id) {
-            userUpdateData.email = targetEmail.trim()
-            userUpdateData.emailConfirm = targetEmail.trim()
-            await pb.collection('users').update(matchedUser.id, userUpdateData)
-            await pb.collection('participants').update(id!, { user_id: matchedUser.id })
+          try {
+            const matchedUser = await pb
+              .collection('users')
+              .getFirstListItem(`email = "${targetEmail}"`)
+            if (matchedUser?.id) {
+              userUpdateData.email = targetEmail
+              userUpdateData.emailConfirm = targetEmail
+              await pb.collection('users').update(matchedUser.id, userUpdateData)
+              await pb.collection('participants').update(id!, { user_id: matchedUser.id })
+            }
+          } catch (_) {
+            // Usuário ainda não existe, cria conta com senha padrão 'metanoia123'
+            try {
+              const newU = await pb.collection('users').create({
+                email: targetEmail,
+                emailConfirm: targetEmail,
+                password: 'metanoia123',
+                passwordConfirm: 'metanoia123',
+                name: formData.name.trim(),
+                celular: formData.celular.trim(),
+                birth_date: userUpdateData.birth_date || '',
+                role: 'participante',
+                active: true,
+              })
+              if (newU?.id) {
+                await pb.collection('participants').update(id!, { user_id: newU.id })
+              }
+            } catch (createErr) {
+              console.warn('Não foi possível auto-criar user:', createErr)
+            }
           }
         }
       } catch (syncErr) {
         console.warn('Aviso: Não foi possível sincronizar o usuário correspondente:', syncErr)
       }
-
       toast({ description: 'Cadastro do cliente atualizado com sucesso.' })
       navigate('/usuarios')
     } catch (e) {

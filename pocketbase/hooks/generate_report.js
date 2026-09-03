@@ -192,14 +192,21 @@ routerAdd(
           user_id: userId,
           message: prompt,
         })
-        synthesis = result.content
+        synthesis = (result && result.content) || ''
       } catch (aiErr) {
-        if (aiErr instanceof SkipAiConfigError) {
-          synthesis = 'Sintese com IA temporariamente indisponivel.'
-        } else if (aiErr instanceof SkipAiError) {
-          synthesis = 'Nao foi possivel gerar a sintese com IA no momento.'
-        } else {
-          synthesis = 'Nao foi possivel gerar a sintese com IA no momento.'
+        // Fallback para $ai.chat se o agente falhar por qualquer motivo
+        try {
+          var fallbackRes = $ai.chat({
+            model: 'fast',
+            messages: [{ role: 'user', content: prompt }],
+          })
+          if (fallbackRes && fallbackRes.choices && fallbackRes.choices.length > 0) {
+            synthesis = fallbackRes.choices[0].message.content || ''
+          }
+        } catch (_) {}
+
+        if (!synthesis) {
+          synthesis = 'Síntese com IA temporariamente indisponível.'
         }
       }
 

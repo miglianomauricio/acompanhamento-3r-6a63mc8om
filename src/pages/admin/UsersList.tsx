@@ -260,9 +260,8 @@ export default function UsersList() {
       ) : (
         <div className="grid gap-3">
           {filtered.map((person) => {
-            const detailPath = person.hasUserAccount
-              ? `/usuarios/${person.navId}`
-              : `/participants/${person.navId}`
+            // Unificar para que TODOS os clientes/usuários abram no formulário completo /usuarios/:id
+            const detailPath = `/usuarios/${person.navId}`
             return (
               <div key={person.key} className="flex items-center gap-2">
                 <Link to={detailPath} className="flex-1 min-w-0">
