@@ -1,4 +1,4 @@
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
+import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 
 interface ParticipantAvatarProps {
   name: string
@@ -15,7 +15,7 @@ const sizeClasses: Record<string, string> = {
   xl: 'w-20 h-20 text-3xl',
 }
 
-function getInitials(name?: string): string {
+export function getInitials(name?: string): string {
   if (!name || !name.trim()) return 'U'
   const parts = name.trim().split(/\s+/).filter(Boolean)
   if (parts.length === 1) {
@@ -24,25 +24,47 @@ function getInitials(name?: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
 }
 
+/**
+ * Paleta harmônica de cores de fundo derivadas do nome (tons elegantes do tema Metanoia / Terra / Âmbar / Esmeralda)
+ */
+const AVATAR_PALETTES = [
+  'bg-[#004538] text-white', // Metanoia Green clássico
+  'bg-[#D76B00] text-white', // Metanoia Orange clássico
+  'bg-[#122b24] text-emerald-100', // Deep Forest Metanoia
+  'bg-[#854d0e] text-amber-50', // Warm Earth / Âmbar
+  'bg-[#0f766e] text-white', // Teal sofisticado
+  'bg-[#b45309] text-white', // Terracota / Laranja queimado
+  'bg-[#1e3a5f] text-sky-100', // Azul ardósia profundo
+  'bg-[#064e3b] text-emerald-50', // Verde bandeira profundo
+]
+
+export function getAvatarColorClass(name?: string): string {
+  if (!name || !name.trim()) return AVATAR_PALETTES[0]
+  let hash = 0
+  const normalized = name.trim().toLowerCase()
+  for (let i = 0; i < normalized.length; i++) {
+    hash = normalized.charCodeAt(i) + ((hash << 5) - hash)
+  }
+  const index = Math.abs(hash) % AVATAR_PALETTES.length
+  return AVATAR_PALETTES[index]
+}
+
 export function ParticipantAvatar({
   name,
-  avatarUrl,
+  // avatarUrl é mantido na assinatura para compatibilidade retroativa, mas ignorado propositalmente
+  avatarUrl: _avatarUrl,
   size = 'sm',
   className = '',
 }: ParticipantAvatarProps) {
   const initials = getInitials(name)
+  const colorClass = getAvatarColorClass(name)
   return (
     <Avatar
       className={`${sizeClasses[size] || sizeClasses.sm} shrink-0 rounded-full border border-stone-200/80 shadow-2xs overflow-hidden ${className}`}
     >
-      {avatarUrl ? (
-        <AvatarImage
-          src={avatarUrl}
-          alt={name || 'Avatar'}
-          className="aspect-square h-full w-full object-cover object-center"
-        />
-      ) : null}
-      <AvatarFallback className="flex h-full w-full items-center justify-center rounded-full bg-primary/10 text-primary font-bold uppercase select-none">
+      <AvatarFallback
+        className={`flex h-full w-full items-center justify-center rounded-full ${colorClass} font-bold font-sans uppercase select-none`}
+      >
         {initials}
       </AvatarFallback>
     </Avatar>

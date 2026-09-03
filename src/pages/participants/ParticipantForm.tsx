@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import pb from '@/lib/pocketbase/client'
 import { useAuth } from '@/hooks/use-auth'
@@ -14,16 +14,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { Save, ArrowLeft, Loader2, Upload } from 'lucide-react'
+import { Save, ArrowLeft, Loader2 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { getPrograms } from '@/services/programs'
 import { isMetanoiaProgram } from '@/lib/program-utils'
 import { extractDate } from '@/lib/date-utils'
 import { ProgramName } from '@/components/ProgramName'
+import { ParticipantAvatar } from '@/components/ParticipantAvatar'
 import { extractFieldErrors, getErrorMessage, type FieldErrors } from '@/lib/pocketbase/errors'
 import { formatPhoneBR } from '@/lib/phone-utils'
 import { useEducatorPrograms } from '@/hooks/use-educator-programs'
-import { ImageCropDialog } from '@/components/ImageCropDialog'
 
 export default function ParticipantForm() {
   const { id } = useParams()
@@ -32,13 +32,8 @@ export default function ParticipantForm() {
   const { user } = useAuth()
   const educatorProgramIds = useEducatorPrograms()
   const { toast } = useToast()
-  const fileInputRef = useRef<HTMLInputElement>(null)
   const [loading, setLoading] = useState(false)
   const [programs, setPrograms] = useState<any[]>([])
-  const [rawImageSrc, setRawImageSrc] = useState<string | null>(null)
-  const [cropModalOpen, setCropModalOpen] = useState(false)
-  const [avatarFile, setAvatarFile] = useState<File | null>(null)
-  const [avatarPreview, setAvatarPreview] = useState<string | null>(null)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [formData, setFormData] = useState({
     name: '',
@@ -96,25 +91,6 @@ export default function ParticipantForm() {
   const handleCelularChange = (value: string) =>
     setFormData((prev) => ({ ...prev, celular: formatPhoneBR(value) }))
 
-  const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    const objectUrl = URL.createObjectURL(file)
-    setRawImageSrc(objectUrl)
-    setCropModalOpen(true)
-    e.target.value = ''
-  }
-
-  const handleCropComplete = (croppedBlob: Blob, croppedUrl: string) => {
-    if (avatarPreview && avatarPreview.startsWith('blob:')) {
-      URL.revokeObjectURL(avatarPreview)
-    }
-    const file = new File([croppedBlob], 'avatar.jpg', { type: 'image/jpeg' })
-    setAvatarFile(file)
-    setAvatarPreview(croppedUrl)
-    setFieldErrors((prev) => ({ ...prev, avatar: '' }))
-  }
-
   const handleSave = async () => {
     if (!formData.name.trim()) {
       return toast({ description: 'Nome é obrigatório.', variant: 'destructive' })
@@ -135,9 +111,6 @@ export default function ParticipantForm() {
       fd.append('periodicity_days', String(formData.periodicity_days))
       fd.append('next_date', extractDate(formData.next_date))
       fd.append('goals', formData.goals)
-      if (avatarFile) {
-        fd.append('avatar', avatarFile)
-      }
       if (isEdit && id) {
         const updatedParticipant = await pb.collection('participants').update(id, fd)
 
@@ -192,11 +165,6 @@ export default function ParticipantForm() {
               await pb
                 .collection('participants')
                 .update(createdParticipant.id, { user_id: matchedUser.id })
-              if (avatarFile) {
-                const uFd = new FormData()
-                uFd.append('avatar', avatarFile)
-                await pb.collection('users').update(matchedUser.id, uFd)
-              }
             }
           } catch {
             /* intentionally ignored */
@@ -232,37 +200,14 @@ export default function ParticipantForm() {
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">
-            <Label>Foto</Label>
+            <Label>Avatar do Cliente</Label>
             <div className="flex items-center gap-4">
-              {avatarPreview ? (
-                <img
-                  src={avatarPreview}
-                  alt="Avatar"
-                  className="w-20 h-20 rounded-full object-cover object-center border-2 border-stone-200 shadow-sm"
-                />
-              ) : (
-                <div className="w-20 h-20 rounded-full bg-stone-100 flex items-center justify-center text-stone-400 text-2xl font-bold border border-stone-200 uppercase">
-                  {formData.name.charAt(0).toUpperCase() || '?'}
-                </div>
-              )}{' '}
-              <input
-                type="file"
-                accept="image/*"
-                ref={fileInputRef}
-                onChange={handleAvatarChange}
-                className="hidden"
-              />
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => fileInputRef.current?.click()}
-              >
-                <Upload className="w-4 h-4 mr-2" />
-                {avatarPreview ? 'Trocar foto' : 'Adicionar foto'}
-              </Button>
+              <ParticipantAvatar name={formData.name || formData.email || 'Cliente'} size="lg" />
+              <div className="text-xs text-muted-foreground">
+                <p className="font-medium text-stone-700">Iniciais do Nome + Sobrenome</p>
+                <p>Exibição automática com paleta temática Metanoia.</p>
+              </div>
             </div>
-            {fieldErrors.avatar && <p className="text-sm text-red-500">{fieldErrors.avatar}</p>}
           </div>
           <div className="space-y-2">
             <Label>Nome *</Label>
@@ -412,12 +357,6 @@ export default function ParticipantForm() {
       </div>
 
       {/* Modal de recorte / enquadramento da foto */}
-      <ImageCropDialog
-        open={cropModalOpen}
-        imageSrc={rawImageSrc}
-        onClose={() => setCropModalOpen(false)}
-        onCropComplete={handleCropComplete}
-      />
     </div>
   )
 }

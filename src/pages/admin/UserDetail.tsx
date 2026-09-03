@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { useParams, useNavigate, Navigate, Link } from 'react-router-dom'
 import { useAuth } from '@/hooks/use-auth'
 import { useEducatorPrograms } from '@/hooks/use-educator-programs'
@@ -25,7 +25,6 @@ import {
   ArrowLeft,
   Loader2,
   User as UserIcon,
-  Upload,
   KeyRound,
   Mail,
   ShieldCheck,
@@ -47,7 +46,7 @@ import { getPrograms } from '@/services/programs'
 import { isMetanoiaProgram } from '@/lib/program-utils'
 import { extractDate } from '@/lib/date-utils'
 import { ProgramName } from '@/components/ProgramName'
-import { ImageCropDialog } from '@/components/ImageCropDialog'
+import { ParticipantAvatar } from '@/components/ParticipantAvatar'
 import {
   deleteEducatorProgramsByEducator,
   createEducatorProgram,
@@ -59,7 +58,6 @@ export default function UserDetail() {
   const educatorProgramIds = useEducatorPrograms()
   const navigate = useNavigate()
   const { toast } = useToast()
-  const fileInputRef = useRef<HTMLInputElement>(null)
 
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -68,12 +66,6 @@ export default function UserDetail() {
   const [participantRecord, setParticipantRecord] = useState<any>(null)
   const [programs, setPrograms] = useState<any[]>([])
   const [selectedEducatorPrograms, setSelectedEducatorPrograms] = useState<string[]>([])
-
-  // Avatar upload & Cropping modal
-  const [rawImageSrc, setRawImageSrc] = useState<string | null>(null)
-  const [cropModalOpen, setCropModalOpen] = useState(false)
-  const [avatarFile, setAvatarFile] = useState<File | null>(null)
-  const [avatarPreview, setAvatarPreview] = useState<string | null>(null)
 
   // Status de ativação da conta
   const [isActive, setIsActive] = useState<boolean>(true)
@@ -206,13 +198,6 @@ export default function UserDetail() {
         setRole(userRecord.role || 'participante')
         setIsActive(userRecord.active !== false)
 
-        let initialAvatarPreview: string | null = null
-        if (userRecord.avatar && !userRecord._isParticipantRecordOnly) {
-          initialAvatarPreview = pb.files.getUrl(userRecord, userRecord.avatar)
-        } else if (pRec?.avatar) {
-          initialAvatarPreview = pb.files.getUrl(pRec, pRec.avatar)
-        }
-
         // Se for educador, carregar educator_programs
         if (userRecord.role === 'educador') {
           const eduProgs = await pb.collection('educator_programs').getFullList({
@@ -231,8 +216,6 @@ export default function UserDetail() {
           setNextDate(extractDate(pRec.next_date))
           setGoals(pRec.goals || '')
         }
-
-        setAvatarPreview(initialAvatarPreview)
       } catch (e) {
         console.error(e)
         toast({ description: 'Erro ao carregar dados da pessoa.', variant: 'destructive' })
@@ -265,26 +248,6 @@ export default function UserDetail() {
   }
 
   if (!targetUser) return null
-
-  const handleAvatarChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    const objectUrl = URL.createObjectURL(file)
-    setRawImageSrc(objectUrl)
-    setCropModalOpen(true)
-    // reset input so selecting the same file triggers change again
-    e.target.value = ''
-  }
-
-  const handleCropComplete = (croppedBlob: Blob, croppedUrl: string) => {
-    if (avatarPreview && avatarPreview.startsWith('blob:')) {
-      URL.revokeObjectURL(avatarPreview)
-    }
-    const file = new File([croppedBlob], 'avatar.jpg', { type: 'image/jpeg' })
-    setAvatarFile(file)
-    setAvatarPreview(croppedUrl)
-    setFieldErrors((prev) => ({ ...prev, avatar: '' }))
-  }
 
   const toggleEducatorProgram = (pId: string) => {
     setSelectedEducatorPrograms((prev) =>
@@ -507,14 +470,7 @@ export default function UserDetail() {
           userPayload.role = role
         }
 
-        if (avatarFile) {
-          const userFd = new FormData()
-          Object.entries(userPayload).forEach(([k, v]) => userFd.append(k, String(v)))
-          userFd.append('avatar', avatarFile)
-          await pb.collection('users').update(actualUserId, userFd)
-        } else {
-          await pb.collection('users').update(actualUserId, userPayload)
-        }
+        await pb.collection('users').update(actualUserId, userPayload)
 
         // Se for educador, atualizar programas vinculados
         if (role === 'educador') {
@@ -545,9 +501,6 @@ export default function UserDetail() {
         if (actualUserId) {
           participantFd.append('user_id', actualUserId)
         }
-        if (avatarFile) {
-          participantFd.append('avatar', avatarFile)
-        }
 
         if (participantRecord?.id) {
           const updatedP = await pb
@@ -568,9 +521,6 @@ export default function UserDetail() {
         syncFd.append('birth_date', formattedBirthDate)
         if (actualUserId) {
           syncFd.append('user_id', actualUserId)
-        }
-        if (avatarFile) {
-          syncFd.append('avatar', avatarFile)
         }
         await pb.collection('participants').update(participantRecord.id, syncFd)
       }
@@ -685,39 +635,14 @@ export default function UserDetail() {
         </CardHeader>
         <CardContent className="space-y-5 pt-5">
           <div className="space-y-2">
-            <Label>Foto de Perfil</Label>
+            <Label>Avatar do Usuário</Label>
             <div className="flex items-center gap-4">
-              {avatarPreview ? (
-                <img
-                  src={avatarPreview}
-                  alt="Avatar"
-                  className="w-20 h-20 rounded-full object-cover object-center border-2 border-stone-200 shadow-sm"
-                />
-              ) : (
-                <div className="w-20 h-20 rounded-full bg-stone-100 flex items-center justify-center text-stone-400 text-2xl font-bold border border-stone-200 uppercase">
-                  {name ? name.charAt(0).toUpperCase() : 'U'}
-                </div>
-              )}
-              <input
-                type="file"
-                accept="image/*"
-                ref={fileInputRef}
-                onChange={handleAvatarChange}
-                className="hidden"
-              />
-              {isEditable && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  <Upload className="w-4 h-4 mr-2" />
-                  {avatarPreview ? 'Trocar foto' : 'Adicionar foto'}
-                </Button>
-              )}
+              <ParticipantAvatar name={name || email || 'U'} size="lg" />
+              <div className="text-xs text-muted-foreground">
+                <p className="font-medium text-stone-700">Identificação por iniciais</p>
+                <p>Gerado automaticamente a partir do Nome e Sobrenome.</p>
+              </div>
             </div>
-            {fieldErrors.avatar && <p className="text-sm text-red-500">{fieldErrors.avatar}</p>}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1143,14 +1068,6 @@ export default function UserDetail() {
           )}
         </div>
       </div>
-
-      {/* Modal de recorte / enquadramento da foto */}
-      <ImageCropDialog
-        open={cropModalOpen}
-        imageSrc={rawImageSrc}
-        onClose={() => setCropModalOpen(false)}
-        onCropComplete={handleCropComplete}
-      />
     </div>
   )
 }

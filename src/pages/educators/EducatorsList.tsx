@@ -21,6 +21,7 @@ import { ChangePasswordDialog } from '@/components/ChangePasswordDialog'
 import { displayProgramName, isMetanoiaProgram } from '@/lib/program-utils'
 import { ProgramName } from '@/components/ProgramName'
 import { ListFilters } from '@/components/ListFilters'
+import { ParticipantAvatar } from '@/components/ParticipantAvatar'
 
 function dateOnly(value?: string): string | null {
   if (!value) return null
@@ -188,17 +189,7 @@ export default function EducatorsList() {
               className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-primary/50 transition-colors"
             >
               <div className="flex items-center gap-4 flex-1 min-w-0">
-                <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center text-primary font-bold text-lg overflow-hidden shrink-0">
-                  {u.avatar ? (
-                    <img
-                      src={pb.files.getUrl(u, u.avatar)}
-                      alt=""
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    u.name?.charAt(0) || 'U'
-                  )}
-                </div>
+                <ParticipantAvatar name={u.name || u.email || 'U'} size="sm" />
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <h3 className="font-semibold text-lg truncate">{u.name || 'Sem nome'}</h3>

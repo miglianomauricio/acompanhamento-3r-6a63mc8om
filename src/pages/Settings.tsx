@@ -1,24 +1,23 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { useAuth } from '@/hooks/use-auth'
 import pb from '@/lib/pocketbase/client'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Save, Loader2, KeyRound, User, Users, Upload } from 'lucide-react'
+import { Save, Loader2, KeyRound, User, Users } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useToast } from '@/hooks/use-toast'
 import { extractFieldErrors, type FieldErrors } from '@/lib/pocketbase/errors'
 import { extractDate } from '@/lib/date-utils'
 import { formatPhoneBR } from '@/lib/phone-utils'
-import { ImageCropDialog } from '@/components/ImageCropDialog'
+import { ParticipantAvatar } from '@/components/ParticipantAvatar'
 
 const formatPhone = formatPhoneBR
 
 export default function Settings() {
   const { user } = useAuth()
   const { toast } = useToast()
-  const fileInputRef = useRef<HTMLInputElement>(null)
   const [profileData, setProfileData] = useState({ name: '', celular: '', birth_date: '' })
   const [passwordData, setPasswordData] = useState({ current: '', newPass: '', confirm: '' })
   const [rawImageSrc, setRawImageSrc] = useState<string | null>(null)
@@ -330,14 +329,6 @@ export default function Settings() {
           </div>
         </CardContent>
       </Card>
-
-      {/* Modal de recorte / enquadramento da foto */}
-      <ImageCropDialog
-        open={cropModalOpen}
-        imageSrc={rawImageSrc}
-        onClose={() => setCropModalOpen(false)}
-        onCropComplete={handleCropComplete}
-      />
     </div>
   )
 }

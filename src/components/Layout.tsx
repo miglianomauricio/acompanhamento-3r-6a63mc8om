@@ -25,6 +25,7 @@ import {
 } from 'lucide-react'
 import { isMetanoiaProgram } from '@/lib/program-utils'
 import { ProgramName } from '@/components/ProgramName'
+import { ParticipantAvatar } from '@/components/ParticipantAvatar'
 
 export default function Layout() {
   const { isAuthenticated, loading, signOut, user } = useAuth()
@@ -136,17 +137,7 @@ export default function Layout() {
               to="/meu-perfil"
               className="flex items-center gap-3 mb-4 hover:bg-stone-100 rounded-lg p-2 -m-2 transition-colors"
             >
-              <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold overflow-hidden shrink-0">
-                {user?.avatar ? (
-                  <img
-                    src={pb.files.getUrl(user, user.avatar)}
-                    alt=""
-                    className="w-full h-full object-cover object-center"
-                  />
-                ) : (
-                  user?.name?.charAt(0) || 'U'
-                )}
-              </div>
+              <ParticipantAvatar name={user?.name || user?.email || 'U'} size="xs" />
               <div className="flex-1 truncate text-left">
                 <p className="text-sm font-medium">{user?.name}</p>
                 <p className="text-xs text-muted-foreground capitalize">{user?.role}</p>
