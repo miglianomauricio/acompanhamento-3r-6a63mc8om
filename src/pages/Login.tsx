@@ -66,8 +66,7 @@ export default function Login() {
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-stone-50 p-4">
       <div className="mb-8 text-center">
-        <h1 className="text-4xl font-serif lowercase tracking-tight text-primary mb-4">metanoia</h1>
-        <p className="text-lg text-muted-foreground mt-2">Acompanhamento 3R</p>
+        <h1 className="text-4xl font-serif lowercase tracking-tight text-primary">metanoia</h1>
       </div>
 
       {!showForgotPassword ? (

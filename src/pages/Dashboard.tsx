@@ -109,10 +109,11 @@ export default function Dashboard() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-serif font-bold text-primary mb-2">Acompanhamento 3R</h1>
+        <h1 className="text-3xl font-serif font-bold text-primary mb-2">
+          Olá, {user?.name || 'Visitante'}
+        </h1>
         <p className="text-muted-foreground">
-          Olá, {user?.name}. Aqui está a visão consolidada dos participantes e indicadores de
-          percepção.
+          Aqui está a visão consolidada dos participantes e indicadores de percepção.
         </p>
       </div>
 
