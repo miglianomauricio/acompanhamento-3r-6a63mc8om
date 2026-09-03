@@ -1,6 +1,7 @@
 import { useEffect, useState, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import pb from '@/lib/pocketbase/client'
+import { useAuth } from '@/hooks/use-auth'
 import { useRealtime } from '@/hooks/use-realtime'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -33,6 +34,8 @@ import {
   Pencil,
   Paperclip,
   FileText,
+  ArrowLeft,
+  Compass,
 } from 'lucide-react'
 import { getPrograms } from '@/services/programs'
 import { isMetanoiaProgram, isAltaPotenciaProgram } from '@/lib/program-utils'
@@ -105,6 +108,9 @@ const FORMAT_LABELS: Record<string, string> = {
 }
 
 export default function History() {
+  const { user } = useAuth()
+  const isClient = user?.role === 'participante'
+
   const [programs, setPrograms] = useState<any[]>([])
   const [selectedProgram, setSelectedProgram] = useState('')
   const [participants, setParticipants] = useState<ParticipantHistory[]>([])
@@ -113,30 +119,61 @@ export default function History() {
   const [expandedParticipants, setExpandedParticipants] = useState<Record<string, boolean>>({})
   const [monthly3R, setMonthly3R] = useState<Monthly3RSummary[]>([])
   const [loading3R, setLoading3R] = useState(false)
+  const [currentClientParticipant, setCurrentClientParticipant] = useState<any>(null)
 
-  // 1. Acesso Global: Carregar todos os programas Metanoia sem restrição para nenhum educador
+  // 1. Carregar programas e dados iniciais de acordo com o papel (educador/admin vs participante)
   useEffect(() => {
-    getPrograms()
-      .then((progs) => {
-        const filtered = progs.filter((p) => isMetanoiaProgram(p.name))
-        setPrograms(filtered)
-        if (filtered.length > 0 && !selectedProgram) {
-          setSelectedProgram(filtered[0].id)
-        }
-      })
-      .catch((err) => {
-        console.error('Error fetching programs for history:', err)
-      })
-  }, [])
+    if (isClient && user) {
+      // Cliente logado: buscar seu registro de participante
+      pb.collection('participants')
+        .getList(1, 1, {
+          filter: `user_id = "${user.id}" || (email != "" && email = "${user.email}")`,
+          expand: 'program_id,educador_id',
+        })
+        .then((res) => {
+          if (res.items.length > 0) {
+            const p = res.items[0]
+            setCurrentClientParticipant(p)
+            if (p.program_id) {
+              setSelectedProgram(p.program_id)
+            }
+          }
+        })
+        .catch((err) => {
+          console.error('Error fetching client participant:', err)
+        })
+    } else {
+      // Educador / Admin: Carregar todos os programas Metanoia sem restrição
+      getPrograms()
+        .then((progs) => {
+          const filtered = progs.filter((p) => isMetanoiaProgram(p.name))
+          setPrograms(filtered)
+          if (filtered.length > 0 && !selectedProgram) {
+            setSelectedProgram(filtered[0].id)
+          }
+        })
+        .catch((err) => {
+          console.error('Error fetching programs for history:', err)
+        })
+    }
+  }, [isClient, user?.id])
 
   // 5. Fonte de Dados: Buscar participantes do programa e suas conversas diretamente da collection 'conversations'
   const loadData = async () => {
-    if (!selectedProgram) return
+    // Para educador precisa do selectedProgram; para cliente, se tiver currentClientParticipant já pode rodar
+    if (!isClient && !selectedProgram) return
     setLoading(true)
     setLoading3R(true)
     try {
-      // Buscar em paralelo a consolidação dos 3Rs para o programa
-      getMonthly3RHistory({ program_id: selectedProgram })
+      // Buscar em paralelo a consolidação dos 3Rs
+      const threeRParams: { program_id?: string; participant_id?: string } = {}
+      if (isClient && currentClientParticipant?.id) {
+        threeRParams.participant_id = currentClientParticipant.id
+      } else if (selectedProgram) {
+        threeRParams.program_id = selectedProgram
+      }
+
+      getMonthly3RHistory(threeRParams)
         .then((res) => {
           setMonthly3R(res?.months || [])
         })
@@ -148,38 +185,53 @@ export default function History() {
           setLoading3R(false)
         })
 
-      // Buscar todos os participantes vinculados ao programa
-      // Podem estar vinculados tanto pelo program_id legado quanto via participant_programs
-      const [ppMatches, legacyParts] = await Promise.all([
-        pb
-          .collection('participant_programs')
-          .getFullList({
-            filter: `program_id = "${selectedProgram}"`,
-          })
-          .catch(() => []),
-        pb.collection('participants').getFullList({
-          filter: `program_id = "${selectedProgram}"`,
-          expand: 'educador_id,program_id',
-          sort: 'name',
-        }),
-      ])
-
-      const participantIds = new Set<string>()
-      legacyParts.forEach((p) => participantIds.add(p.id))
-      ppMatches.forEach((pp) => {
-        if (pp.participant_id) participantIds.add(pp.participant_id)
-      })
-
       let parts: any[] = []
-      if (participantIds.size > 0) {
-        const idFilter = Array.from(participantIds)
-          .map((id) => `id = "${id}"`)
-          .join(' || ')
-        parts = await pb.collection('participants').getFullList({
-          filter: idFilter,
-          expand: 'educador_id,program_id',
-          sort: 'name',
+
+      if (isClient) {
+        if (currentClientParticipant) {
+          parts = [currentClientParticipant]
+        } else if (user) {
+          const res = await pb.collection('participants').getList(1, 1, {
+            filter: `user_id = "${user.id}" || (email != "" && email = "${user.email}")`,
+            expand: 'program_id,educador_id',
+          })
+          if (res.items.length > 0) {
+            parts = res.items
+            setCurrentClientParticipant(res.items[0])
+          }
+        }
+      } else {
+        // Educador / Admin: Buscar todos os participantes vinculados ao programa
+        const [ppMatches, legacyParts] = await Promise.all([
+          pb
+            .collection('participant_programs')
+            .getFullList({
+              filter: `program_id = "${selectedProgram}"`,
+            })
+            .catch(() => []),
+          pb.collection('participants').getFullList({
+            filter: `program_id = "${selectedProgram}"`,
+            expand: 'educador_id,program_id',
+            sort: 'name',
+          }),
+        ])
+
+        const participantIds = new Set<string>()
+        legacyParts.forEach((p) => participantIds.add(p.id))
+        ppMatches.forEach((pp) => {
+          if (pp.participant_id) participantIds.add(pp.participant_id)
         })
+
+        if (participantIds.size > 0) {
+          const idFilter = Array.from(participantIds)
+            .map((id) => `id = "${id}"`)
+            .join(' || ')
+          parts = await pb.collection('participants').getFullList({
+            filter: idFilter,
+            expand: 'educador_id,program_id',
+            sort: 'name',
+          })
+        }
       }
 
       // Buscar conversas e descobertas de todos os participantes do programa
@@ -292,7 +344,7 @@ export default function History() {
 
   useEffect(() => {
     loadData()
-  }, [selectedProgram])
+  }, [selectedProgram, currentClientParticipant?.id])
 
   useRealtime('conversations', () => loadData(), !!selectedProgram)
   useRealtime('discoveries', () => loadData(), !!selectedProgram)
@@ -345,58 +397,166 @@ export default function History() {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-serif font-bold text-primary mb-1">História</h1>
+          <div className="flex items-center gap-2">
+            <h1 className="text-3xl font-serif font-bold text-primary mb-1">História</h1>
+            {isClient && (
+              <Badge variant="outline" className="text-xs bg-stone-100 text-stone-700">
+                Minha História
+              </Badge>
+            )}
+          </div>
           <p className="text-muted-foreground text-sm sm:text-base">
-            Evolução cronológica detalhada por participante e diário de conversas do programa.
+            {isClient
+              ? 'Sua evolução cronológica detalhada, 3Rs consolidados por mês e diário de conversas.'
+              : 'Evolução cronológica detalhada por participante e diário de conversas do programa.'}
           </p>
         </div>
+
+        {isClient && (
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" asChild>
+              <Link to="/jornada" className="text-xs">
+                <Compass className="w-3.5 h-3.5 mr-1" /> Minha Jornada
+              </Link>
+            </Button>
+          </div>
+        )}
       </div>
 
-      {/* Program Selector Card */}
-      <Card className="border-stone-200 shadow-sm bg-white">
-        <CardContent className="pt-6">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-            <div className="space-y-2 w-full md:max-w-md">
-              <label className="text-sm font-semibold text-stone-800 flex items-center gap-1.5">
-                <span>Selecionar Programa</span>
-                <span className="text-xs font-normal text-muted-foreground">
-                  (Acesso global a todos os programas)
-                </span>
-              </label>
-              <Select value={selectedProgram} onValueChange={setSelectedProgram}>
-                <SelectTrigger className="w-full bg-white font-medium">
-                  <SelectValue placeholder="Escolha um programa..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {programs.map((p) => (
-                    <SelectItem key={p.id} value={p.id}>
-                      <ProgramName name={p.name} />
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+      {/* Program Selector Card (para educadores/admin) ou Banner de contexto (para cliente) */}
+      {!isClient ? (
+        <Card className="border-stone-200 shadow-sm bg-white">
+          <CardContent className="pt-6">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+              <div className="space-y-2 w-full md:max-w-md">
+                <label className="text-sm font-semibold text-stone-800 flex items-center gap-1.5">
+                  <span>Selecionar Programa</span>
+                  <span className="text-xs font-normal text-muted-foreground">
+                    (Acesso global a todos os programas)
+                  </span>
+                </label>
+                <Select value={selectedProgram} onValueChange={setSelectedProgram}>
+                  <SelectTrigger className="w-full bg-white font-medium">
+                    <SelectValue placeholder="Escolha um programa..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {programs.map((p) => (
+                      <SelectItem key={p.id} value={p.id}>
+                        <ProgramName name={p.name} />
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {selectedProgram && participants.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 w-full md:w-auto justify-between md:justify-end">
+                  <div className="relative flex-1 md:w-56">
+                    <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                    <input
+                      type="text"
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      placeholder="Filtrar participante..."
+                      className="w-full pl-8 pr-3 py-1.5 text-xs bg-stone-50 border border-stone-200 rounded-md focus:outline-none focus:ring-1 focus:ring-primary focus:bg-white"
+                    />
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={expandAll}
+                      className="text-xs h-8 px-2.5"
+                    >
+                      Expandir Todos
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={collapseAll}
+                      className="text-xs h-8 px-2.5 text-stone-600"
+                    >
+                      Recolher
+                    </Button>
+                  </div>
+                </div>
+              )}
             </div>
 
-            {selectedProgram && participants.length > 0 && (
-              <div className="flex flex-wrap items-center gap-2 w-full md:w-auto justify-between md:justify-end">
-                <div className="relative flex-1 md:w-56">
-                  <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                  <input
-                    type="text"
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    placeholder="Filtrar participante..."
-                    className="w-full pl-8 pr-3 py-1.5 text-xs bg-stone-50 border border-stone-200 rounded-md focus:outline-none focus:ring-1 focus:ring-primary focus:bg-white"
-                  />
+            {/* Program Quick Summary Bar */}
+            {selectedProgram && currentProgramObj && (
+              <div className="mt-4 pt-4 border-t border-stone-100 flex flex-wrap items-center justify-between gap-3 text-xs text-stone-600">
+                <div className="flex items-center gap-2">
+                  <span className="font-semibold text-stone-700">Programa atual:</span>
+                  <ProgramName name={currentProgramObj.name} className="text-sm" />
+                  {isAltaPotenciaSelected && (
+                    <Badge
+                      variant="outline"
+                      className="text-[10px] bg-metanoia-green-50 text-metanoia-green-800 border-metanoia-green-300"
+                    >
+                      Velocímetro Ativo
+                    </Badge>
+                  )}
                 </div>
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-4">
+                  <span>
+                    <strong>{participants.length}</strong>{' '}
+                    {participants.length === 1 ? 'participante' : 'participantes'}
+                  </span>
+                  <span>•</span>
+                  <span>
+                    <strong>{totalConversationsInProgram}</strong>{' '}
+                    {totalConversationsInProgram === 1
+                      ? 'conversa registrada'
+                      : 'conversas registradas'}
+                  </span>
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      ) : (
+        currentClientParticipant && (
+          <Card className="border-stone-200 shadow-sm bg-white">
+            <CardContent className="p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm">
+              <div className="flex items-center gap-3">
+                <ParticipantAvatar
+                  name={currentClientParticipant.name}
+                  avatarUrl={
+                    currentClientParticipant.avatar
+                      ? pb.files.getUrl(currentClientParticipant, currentClientParticipant.avatar)
+                      : null
+                  }
+                  size="sm"
+                />
+                <div>
+                  <h3 className="font-serif font-bold text-stone-900 text-base">
+                    {currentClientParticipant.name}
+                  </h3>
+                  <div className="flex items-center gap-2 text-stone-500 text-xs">
+                    {currentClientParticipant.role && <span>{currentClientParticipant.role}</span>}
+                    {currentClientParticipant.company && (
+                      <>
+                        <span>•</span>
+                        <span>{currentClientParticipant.company}</span>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                {currentClientParticipant.expand?.program_id?.name && (
+                  <ProgramBadge name={currentClientParticipant.expand.program_id.name} />
+                )}
+                <div className="flex items-center gap-1.5 ml-2">
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={expandAll}
                     className="text-xs h-8 px-2.5"
                   >
-                    Expandir Todos
+                    Expandir
                   </Button>
                   <Button
                     variant="ghost"
@@ -408,43 +568,12 @@ export default function History() {
                   </Button>
                 </div>
               </div>
-            )}
-          </div>
+            </CardContent>
+          </Card>
+        )
+      )}
 
-          {/* Program Quick Summary Bar */}
-          {selectedProgram && currentProgramObj && (
-            <div className="mt-4 pt-4 border-t border-stone-100 flex flex-wrap items-center justify-between gap-3 text-xs text-stone-600">
-              <div className="flex items-center gap-2">
-                <span className="font-semibold text-stone-700">Programa atual:</span>
-                <ProgramName name={currentProgramObj.name} className="text-sm" />
-                {isAltaPotenciaSelected && (
-                  <Badge
-                    variant="outline"
-                    className="text-[10px] bg-metanoia-green-50 text-metanoia-green-800 border-metanoia-green-300"
-                  >
-                    Velocímetro Ativo
-                  </Badge>
-                )}
-              </div>
-              <div className="flex items-center gap-4">
-                <span>
-                  <strong>{participants.length}</strong>{' '}
-                  {participants.length === 1 ? 'participante' : 'participantes'}
-                </span>
-                <span>•</span>
-                <span>
-                  <strong>{totalConversationsInProgram}</strong>{' '}
-                  {totalConversationsInProgram === 1
-                    ? 'conversa registrada'
-                    : 'conversas registradas'}
-                </span>
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {!selectedProgram && (
+      {!isClient && !selectedProgram && (
         <div className="text-center py-16 text-muted-foreground bg-stone-50 border rounded-lg border-dashed">
           <BookOpen className="w-12 h-12 mx-auto mb-3 opacity-20" />
           <p>Selecione um programa para visualizar o histórico detalhado dos participantes.</p>
@@ -454,25 +583,28 @@ export default function History() {
       {loading && (
         <div className="flex flex-col items-center justify-center py-20 text-muted-foreground">
           <Loader2 className="w-8 h-8 animate-spin text-primary mb-2" />
-          <p className="text-sm">Carregando histórico do programa e conversas...</p>
+          <p className="text-sm">Carregando histórico e conversas...</p>
         </div>
       )}
 
-      {!loading && selectedProgram && participants.length === 0 && (
+      {!loading && (selectedProgram || isClient) && participants.length === 0 && (
         <div className="text-center py-16 text-muted-foreground bg-stone-50 border rounded-lg border-dashed">
           <User className="w-10 h-10 mx-auto mb-2 text-stone-300" />
           <p className="font-medium text-stone-700">
-            Nenhum participante encontrado neste programa.
+            {isClient
+              ? 'Nenhum registro de conversa encontrado para o seu perfil.'
+              : 'Nenhum participante encontrado neste programa.'}
           </p>
           <p className="text-xs text-muted-foreground mt-1">
-            Os participantes vinculados a este programa aparecerão aqui com sua linha do tempo
-            completa.
+            {isClient
+              ? 'Assim que os encontros forem registrados pelo educador, eles aparecerão aqui com a consolidação mensal dos 3Rs.'
+              : 'Os participantes vinculados a este programa aparecerão aqui com sua linha do tempo completa.'}
           </p>
         </div>
       )}
 
       {/* Seção 3Rs consolidados por mês - Posicionada ACIMA da linha do tempo detalhada existente */}
-      {selectedProgram && <Monthly3RSection months={monthly3R} loading={loading3R} />}
+      {(selectedProgram || isClient) && <Monthly3RSection months={monthly3R} loading={loading3R} />}
 
       {!loading &&
         selectedProgram &&

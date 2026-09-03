@@ -76,23 +76,36 @@ routerAdd(
       }
 
       // 2. Buscar conversas dos participantes encontrados
-      var convFilter = targetParticipantIds
-        .map(function (id) {
-          return 'participant_id = "' + id + '"'
-        })
-        .join(' || ')
-
+      // Dividir participantes em chunks para evitar filtros SQL excessivamente longos
       var conversations = []
-      try {
-        conversations = $app.findRecordsByFilter(
-          'conversations',
-          convFilter,
-          'date,created',
-          1000,
-          0,
-        )
-      } catch (cErr) {
-        conversations = []
+      var chunkSize = 50
+      for (var ci2 = 0; ci2 < targetParticipantIds.length; ci2 += chunkSize) {
+        var chunkIds = targetParticipantIds.slice(ci2, ci2 + chunkSize)
+        var convFilter = chunkIds
+          .map(function (id) {
+            return 'participant_id = "' + id + '"'
+          })
+          .join(' || ')
+
+        try {
+          var chunkConvs = $app.findRecordsByFilter(
+            'conversations',
+            convFilter,
+            'date,created',
+            1000,
+            0,
+          )
+          if (chunkConvs && chunkConvs.length > 0) {
+            for (var cci = 0; cci < chunkConvs.length; cci++) {
+              conversations.push(chunkConvs[cci])
+            }
+          }
+        } catch (cErr) {
+          console.log(
+            'Erro ao buscar conversas chunk: ' +
+              (cErr && cErr.message ? cErr.message : String(cErr)),
+          )
+        }
       }
 
       if (conversations.length === 0) {

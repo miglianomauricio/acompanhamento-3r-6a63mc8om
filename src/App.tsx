@@ -68,7 +68,18 @@ const App = () => (
             <Route path="conversas" element={<JourneyConversations />} />
             <Route path="aprofundar" element={<JourneyDeepen />} />
             <Route path="realizacoes" element={<JourneyRealizations />} />
+            <Route path="historia" element={<History />} />
           </Route>
+
+          {/* Rota direta /historia acessível para qualquer usuário autenticado (educador, admin ou cliente) */}
+          <Route
+            path="/historia"
+            element={
+              <ProtectedRoute>
+                <History />
+              </ProtectedRoute>
+            }
+          />
 
           {/* Painel do Educador / Administrador */}
           <Route
@@ -101,7 +112,6 @@ const App = () => (
             <Route path="/educators" element={<Navigate to="/educadores" replace />} />
             <Route path="/educators/new" element={<Navigate to="/educadores/new" replace />} />
             <Route path="/commitments" element={<Commitments />} />
-            <Route path="/historia" element={<History />} />
             <Route path="/usuarios" element={<UsersList />} />
             <Route path="/usuarios/new" element={<AddUser />} />
             <Route path="/usuarios/:id" element={<UserDetail />} />
