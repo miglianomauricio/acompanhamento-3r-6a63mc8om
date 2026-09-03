@@ -99,7 +99,11 @@ export default function ParticipantReport() {
     if (!id) return
     getParticipantReport(id)
       .then(setData)
-      .catch((err) => setError(err?.message || 'Erro ao gerar relatório'))
+      .catch((err) => {
+        const errorMsg =
+          err?.data?.error || err?.data?.message || err?.message || 'Erro ao gerar relatório'
+        setError(errorMsg)
+      })
       .finally(() => setLoading(false))
   }, [id])
 
@@ -113,6 +117,13 @@ export default function ParticipantReport() {
   }
 
   if (error) {
+    const isPermissionError =
+      error.toLowerCase().includes('permissão') ||
+      error.toLowerCase().includes('autorizad') ||
+      error.toLowerCase().includes('não autorizado') ||
+      error.toLowerCase().includes('403') ||
+      error.toLowerCase().includes('401')
+
     return (
       <div className="max-w-2xl mx-auto py-12 px-4">
         <Card className="border-red-200 bg-red-50/30 p-8 text-center space-y-4">
@@ -120,13 +131,35 @@ export default function ParticipantReport() {
             <ShieldAlert className="w-6 h-6" />
           </div>
           <div>
-            <h2 className="text-xl font-serif font-bold text-red-950">Acesso Não Autorizado</h2>
+            <h2 className="text-xl font-serif font-bold text-red-950">
+              {isPermissionError
+                ? 'Acesso Não Autorizado'
+                : 'Não foi possível carregar o relatório'}
+            </h2>
             <p className="text-stone-600 text-sm mt-2 max-w-md mx-auto">{error}</p>
           </div>
           <div className="pt-2 flex justify-center gap-3">
+            <Button
+              variant="default"
+              onClick={() => {
+                setError('')
+                setLoading(true)
+                if (id) {
+                  getParticipantReport(id)
+                    .then(setData)
+                    .catch((err) =>
+                      setError(err?.data?.error || err?.message || 'Erro ao gerar relatório'),
+                    )
+                    .finally(() => setLoading(false))
+                }
+              }}
+              className="bg-primary hover:bg-primary/90"
+            >
+              Tentar Novamente
+            </Button>
             <Button variant="outline" asChild>
-              <Link to="/participants">
-                <ArrowLeft className="w-4 h-4 mr-1.5" /> Lista de Clientes
+              <Link to="/usuarios">
+                <ArrowLeft className="w-4 h-4 mr-1.5" /> Nossas pessoas
               </Link>
             </Button>
           </div>
@@ -138,10 +171,13 @@ export default function ParticipantReport() {
   if (!data) return null
 
   const p = data.participant
+  const conversations = data.conversations || []
+  const commitments = data.commitments || []
+  const discoveries = data.discoveries || []
 
   let periodRange = 'Jornada em andamento'
-  if (data.conversations && data.conversations.length > 0) {
-    const validDateConvs = data.conversations
+  if (conversations.length > 0) {
+    const validDateConvs = conversations
       .filter((c) => c.date)
       .map((c) => new Date(c.date).getTime())
       .sort((a, b) => a - b)
@@ -158,21 +194,18 @@ export default function ParticipantReport() {
   const generationDate = format(new Date(), 'dd/MM/yyyy')
 
   let avatarUrl: string | null = null
-  if (p.avatar_url) {
+  if (p?.avatar_url) {
     avatarUrl = pb.baseUrl ? `${pb.baseUrl}${p.avatar_url}` : p.avatar_url
-  } else if (p.avatar) {
+  } else if (p?.avatar) {
     avatarUrl = `/api/files/participants/${p.id}/${p.avatar}`
   }
 
   const indicators = data.indicators || {
-    conversations_count: data.conversations.length,
-    discoveries_count: data.discoveries?.length || 0,
-    active_commitments_count: data.commitments.filter((c) => c.status !== 'realizado').length,
-    total_commitments_count: data.commitments.length,
-    evidences_count:
-      data.discoveries?.filter((d) => Boolean(d.attachment)).length ||
-      data.discoveries?.length ||
-      0,
+    conversations_count: conversations.length,
+    discoveries_count: discoveries.length,
+    active_commitments_count: commitments.filter((c) => c.status !== 'realizado').length,
+    total_commitments_count: commitments.length,
+    evidences_count: discoveries.filter((d) => Boolean(d.attachment)).length || discoveries.length,
     journey_average_score: null,
   }
 
@@ -228,7 +261,7 @@ export default function ParticipantReport() {
             avatarUrl={avatarUrl}
             periodRange={periodRange}
             generationDate={generationDate}
-            completedConversationsCount={data.conversations.length}
+            completedConversationsCount={conversations.length}
           />
         </div>
       )}
@@ -716,7 +749,7 @@ export default function ParticipantReport() {
         {/* ========================================================================= */}
         {/* D. COMPROMISSOS DA JORNADA                                                */}
         {/* ========================================================================= */}
-        {data.commitments && data.commitments.length > 0 && (
+        {commitments.length > 0 && (
           <div className="pt-8 border-t border-stone-200 space-y-4 break-inside-avoid">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -726,13 +759,13 @@ export default function ParticipantReport() {
                 </h3>
               </div>
               <span className="text-xs text-stone-500 font-mono">
-                {data.commitments.filter((c) => c.status === 'realizado').length} concluído(s) de{' '}
-                {data.commitments.length}
+                {commitments.filter((c) => c.status === 'realizado').length} concluído(s) de{' '}
+                {commitments.length}
               </span>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {data.commitments.map((c) => {
+              {commitments.map((c) => {
                 const isCompleted = c.status === 'realizado'
                 return (
                   <div

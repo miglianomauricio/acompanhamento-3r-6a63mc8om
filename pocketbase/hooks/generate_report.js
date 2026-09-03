@@ -5,7 +5,7 @@ routerAdd(
     const id = e.request.pathValue('id')
     const auth = e.auth
     const userId = auth ? auth.id : ''
-    if (!userId) return e.unauthorizedError('auth required')
+    if (!userId) return e.json(401, { error: 'auth required' })
 
     const userRole = auth.getString('role')
 
@@ -46,24 +46,42 @@ routerAdd(
       }
 
       if (!participant) {
-        return e.notFoundError('Participante não encontrado')
+        return e.json(404, { error: 'Participante não encontrado' })
       }
 
       var participantRecordId = participant.id
 
+      // Verificação de autorização legítima:
+      // Se for participante, só pode acessar seu próprio relatório (por user_id ou por email)
+      // Se for educador ou admin, pode acessar
       if (userRole === 'participante') {
-        if (
-          participant.getString('user_id') !== userId &&
-          participant.getString('email') !== auth.getString('email')
-        ) {
-          return e.forbiddenError('Você não tem permissão para visualizar este relatório.')
+        var partUserId = participant.getString('user_id')
+        var partEmail = participant.getString('email')
+        var authEmail = auth.getString('email')
+        var isOwnUser =
+          (partUserId && partUserId === userId) ||
+          (partEmail && authEmail && partEmail.toLowerCase() === authEmail.toLowerCase())
+        if (!isOwnUser) {
+          return e.json(403, { error: 'Você não tem permissão para visualizar este relatório.' })
         }
       }
 
-      $app.expandRecord(participant, ['program_id', 'educador_id'])
+      // Buscar program e educador de forma segura e direta via findRecordById
+      var program = null
+      var progId = participant.getString('program_id')
+      if (progId) {
+        try {
+          program = $app.findRecordById('programs', progId)
+        } catch (_) {}
+      }
 
-      const program = participant.expanded('program_id')
-      const educador = participant.expanded('educador_id')
+      var educador = null
+      var eduId = participant.getString('educador_id')
+      if (eduId) {
+        try {
+          educador = $app.findRecordById('users', eduId)
+        } catch (_) {}
+      }
 
       // Buscar todos os programas vinculados via participant_programs
       var programNames = []
@@ -76,10 +94,17 @@ routerAdd(
           0,
         )
         for (var pIdx = 0; pIdx < pps.length; pIdx++) {
-          $app.expandRecord(pps[pIdx], ['program_id'])
-          var expProg = pps[pIdx].expanded('program_id')
-          if (expProg) {
-            programNames.push(expProg.getString('name'))
+          var ppProgId = pps[pIdx].getString('program_id')
+          if (ppProgId) {
+            try {
+              var progRec = $app.findRecordById('programs', ppProgId)
+              if (progRec) {
+                var pName = progRec.getString('name')
+                if (pName && programNames.indexOf(pName) === -1) {
+                  programNames.push(pName)
+                }
+              }
+            } catch (_) {}
           }
         }
       } catch (_) {}
@@ -636,7 +661,10 @@ routerAdd(
         indicators: indicators,
       })
     } catch (err) {
-      return e.json(500, { error: 'Falha ao gerar relatorio: ' + err.message })
+      console.log('ERRO REPORT HOOK: ' + (err && err.message ? err.message : String(err)))
+      return e.json(500, {
+        error: 'Falha ao gerar relatorio: ' + (err && err.message ? err.message : String(err)),
+      })
     }
   },
   $apis.requireAuth(),

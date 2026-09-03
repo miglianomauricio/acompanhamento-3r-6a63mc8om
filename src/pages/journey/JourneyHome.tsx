@@ -23,6 +23,7 @@ import {
   Compass,
   Loader2,
   HelpCircle,
+  BookOpen,
 } from 'lucide-react'
 import { format } from 'date-fns'
 
@@ -100,9 +101,21 @@ export default function JourneyHome() {
             <span>Espaço Pessoal do Participante</span>
           </div>
 
-          <h1 className="text-2xl sm:text-4xl font-serif font-bold tracking-tight text-stone-50">
-            Olá, {participant.name.split(' ')[0]}
-          </h1>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <h1 className="text-2xl sm:text-4xl font-serif font-bold tracking-tight text-stone-50">
+              Olá, {participant.name.split(' ')[0]}
+            </h1>
+            <Button
+              variant="outline"
+              size="sm"
+              asChild
+              className="bg-white/10 hover:bg-white/20 text-white border-white/20 shadow-xs self-start sm:self-auto text-xs"
+            >
+              <Link to={`/participants/${participant.id}/relatorio`}>
+                <BookOpen className="w-4 h-4 mr-1.5" /> Ver Relatório da Jornada
+              </Link>
+            </Button>
+          </div>
 
           <p className="text-stone-300 text-sm sm:text-base leading-relaxed">
             Este é o seu espaço para revisitar reflexões, acompanhar compromissos e dar continuidade

@@ -10,6 +10,7 @@ import {
   MessageSquare,
   Sparkles,
   Trophy,
+  BookOpen,
   LogOut,
   ChevronRight,
   Menu,
@@ -48,6 +49,15 @@ export default function JourneyLayout() {
     { label: 'Minhas Conversas', path: '/jornada/conversas', icon: MessageSquare },
     { label: 'Para Aprofundar', path: '/jornada/aprofundar', icon: Sparkles },
     { label: 'Minhas Realizações', path: '/jornada/realizacoes', icon: Trophy },
+    ...(participant?.id
+      ? [
+          {
+            label: 'Relatório da Jornada',
+            path: `/participants/${participant.id}/relatorio`,
+            icon: BookOpen,
+          },
+        ]
+      : []),
   ]
 
   const isEducator = user?.role === 'admin' || user?.role === 'educador'
