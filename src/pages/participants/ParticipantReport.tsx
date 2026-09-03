@@ -230,7 +230,12 @@ export default function ParticipantReport() {
     journey_average_score: null,
   }
 
-  const months: ReportMonth[] = data.months || []
+  // Garantir que apenas meses com registros reais (conversas ou descobertas/evidências) sejam exibidos
+  const months: ReportMonth[] = (data.months || []).filter(
+    (m) =>
+      (m.conversations_count && m.conversations_count > 0) ||
+      (m.evidences && m.evidences.length > 0),
+  )
 
   return (
     <div className="max-w-6xl mx-auto space-y-6 pb-20 print:p-0 print:m-0 print:space-y-6 print:max-w-none bg-stone-50/40 min-h-screen">

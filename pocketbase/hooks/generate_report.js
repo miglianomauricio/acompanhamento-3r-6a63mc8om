@@ -319,50 +319,58 @@ routerAdd(
         // Montar prompt para IA consolidar por mês
         var promptLines = []
         promptLines.push(
-          'Você é o especialista de consolidação da metodologia Metanoia (Educação para Realizações & Resultados • Metodologia Prosa & 3R).',
+          'Você é o auditor e sintetizador sênior da metodologia Metanoia (Educação para Realizações & Resultados • Metodologia Prosa & 3R).',
         )
         promptLines.push(
-          'Analise os registros mensais da jornada de desenvolvimento do participante: ' +
+          'Analise ESTRITAMENTE os registros mensais documentados do participante: ' +
             participantData.name +
             ' (Empresa: ' +
-            participantData.company +
+            (participantData.company || 'N/A') +
             ', Cargo: ' +
-            participantData.role +
+            (participantData.role || 'N/A') +
             ', Programa: ' +
-            participantData.program_name +
+            (participantData.program_name || 'N/A') +
             ').',
         )
         promptLines.push('')
-        promptLines.push('INSTRUÇÕES RIGOROSAS:')
+        promptLines.push('REGRA DE OURO CONTRA ALUCINAÇÃO (TOLERÂNCIA ZERO):')
         promptLines.push(
-          '1. Para CADA mês listado abaixo, gere uma síntese consolidada estruturada no formato JSON exato.',
+          'É TOTALMENTE PROIBIDO inventar, extrapolar, supor ou deduzir fatos, decisões, números, métricas, projetos ou ações que não estejam explicitamente documentados no texto dos registros daquele mês.',
         )
         promptLines.push(
-          '2. Elimine repetições, preservando fatos, decisões, aprendizados práticos e evolução.',
+          'Se um card/pilar não foi explicitamente abordado nas conversas ou descobertas daquele mês, NUNCA crie texto genérico, NUNCA adivinhe o que a pessoa fez. Retorne EXATAMENTE "Não identificado neste período.".',
+        )
+        promptLines.push('')
+        promptLines.push('INSTRUÇÕES ESPECÍFICAS:')
+        promptLines.push(
+          '1. Gere um objeto JSON consolidado APENAS para os meses fornecidos abaixo.',
         )
         promptLines.push(
-          '3. Quando um mesmo assunto aparecer em conversas ou descobertas de um mesmo mês, consolide numa única ideia mostrando a evolução.',
+          '2. "frase_sintese": 1 a 2 frases concisas resumindo estritamente o que foi conversado/registrado no mês. Se os registros forem muito breves ou escassos, faça uma frase direta e literal (ex: "Encontro focado no alinhamento de..."). NUNCA crie declarações grandiosas não fundamentadas.',
         )
         promptLines.push(
-          '4. Incorpore explicitamente as DESCOBERTAS e EVIDÊNCIAS do mês (histórico pessoal, desafios, empresa, valores e evidências em anexo/imagem registradas) na consolidação: elas enriquecem os pilares de Revelação (autoconsciência e contexto), Significado (valores e escolhas), Experimentação (práticas frente aos desafios) e Incorporação/3R (realizações, resultados gerados e região de lucro).',
+          '3. "revelacao": sintetize a autoconsciência/percepções expressas pelo participante nos registros. Se não houver nada expresso nos registros do mês sobre autoconsciência ou contexto pessoal, use EXATAMENTE "Não identificado neste período.".',
         )
         promptLines.push(
-          '5. NUNCA invente informações ou dados que não estejam expressos nos registros (conversas ou descobertas).',
+          '4. "significado": sintetize escolhas, valores ou diretrizes expressas nos registros do mês. Se não houver registro sobre escolhas/valores, use EXATAMENTE "Não identificado neste período.".',
         )
         promptLines.push(
-          '6. Se um campo não tiver informação suficiente nos registros do mês, retorne EXATAMENTE o texto "Não identificado neste período." (sem variações).',
+          '5. "experimentacao": sintetize práticas, testes, ações de liderança ou aplicações práticas realmente relatadas nos registros do mês. Se não houver ações relatadas, use EXATAMENTE "Não identificado neste período.".',
         )
         promptLines.push(
-          '7. "frase_sintese": 1 a 2 frases concisas e marcantes sintetizando o foco e o tom do mês.',
+          '6. "incorporacao": sintetize impacto cultural, mudanças consolidadas ou hábitos estabelecidos nos registros do mês. Se não houver impacto registrado, use EXATAMENTE "Não identificado neste período.".',
         )
         promptLines.push(
-          '8. "revelacao", "significado", "experimentacao", "incorporacao": parágrafos curtos de 2 a 3 linhas cada.',
+          '7. "realizacoes": ARRAY DE STRINGS contendo APENAS realizações concretas que constam no texto dos registros do mês (máx 3 a 4 bullets curtos). Se não houver realizações concretas registradas, retorne EXATAMENTE ["Não identificado neste período."]. NUNCA invente itens.',
         )
         promptLines.push(
-          '9. "realizacoes" e "resultados": DEVE SER um ARRAY DE STRINGS (JSON Array) contendo de 3 a 5 bullets curtos e objetivos por card. Se não houver itens suficientes, retorne os itens existentes ou ["Não identificado neste período."].',
+          '8. "resultados": ARRAY DE STRINGS contendo APENAS métricas, números, feedback de terceiros ou resultados de negócio que constam explicitamente no texto dos registros do mês. Se não houver resultados explicitados no registro, retorne EXATAMENTE ["Não identificado neste período."]. NUNCA crie resultados fictícios.',
         )
         promptLines.push(
-          '10. "regiao_de_lucro": DEVE SER um ARRAY DE STRINGS (JSON Array) contendo de 1 a 3 itens curtos, ou ["Não identificado neste período."].',
+          '9. "regiao_de_lucro": ARRAY DE STRINGS contendo APENAS oportunidades ou definições de região de lucro registradas no mês. Se não houver nada registrado a respeito, retorne EXATAMENTE ["Não identificado neste período."].',
+        )
+        promptLines.push(
+          '10. Utilize as Descobertas e Evidências do mês apenas se elas contiverem texto ou informações concretas (como desafios, empresa ou anexo visual comprovado).',
         )
         promptLines.push('')
         promptLines.push(
@@ -376,8 +384,8 @@ routerAdd(
         promptLines.push('    "significado": "...",')
         promptLines.push('    "experimentacao": "...",')
         promptLines.push('    "incorporacao": "...",')
-        promptLines.push('    "realizacoes": ["Item 1", "Item 2", "Item 3"],')
-        promptLines.push('    "resultados": ["Item 1", "Item 2", "Item 3"],')
+        promptLines.push('    "realizacoes": ["Item 1"],')
+        promptLines.push('    "resultados": ["Item 1"],')
         promptLines.push('    "regiao_de_lucro": ["Item 1"]')
         promptLines.push('  }')
         promptLines.push(']')
@@ -564,206 +572,222 @@ routerAdd(
         var resultadosList = []
         var regiaoLucroList = []
 
+        // 1. Extrair estritamente dados reais dos registros brutos do mês para conferência factual
+        var realRevParts = []
+        var realSigParts = []
+        var realExpParts = []
+        var realIncParts = []
+        var realRzParts = []
+        var realResParts = []
+        var realRlParts = []
+        var realSynthParts = []
+
+        for (var cidx = 0; cidx < convsInMonth.length; cidx++) {
+          var cItem = convsInMonth[cidx]
+          if (cItem.synthesis && cItem.synthesis.trim()) realSynthParts.push(cItem.synthesis.trim())
+          if (cItem.consciencia && cItem.consciencia.trim())
+            realRevParts.push(cItem.consciencia.trim())
+          if (cItem.escolha && cItem.escolha.trim()) realSigParts.push(cItem.escolha.trim())
+          if (cItem.realizacao && cItem.realizacao.trim())
+            realExpParts.push(cItem.realizacao.trim())
+          if (cItem.impacto && cItem.impacto.trim()) realIncParts.push(cItem.impacto.trim())
+          if (cItem.realizacoes && cItem.realizacoes.trim()) {
+            var rzLines = cItem.realizacoes.split('\n')
+            for (var rli = 0; rli < rzLines.length; rli++) {
+              var rzCl = rzLines[rli].replace(/^[-*•]\s*/, '').trim()
+              if (rzCl) realRzParts.push(rzCl)
+            }
+          }
+          if (cItem.resultados && cItem.resultados.trim()) {
+            var resLines = cItem.resultados.split('\n')
+            for (var reli = 0; reli < resLines.length; reli++) {
+              var resCl = resLines[reli].replace(/^[-*•]\s*/, '').trim()
+              if (resCl) realResParts.push(resCl)
+            }
+          }
+          if (cItem.regiao_de_lucro && cItem.regiao_de_lucro.trim()) {
+            var rlLines = cItem.regiao_de_lucro.split('\n')
+            for (var rli2 = 0; rli2 < rlLines.length; rli2++) {
+              var rlCl = rlLines[rli2].replace(/^[-*•]\s*/, '').trim()
+              if (rlCl) realRlParts.push(rlCl)
+            }
+          }
+        }
+
+        for (var edx = 0; edx < monthEvidences.length; edx++) {
+          var evItem = monthEvidences[edx]
+          if (evItem.personal_history && evItem.personal_history.trim()) {
+            realRevParts.push(evItem.personal_history.trim())
+          }
+          if (evItem.personal_challenge && evItem.personal_challenge.trim()) {
+            realRevParts.push('Desafio pessoal: ' + evItem.personal_challenge.trim())
+          }
+          if (evItem.indispensable && evItem.indispensable.trim()) {
+            realSigParts.push('Valores indispensáveis: ' + evItem.indispensable.trim())
+          }
+          if (evItem.desires && evItem.desires.trim()) {
+            realSigParts.push('Desejos e aspirações: ' + evItem.desires.trim())
+          }
+          if (evItem.company_challenge && evItem.company_challenge.trim()) {
+            realSigParts.push('Desafio do negócio: ' + evItem.company_challenge.trim())
+          }
+        }
+
         if (aiMonth) {
-          fraseSintese = aiMonth.frase_sintese || ''
-          revelacao = aiMonth.revelacao || 'Não identificado neste período.'
-          significado = aiMonth.significado || 'Não identificado neste período.'
-          experimentacao = aiMonth.experimentacao || 'Não identificado neste período.'
-          incorporacao = aiMonth.incorporacao || 'Não identificado neste período.'
+          fraseSintese = (aiMonth.frase_sintese || '').trim()
+
+          // Validação anti-alucinação: se não há base real nos registros, força "Não identificado neste período."
+          if (realRevParts.length > 0) {
+            revelacao = (aiMonth.revelacao || '').trim() || realRevParts.join(' ')
+          } else {
+            revelacao = 'Não identificado neste período.'
+          }
+
+          if (realSigParts.length > 0) {
+            significado = (aiMonth.significado || '').trim() || realSigParts.join(' ')
+          } else {
+            significado = 'Não identificado neste período.'
+          }
+
+          if (realExpParts.length > 0) {
+            experimentacao = (aiMonth.experimentacao || '').trim() || realExpParts.join(' ')
+          } else {
+            experimentacao = 'Não identificado neste período.'
+          }
+
+          if (realIncParts.length > 0) {
+            incorporacao = (aiMonth.incorporacao || '').trim() || realIncParts.join(' ')
+          } else {
+            incorporacao = 'Não identificado neste período.'
+          }
 
           // Normalizar realizacoes (array de strings)
-          if (Array.isArray(aiMonth.realizacoes)) {
-            realizacoesList = aiMonth.realizacoes
-          } else if (typeof aiMonth.realizacoes === 'string' && aiMonth.realizacoes.trim()) {
-            realizacoesList = aiMonth.realizacoes
-              .split('\n')
-              .map(function (s) {
-                return s.replace(/^[-*•]\s*/, '').trim()
-              })
-              .filter(function (s) {
-                return s.length > 0
-              })
+          if (realRzParts.length > 0) {
+            if (Array.isArray(aiMonth.realizacoes)) {
+              realizacoesList = aiMonth.realizacoes
+                .map(function (s) {
+                  return typeof s === 'string' ? s.trim() : ''
+                })
+                .filter(function (s) {
+                  return s.length > 0 && s !== 'Não identificado neste período.'
+                })
+            } else if (typeof aiMonth.realizacoes === 'string' && aiMonth.realizacoes.trim()) {
+              realizacoesList = aiMonth.realizacoes
+                .split('\n')
+                .map(function (s) {
+                  return s.replace(/^[-*•]\s*/, '').trim()
+                })
+                .filter(function (s) {
+                  return s.length > 0 && s !== 'Não identificado neste período.'
+                })
+            }
+            if (realizacoesList.length === 0) {
+              realizacoesList = realRzParts
+            }
+          } else {
+            realizacoesList = ['Não identificado neste período.']
           }
 
           // Normalizar resultados (array de strings)
-          if (Array.isArray(aiMonth.resultados)) {
-            resultadosList = aiMonth.resultados
-          } else if (typeof aiMonth.resultados === 'string' && aiMonth.resultados.trim()) {
-            resultadosList = aiMonth.resultados
-              .split('\n')
-              .map(function (s) {
-                return s.replace(/^[-*•]\s*/, '').trim()
-              })
-              .filter(function (s) {
-                return s.length > 0
-              })
+          if (realResParts.length > 0) {
+            if (Array.isArray(aiMonth.resultados)) {
+              resultadosList = aiMonth.resultados
+                .map(function (s) {
+                  return typeof s === 'string' ? s.trim() : ''
+                })
+                .filter(function (s) {
+                  return s.length > 0 && s !== 'Não identificado neste período.'
+                })
+            } else if (typeof aiMonth.resultados === 'string' && aiMonth.resultados.trim()) {
+              resultadosList = aiMonth.resultados
+                .split('\n')
+                .map(function (s) {
+                  return s.replace(/^[-*•]\s*/, '').trim()
+                })
+                .filter(function (s) {
+                  return s.length > 0 && s !== 'Não identificado neste período.'
+                })
+            }
+            if (resultadosList.length === 0) {
+              resultadosList = realResParts
+            }
+          } else {
+            resultadosList = ['Não identificado neste período.']
           }
 
           // Normalizar regiao_de_lucro (array de strings)
-          if (Array.isArray(aiMonth.regiao_de_lucro)) {
-            regiaoLucroList = aiMonth.regiao_de_lucro
-          } else if (
-            typeof aiMonth.regiao_de_lucro === 'string' &&
-            aiMonth.regiao_de_lucro.trim()
-          ) {
-            regiaoLucroList = aiMonth.regiao_de_lucro
-              .split('\n')
-              .map(function (s) {
-                return s.replace(/^[-*•]\s*/, '').trim()
-              })
-              .filter(function (s) {
-                return s.length > 0
-              })
+          if (realRlParts.length > 0) {
+            if (Array.isArray(aiMonth.regiao_de_lucro)) {
+              regiaoLucroList = aiMonth.regiao_de_lucro
+                .map(function (s) {
+                  return typeof s === 'string' ? s.trim() : ''
+                })
+                .filter(function (s) {
+                  return s.length > 0 && s !== 'Não identificado neste período.'
+                })
+            } else if (
+              typeof aiMonth.regiao_de_lucro === 'string' &&
+              aiMonth.regiao_de_lucro.trim()
+            ) {
+              regiaoLucroList = aiMonth.regiao_de_lucro
+                .split('\n')
+                .map(function (s) {
+                  return s.replace(/^[-*•]\s*/, '').trim()
+                })
+                .filter(function (s) {
+                  return s.length > 0 && s !== 'Não identificado neste período.'
+                })
+            }
+            if (regiaoLucroList.length === 0) {
+              regiaoLucroList = realRlParts
+            }
+          } else {
+            regiaoLucroList = ['Não identificado neste período.']
           }
         }
 
-        // Fallback robusto se a IA falhou ou retornou vazio (incorpora conversas E descobertas)
+        // Fallback robusto e puramente factual caso a IA não tenha rodado
         if (!fraseSintese) {
-          var synthParts = []
-          for (var sp = 0; sp < convsInMonth.length; sp++) {
-            if (convsInMonth[sp].synthesis) {
-              synthParts.push(convsInMonth[sp].synthesis)
-            }
+          if (realSynthParts.length > 0) {
+            fraseSintese = realSynthParts.join(' ')
+          } else if (convsInMonth.length > 0) {
+            fraseSintese =
+              'Período com ' +
+              convsInMonth.length +
+              ' conversa(s) de desenvolvimento registrada(s).'
+          } else {
+            fraseSintese =
+              'Período com ' + monthEvidences.length + ' descoberta(s)/evidência(s) registrada(s).'
           }
-          if (synthParts.length === 0 && monthEvidences.length > 0) {
-            for (var sep = 0; sep < monthEvidences.length; sep++) {
-              var evItem = monthEvidences[sep]
-              var evText =
-                evItem.personal_history ||
-                evItem.company_challenge ||
-                evItem.personal_challenge ||
-                evItem.company_name ||
-                ''
-              if (evText) {
-                synthParts.push(evText.split('\n')[0].substring(0, 100))
-                break
-              }
-            }
-          }
-          fraseSintese =
-            synthParts.length > 0
-              ? synthParts.join(' ')
-              : convsInMonth.length > 0
-                ? 'Período com ' +
-                  convsInMonth.length +
-                  ' conversa(s) de desenvolvimento registrada(s).'
-                : 'Período com ' +
-                  monthEvidences.length +
-                  ' descoberta(s)/evidência(s) registrada(s).'
         }
 
-        if (!revelacao || revelacao === 'Não identificado neste período.') {
-          var revParts = []
-          for (var rp = 0; rp < convsInMonth.length; rp++) {
-            if (convsInMonth[rp].consciencia) revParts.push(convsInMonth[rp].consciencia)
-          }
-          // Adicionar autoconsciência e contexto das descobertas
-          for (var rpd = 0; rpd < monthEvidences.length; rpd++) {
-            var dRev = monthEvidences[rpd]
-            if (dRev.personal_history) revParts.push(dRev.personal_history)
-            if (dRev.personal_challenge)
-              revParts.push('Desafio pessoal identificado: ' + dRev.personal_challenge)
-          }
-          revelacao = revParts.length > 0 ? revParts.join(' ') : 'Não identificado neste período.'
+        if (!revelacao) {
+          revelacao =
+            realRevParts.length > 0 ? realRevParts.join(' ') : 'Não identificado neste período.'
         }
-
-        if (!significado || significado === 'Não identificado neste período.') {
-          var sigParts = []
-          for (var sg = 0; sg < convsInMonth.length; sg++) {
-            if (convsInMonth[sg].escolha) sigParts.push(convsInMonth[sg].escolha)
-          }
-          // Adicionar valores inegociáveis, desejos e empresa das descobertas
-          for (var sgd = 0; sgd < monthEvidences.length; sgd++) {
-            var dSig = monthEvidences[sgd]
-            if (dSig.indispensable) sigParts.push('Valores e indispensáveis: ' + dSig.indispensable)
-            if (dSig.desires) sigParts.push('Desejos e aspirações: ' + dSig.desires)
-            if (dSig.company_challenge)
-              sigParts.push('Desafio do negócio: ' + dSig.company_challenge)
-          }
-          significado = sigParts.length > 0 ? sigParts.join(' ') : 'Não identificado neste período.'
+        if (!significado) {
+          significado =
+            realSigParts.length > 0 ? realSigParts.join(' ') : 'Não identificado neste período.'
         }
-
-        if (!experimentacao || experimentacao === 'Não identificado neste período.') {
-          var expParts = []
-          for (var ep = 0; ep < convsInMonth.length; ep++) {
-            if (convsInMonth[ep].realizacao) expParts.push(convsInMonth[ep].realizacao)
-          }
-          // Adicionar ações registradas nas evidências com imagem/anexo
-          for (var epd = 0; epd < monthEvidences.length; epd++) {
-            var dExp = monthEvidences[epd]
-            if (dExp.attachment) {
-              var expName = dExp.company_name || dExp.attachment
-              expParts.push('Aplicação prática documentada com evidência: ' + expName)
-            }
-          }
+        if (!experimentacao) {
           experimentacao =
-            expParts.length > 0 ? expParts.join(' ') : 'Não identificado neste período.'
+            realExpParts.length > 0 ? realExpParts.join(' ') : 'Não identificado neste período.'
         }
-
-        if (!incorporacao || incorporacao === 'Não identificado neste período.') {
-          var incParts = []
-          for (var ip = 0; ip < convsInMonth.length; ip++) {
-            if (convsInMonth[ip].impacto) incParts.push(convsInMonth[ip].impacto)
-          }
-          for (var ipd = 0; ipd < monthEvidences.length; ipd++) {
-            var dInc = monthEvidences[ipd]
-            if (dInc.company_business) {
-              incParts.push('Impacto consolidado no contexto de ' + dInc.company_business)
-            }
-          }
+        if (!incorporacao) {
           incorporacao =
-            incParts.length > 0 ? incParts.join(' ') : 'Não identificado neste período.'
+            realIncParts.length > 0 ? realIncParts.join(' ') : 'Não identificado neste período.'
         }
-
         if (realizacoesList.length === 0) {
-          var rzParts = []
-          for (var rzi = 0; rzi < convsInMonth.length; rzi++) {
-            if (convsInMonth[rzi].realizacoes) {
-              var lines = convsInMonth[rzi].realizacoes.split('\n')
-              for (var li = 0; li < lines.length; li++) {
-                var cleaned = lines[li].replace(/^[-*•]\s*/, '').trim()
-                if (cleaned) rzParts.push(cleaned)
-              }
-            }
-          }
-          for (var rzd = 0; rzd < monthEvidences.length; rzd++) {
-            var dRz = monthEvidences[rzd]
-            if (dRz.attachment) {
-              var rzTitle = dRz.company_name || 'Evidência documentada'
-              rzParts.push(rzTitle + ' (registro de evidência em anexo)')
-            } else if (dRz.company_name) {
-              rzParts.push('Descoberta documentada: ' + dRz.company_name)
-            }
-          }
-          realizacoesList = rzParts.length > 0 ? rzParts : ['Não identificado neste período.']
+          realizacoesList =
+            realRzParts.length > 0 ? realRzParts : ['Não identificado neste período.']
         }
-
         if (resultadosList.length === 0) {
-          var resParts = []
-          for (var resi = 0; resi < convsInMonth.length; resi++) {
-            if (convsInMonth[resi].resultados) {
-              var rLines = convsInMonth[resi].resultados.split('\n')
-              for (var rli = 0; rli < rLines.length; rli++) {
-                var rCleaned = rLines[rli].replace(/^[-*•]\s*/, '').trim()
-                if (rCleaned) resParts.push(rCleaned)
-              }
-            }
-          }
-          resultadosList = resParts.length > 0 ? resParts : ['Não identificado neste período.']
+          resultadosList =
+            realResParts.length > 0 ? realResParts : ['Não identificado neste período.']
         }
-
         if (regiaoLucroList.length === 0) {
-          var rlParts = []
-          for (var rli2 = 0; rli2 < convsInMonth.length; rli2++) {
-            if (convsInMonth[rli2].regiao_de_lucro) {
-              var rlLines = convsInMonth[rli2].regiao_de_lucro.split('\n')
-              for (var rlli = 0; rlli < rlLines.length; rlli++) {
-                var rlCleaned = rlLines[rlli].replace(/^[-*•]\s*/, '').trim()
-                if (rlCleaned) rlParts.push(rlCleaned)
-              }
-            }
-          }
-          regiaoLucroList = rlParts.length > 0 ? rlParts : ['Não identificado neste período.']
+          regiaoLucroList =
+            realRlParts.length > 0 ? realRlParts : ['Não identificado neste período.']
         }
         finalMonths.push({
           key: key,
