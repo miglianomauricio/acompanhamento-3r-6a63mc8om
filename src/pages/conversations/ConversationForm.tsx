@@ -440,6 +440,8 @@ export default function ConversationForm() {
       const payload: any = {
         ...formData,
         participant_id: selectedParticipantId,
+        program_id:
+          selectedProgramId && selectedProgramId !== 'all' ? selectedProgramId : undefined,
         date: formData.date
           ? formData.date.includes('T')
             ? formData.date

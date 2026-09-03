@@ -4,11 +4,11 @@ export const getConversations = (filter?: string) =>
   pb.collection('conversations').getFullList({
     sort: '-date',
     filter: filter || '',
-    expand: 'participant_id',
+    expand: 'participant_id,program_id',
   })
 
 export const getConversation = (id: string) =>
-  pb.collection('conversations').getOne(id, { expand: 'participant_id' })
+  pb.collection('conversations').getOne(id, { expand: 'participant_id,program_id' })
 
 export const createConversation = (data: Record<string, any>) =>
   pb.collection('conversations').create(data)

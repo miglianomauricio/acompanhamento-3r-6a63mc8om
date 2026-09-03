@@ -6,7 +6,11 @@ export const getEducators = () =>
     sort: 'name',
   })
 
-export const getUsers = () => pb.collection('users').getFullList({ sort: 'name' })
+export const getUsers = (filter?: string) =>
+  pb.collection('users').getFullList({
+    filter: filter || '',
+    sort: 'name',
+  })
 
 export const getUser = (id: string) => pb.collection('users').getOne(id)
 

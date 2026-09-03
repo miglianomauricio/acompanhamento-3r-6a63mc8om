@@ -296,6 +296,11 @@ export default function DiscoveryForm() {
     try {
       const fd = new FormData()
       fd.append('participant_id', selectedParticipantId)
+      if (selectedProgramId && selectedProgramId !== 'all') {
+        fd.append('program_id', selectedProgramId)
+      } else if (selectedParticipantData?.program_id) {
+        fd.append('program_id', selectedParticipantData.program_id)
+      }
       // Data informada pelo educador; se vazia, usa a data/hora atual
       fd.append(
         'discovery_date',

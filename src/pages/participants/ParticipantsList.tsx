@@ -12,7 +12,7 @@ import { deleteParticipant } from '@/services/participants'
 import { getPrograms } from '@/services/programs'
 import { displayProgramName, isMetanoiaProgram } from '@/lib/program-utils'
 import { ParticipantAvatar } from '@/components/ParticipantAvatar'
-import { ProgramName } from '@/components/ProgramName'
+import { ProgramBadge } from '@/components/ProgramName'
 import { useEducatorPrograms } from '@/hooks/use-educator-programs'
 import { ListFilters } from '@/components/ListFilters'
 
@@ -33,14 +33,13 @@ export default function ParticipantsList() {
       .catch(() => {})
   }, [])
 
+  const [participantProgramsMap, setParticipantProgramsMap] = useState<Map<string, any[]>>(
+    new Map(),
+  )
+
   const loadParticipants = async () => {
     try {
       let filter = ''
-      if (activeProgram !== 'all') {
-        filter = filter
-          ? `${filter} && program_id = "${activeProgram}"`
-          : `program_id = "${activeProgram}"`
-      }
       if (search) {
         filter = filter ? `${filter} && name ~ "${search}"` : `name ~ "${search}"`
       }
@@ -52,12 +51,40 @@ export default function ParticipantsList() {
           ? `${filter} && created <= "${dateTo} 23:59:59"`
           : `created <= "${dateTo} 23:59:59"`
       }
-      const records = await pb.collection('participants').getFullList({
-        sort: 'name',
-        filter,
-        expand: 'program_id,educador_id',
-      })
-      setParticipants(records)
+      const [records, ppRecords] = await Promise.all([
+        pb.collection('participants').getFullList({
+          sort: 'name',
+          filter,
+          expand: 'program_id,educador_id',
+        }),
+        pb
+          .collection('participant_programs')
+          .getFullList({
+            sort: 'created',
+            expand: 'program_id',
+          })
+          .catch(() => []),
+      ])
+
+      const map = new Map<string, any[]>()
+      for (const pp of ppRecords) {
+        if (!pp.participant_id) continue
+        const list = map.get(pp.participant_id) || []
+        list.push(pp)
+        map.set(pp.participant_id, list)
+      }
+      setParticipantProgramsMap(map)
+
+      // Filtrar por programa: quem está em 2 programas aparece nos dois filtros
+      let filteredRecords = records
+      if (activeProgram !== 'all') {
+        filteredRecords = records.filter((p) => {
+          const list = map.get(p.id) || []
+          const inPP = list.some((item) => item.program_id === activeProgram)
+          return inPP || p.program_id === activeProgram
+        })
+      }
+      setParticipants(filteredRecords)
     } catch (e) {
       console.error(e)
     }
@@ -134,17 +161,29 @@ export default function ParticipantsList() {
                       <span>{p.role}</span>
                       <span>•</span>
                       <span>{p.company}</span>
-                      {p.expand?.program_id && (
-                        <>
-                          <span>•</span>
-                          <ProgramName
-                            name={p.expand.program_id.name}
-                            display={false}
-                            className="text-primary"
-                          />
-                        </>
-                      )}
                     </div>
+                    {/* Chips coloridos com todos os programas do cliente */}
+                    {(() => {
+                      const pps = participantProgramsMap.get(p.id) || []
+                      const progs: Array<{ id: string; name: string }> = []
+                      if (pps.length > 0) {
+                        pps.forEach((pp) => {
+                          if (pp.expand?.program_id?.name) {
+                            progs.push({ id: pp.program_id, name: pp.expand.program_id.name })
+                          }
+                        })
+                      } else if (p.expand?.program_id?.name) {
+                        progs.push({ id: p.program_id, name: p.expand.program_id.name })
+                      }
+                      if (progs.length === 0) return null
+                      return (
+                        <div className="flex items-center gap-1.5 flex-wrap mt-2">
+                          {progs.map((pr) => (
+                            <ProgramBadge key={pr.id} name={pr.name} size="sm" />
+                          ))}
+                        </div>
+                      )
+                    })()}
                   </div>
                 </div>
                 <ChevronRight className="w-5 h-5 text-muted-foreground group-hover:text-primary" />

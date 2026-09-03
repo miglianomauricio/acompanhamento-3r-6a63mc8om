@@ -4,7 +4,7 @@ export const getCommitments = (filter?: string) =>
   pb.collection('commitments').getFullList({
     sort: 'deadline',
     filter: filter || '',
-    expand: 'participant_id,conversation_id',
+    expand: 'participant_id,conversation_id,program_id',
   })
 
 export const createCommitment = (data: Record<string, any>) =>

@@ -23,8 +23,10 @@ import { formatPhoneBR } from '@/lib/phone-utils'
 import { getPrograms } from '@/services/programs'
 import { isMetanoiaProgram } from '@/lib/program-utils'
 import { extractDate } from '@/lib/date-utils'
-import { ProgramName } from '@/components/ProgramName'
+import { ProgramName, ProgramBadge } from '@/components/ProgramName'
 import { ParticipantAvatar } from '@/components/ParticipantAvatar'
+import { getUsers } from '@/services/users'
+import { syncParticipantPrograms } from '@/services/participant-programs'
 
 export default function AddUser() {
   const { user } = useAuth()
@@ -57,6 +59,12 @@ export default function AddUser() {
     passwordConfirm: '',
   })
 
+  // Múltiplos programas para o cliente
+  const [selectedClientPrograms, setSelectedClientPrograms] = useState<
+    Array<{ program_id: string; educador_id?: string; status?: 'ativo' | 'concluido' | 'pausado' }>
+  >([])
+  const [educatorsList, setEducatorsList] = useState<any[]>([])
+
   // Educador / Admin Form Data
   const [standardFormData, setStandardFormData] = useState({
     name: '',
@@ -70,6 +78,9 @@ export default function AddUser() {
   useEffect(() => {
     getPrograms()
       .then((progs) => setPrograms(progs.filter((p) => isMetanoiaProgram(p.name))))
+      .catch(() => {})
+    getUsers("role = 'educador' || role = 'admin'")
+      .then((edus) => setEducatorsList(edus))
       .catch(() => {})
   }, [])
 
@@ -122,8 +133,8 @@ export default function AddUser() {
         setFieldErrors({ email: 'E-mail é obrigatório.' })
         return
       }
-      if (!clientFormData.program_id) {
-        setFieldErrors({ program_id: 'Selecione um programa.' })
+      if (selectedClientPrograms.length === 0) {
+        setFieldErrors({ program_id: 'Selecione ao menos um programa.' })
         return
       }
       if (clientFormData.password.length < 8) {
@@ -152,6 +163,9 @@ export default function AddUser() {
         const userRecord = await pb.collection('users').create(userPayload)
 
         // 2. Criar participante na coleção participants vinculado ao user_id
+        const primaryProgramId = selectedClientPrograms[0]?.program_id || clientFormData.program_id
+        const primaryEducatorId = selectedClientPrograms[0]?.educador_id || user?.id
+
         const fd = new FormData()
         fd.append('name', clientFormData.name.trim())
         fd.append('birth_date', extractDate(clientFormData.birth_date))
@@ -159,16 +173,19 @@ export default function AddUser() {
         fd.append('email', clientFormData.email.trim())
         fd.append('company', clientFormData.company.trim())
         fd.append('role', clientFormData.role.trim())
-        fd.append('program_id', clientFormData.program_id)
+        fd.append('program_id', primaryProgramId)
         fd.append('team', clientFormData.team.trim())
         fd.append('status', clientFormData.status || 'ativo')
         fd.append('periodicity_days', String(clientFormData.periodicity_days || 15))
         fd.append('next_date', extractDate(clientFormData.next_date))
         fd.append('goals', clientFormData.goals.trim())
         fd.append('user_id', userRecord.id)
-        fd.append('educador_id', user?.id || '')
+        fd.append('educador_id', primaryEducatorId || '')
 
-        await pb.collection('participants').create(fd)
+        const participantRecord = await pb.collection('participants').create(fd)
+
+        // Sincronizar participant_programs
+        await syncParticipantPrograms(participantRecord.id, selectedClientPrograms)
 
         toast({ description: 'Cliente e usuário criados com sucesso!' })
         navigate('/usuarios')
@@ -407,23 +424,89 @@ export default function AddUser() {
                 </div>
               </div>
 
-              <div className="space-y-2">
-                <Label>Programa *</Label>
-                <Select
-                  value={clientFormData.program_id}
-                  onValueChange={(v) => handleClientChange('program_id', v)}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Selecione um programa" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {programs.map((p) => (
-                      <SelectItem key={p.id} value={p.id}>
-                        <ProgramName name={p.name} />
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+              <div className="space-y-3">
+                <div>
+                  <Label className="text-sm font-semibold">Programas Metanoia do Cliente *</Label>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    O cliente pode participar de vários programas ao mesmo tempo na mesma jornada
+                    única.
+                  </p>
+                </div>
+                <div className="space-y-2 border rounded-lg p-3 divide-y">
+                  {programs.map((prog) => {
+                    const isChecked = selectedClientPrograms.some(
+                      (item) => item.program_id === prog.id,
+                    )
+                    const currentConfig = selectedClientPrograms.find(
+                      (item) => item.program_id === prog.id,
+                    )
+                    return (
+                      <div key={prog.id} className="pt-2 first:pt-0 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center space-x-2">
+                            <Checkbox
+                              id={`add-prog-${prog.id}`}
+                              checked={isChecked}
+                              onCheckedChange={() => {
+                                setSelectedClientPrograms((prev) => {
+                                  if (prev.some((p) => p.program_id === prog.id)) {
+                                    return prev.filter((p) => p.program_id !== prog.id)
+                                  }
+                                  return [
+                                    ...prev,
+                                    {
+                                      program_id: prog.id,
+                                      educador_id: user?.id || '',
+                                      status: 'ativo',
+                                    },
+                                  ]
+                                })
+                              }}
+                            />
+                            <Label
+                              htmlFor={`add-prog-${prog.id}`}
+                              className="cursor-pointer font-medium"
+                            >
+                              <ProgramName name={prog.name} />
+                            </Label>
+                          </div>
+                          {isChecked && <ProgramBadge name={prog.name} size="sm" />}
+                        </div>
+
+                        {isChecked && (
+                          <div className="pl-6 flex items-center gap-2">
+                            <Label className="text-xs text-muted-foreground whitespace-nowrap">
+                              Educador do programa:
+                            </Label>
+                            <Select
+                              value={currentConfig?.educador_id || user?.id || ''}
+                              onValueChange={(val) => {
+                                setSelectedClientPrograms((prev) =>
+                                  prev.map((item) =>
+                                    item.program_id === prog.id
+                                      ? { ...item, educador_id: val }
+                                      : item,
+                                  ),
+                                )
+                              }}
+                            >
+                              <SelectTrigger className="h-8 text-xs max-w-xs">
+                                <SelectValue placeholder="Selecione o educador" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {educatorsList.map((edu) => (
+                                  <SelectItem key={edu.id} value={edu.id}>
+                                    {edu.name || edu.email}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
                 {fieldErrors.program_id && (
                   <p className="text-sm text-red-500">{fieldErrors.program_id}</p>
                 )}

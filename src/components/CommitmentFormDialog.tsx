@@ -72,6 +72,7 @@ export function CommitmentFormDialog({
     try {
       await createCommitment({
         participant_id: participantId,
+        program_id: selectedParticipant?.program_id || undefined,
         deadline: new Date(deadline).toISOString(),
         description: description.trim(),
         status,

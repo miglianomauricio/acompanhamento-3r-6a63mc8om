@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-03T15:45:02.952Z",
+  "generatedAt": "2026-09-03T17:30:33.835Z",
   "collections": [
     {
       "name": "users",
@@ -410,10 +410,18 @@
           "required": false,
           "system": false,
           "selectValues": ["realizada", "agendada"]
+        },
+        {
+          "name": "program_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "programs"
         }
       ],
       "indexes": [
-        "CREATE INDEX `idx_conversations_participant_date` ON `conversations` (participant_id,date)"
+        "CREATE INDEX `idx_conversations_participant_date` ON `conversations` (participant_id,date)",
+        "CREATE INDEX `idx_conversations_program` ON `conversations` (program_id)"
       ]
     },
     {
@@ -492,9 +500,16 @@
           "required": false,
           "system": false,
           "selectValues": ["conversa", "encontro", "outro"]
+        },
+        {
+          "name": "program_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "programs"
         }
       ],
-      "indexes": []
+      "indexes": ["CREATE INDEX `idx_commitments_program` ON `commitments` (program_id)"]
     },
     {
       "name": "educator_programs",
@@ -756,11 +771,85 @@
           "type": "file",
           "required": false,
           "system": false
+        },
+        {
+          "name": "program_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "programs"
         }
       ],
       "indexes": [
         "CREATE INDEX idx_discoveries_participant_created ON discoveries (participant_id, created DESC)",
-        "CREATE INDEX `idx_discoveries_participant_date` ON `discoveries` (participant_id, discovery_date)"
+        "CREATE INDEX `idx_discoveries_participant_date` ON `discoveries` (participant_id, discovery_date)",
+        "CREATE INDEX `idx_discoveries_program` ON `discoveries` (program_id)"
+      ]
+    },
+    {
+      "name": "participant_programs",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "delete": "@request.auth.role = 'admin' || @request.auth.role = 'educador'"
+      },
+      "fields": [
+        {
+          "name": "participant_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "participants"
+        },
+        {
+          "name": "program_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "programs"
+        },
+        {
+          "name": "educador_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["ativo", "concluido", "pausado"]
+        },
+        {
+          "name": "data_inicio",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_participant_programs_unique ON participant_programs (participant_id, program_id)",
+        "CREATE INDEX idx_participant_programs_program ON participant_programs (program_id)",
+        "CREATE INDEX idx_participant_programs_educador ON participant_programs (educador_id)"
       ]
     }
   ]

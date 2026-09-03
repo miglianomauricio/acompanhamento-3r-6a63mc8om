@@ -37,7 +37,7 @@ import {
 import { getPrograms } from '@/services/programs'
 import { isMetanoiaProgram, isAltaPotenciaProgram } from '@/lib/program-utils'
 import { ParticipantAvatar } from '@/components/ParticipantAvatar'
-import { ProgramName } from '@/components/ProgramName'
+import { ProgramName, ProgramBadge } from '@/components/ProgramName'
 import { AltaPotenciaSpeedometer } from '@/components/AltaPotenciaSpeedometer'
 import { format } from 'date-fns'
 
@@ -54,6 +54,8 @@ interface ConversationItem {
   self_perception_index?: number | null
   realizacao?: string
   continuidade?: string
+  programName?: string
+  expand?: any
 }
 
 interface DiscoveryItem {
@@ -71,6 +73,8 @@ interface DiscoveryItem {
   health_restrictions?: string
   attachment?: string
   attachmentUrl?: string | null
+  programName?: string
+  expand?: any
 }
 
 type TimelineItem = ConversationItem | DiscoveryItem
@@ -127,11 +131,38 @@ export default function History() {
     setLoading(true)
     try {
       // Buscar todos os participantes vinculados ao programa
-      const parts = await pb.collection('participants').getFullList({
-        filter: `program_id = "${selectedProgram}"`,
-        expand: 'educador_id',
-        sort: 'name',
+      // Podem estar vinculados tanto pelo program_id legado quanto via participant_programs
+      const [ppMatches, legacyParts] = await Promise.all([
+        pb
+          .collection('participant_programs')
+          .getFullList({
+            filter: `program_id = "${selectedProgram}"`,
+          })
+          .catch(() => []),
+        pb.collection('participants').getFullList({
+          filter: `program_id = "${selectedProgram}"`,
+          expand: 'educador_id,program_id',
+          sort: 'name',
+        }),
+      ])
+
+      const participantIds = new Set<string>()
+      legacyParts.forEach((p) => participantIds.add(p.id))
+      ppMatches.forEach((pp) => {
+        if (pp.participant_id) participantIds.add(pp.participant_id)
       })
+
+      let parts: any[] = []
+      if (participantIds.size > 0) {
+        const idFilter = Array.from(participantIds)
+          .map((id) => `id = "${id}"`)
+          .join(' || ')
+        parts = await pb.collection('participants').getFullList({
+          filter: idFilter,
+          expand: 'educador_id,program_id',
+          sort: 'name',
+        })
+      }
 
       // Buscar conversas e descobertas de todos os participantes do programa
       const enriched: ParticipantHistory[] = await Promise.all(
@@ -139,12 +170,14 @@ export default function History() {
           const [convs, discList] = await Promise.all([
             pb.collection('conversations').getFullList({
               filter: `participant_id = "${p.id}"`,
+              expand: 'program_id',
               sort: '-date,-created',
             }),
             pb
               .collection('discoveries')
               .getFullList({
                 filter: `participant_id = "${p.id}"`,
+                expand: 'program_id',
                 sort: '-discovery_date,-created',
               })
               .catch(() => []),
@@ -174,6 +207,8 @@ export default function History() {
             self_perception_index: c.self_perception_index ?? null,
             realizacao: c.realizacao || '',
             continuidade: c.continuidade || '',
+            programName: c.expand?.program_id?.name || p.expand?.program_id?.name,
+            expand: c.expand,
           }))
 
           const mappedDiscoveries: DiscoveryItem[] = discList.map((d: any) => ({
@@ -191,6 +226,8 @@ export default function History() {
             health_restrictions: d.health_restrictions || '',
             attachment: d.attachment || '',
             attachmentUrl: d.attachment ? pb.files.getUrl(d, d.attachment) : null,
+            programName: d.expand?.program_id?.name || p.expand?.program_id?.name,
+            expand: d.expand,
           }))
 
           // Unificar timeline ordenada pela data do evento (mais recente primeiro)
@@ -589,6 +626,10 @@ export default function History() {
                                           <Sparkles className="w-3 h-3 text-metanoia-orange-600" />
                                           Descobertas
                                         </Badge>
+                                        {/* Selinho colorido com o nome do programa */}
+                                        {disc.programName && (
+                                          <ProgramBadge name={disc.programName} size="sm" />
+                                        )}
                                       </div>
 
                                       <Link
@@ -778,6 +819,10 @@ export default function History() {
                                           conv.format ||
                                           'Conversa'}
                                       </Badge>
+                                      {/* Selinho colorido com o nome do programa */}
+                                      {conv.programName && (
+                                        <ProgramBadge name={conv.programName} size="sm" />
+                                      )}
                                       {conv.duration ? (
                                         <span className="text-xs text-muted-foreground flex items-center gap-1">
                                           <Clock className="w-3 h-3" /> {conv.duration} min

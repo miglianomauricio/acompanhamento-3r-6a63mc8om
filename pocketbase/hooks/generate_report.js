@@ -65,6 +65,28 @@ routerAdd(
       const program = participant.expanded('program_id')
       const educador = participant.expanded('educador_id')
 
+      // Buscar todos os programas vinculados via participant_programs
+      var programNames = []
+      try {
+        var pps = $app.findRecordsByFilter(
+          'participant_programs',
+          'participant_id = "' + participantRecordId + '"',
+          'created',
+          0,
+          0,
+        )
+        for (var pIdx = 0; pIdx < pps.length; pIdx++) {
+          $app.expandRecord(pps[pIdx], ['program_id'])
+          var expProg = pps[pIdx].expanded('program_id')
+          if (expProg) {
+            programNames.push(expProg.getString('name'))
+          }
+        }
+      } catch (_) {}
+
+      var resolvedProgramName =
+        programNames.length > 0 ? programNames.join(', ') : program ? program.getString('name') : ''
+
       var avatarName = participant.getString('avatar')
       var avatarUrl = ''
       if (avatarName) {
@@ -88,7 +110,7 @@ routerAdd(
         avatar: avatarName,
         avatar_url: avatarUrl,
         program_id: participant.getString('program_id'),
-        program_name: program ? program.getString('name') : '',
+        program_name: resolvedProgramName,
         educador_name: educador ? educador.getString('name') : '',
       }
 

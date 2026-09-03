@@ -45,12 +45,15 @@ import { formatPhoneBR } from '@/lib/phone-utils'
 import { getPrograms } from '@/services/programs'
 import { isMetanoiaProgram } from '@/lib/program-utils'
 import { extractDate } from '@/lib/date-utils'
-import { ProgramName } from '@/components/ProgramName'
+import { ProgramName, ProgramBadge } from '@/components/ProgramName'
 import { ParticipantAvatar } from '@/components/ParticipantAvatar'
 import {
   deleteEducatorProgramsByEducator,
   createEducatorProgram,
 } from '@/services/educator-programs'
+import { getParticipantPrograms, syncParticipantPrograms } from '@/services/participant-programs'
+import { getUsers } from '@/services/users'
+import { Checkbox } from '@/components/ui/checkbox'
 
 export default function UserDetail() {
   const { id } = useParams<{ id: string }>()
@@ -96,6 +99,10 @@ export default function UserDetail() {
   const [periodicityDays, setPeriodicityDays] = useState(15)
   const [nextDate, setNextDate] = useState('')
   const [goals, setGoals] = useState('')
+  const [participantPrograms, setParticipantPrograms] = useState<
+    Array<{ program_id: string; educador_id?: string; status?: 'ativo' | 'concluido' | 'pausado' }>
+  >([])
+  const [educatorsList, setEducatorsList] = useState<any[]>([])
 
   const isAdmin = currentUser?.role === 'admin'
   const isSelf = currentUser?.id === id
@@ -109,6 +116,9 @@ export default function UserDetail() {
           progs.filter((p) => isMetanoiaProgram(p.name)),
         )
         setPrograms(allProgs)
+        getUsers("role = 'educador' || role = 'admin'")
+          .then((edus) => setEducatorsList(edus))
+          .catch(() => {})
 
         let userRecord: any = null
         let pRec: any = null
@@ -215,6 +225,29 @@ export default function UserDetail() {
           setPeriodicityDays(pRec.periodicity_days || 15)
           setNextDate(extractDate(pRec.next_date))
           setGoals(pRec.goals || '')
+
+          // Carregar participant_programs
+          getParticipantPrograms(pRec.id)
+            .then((pps) => {
+              if (pps.length > 0) {
+                setParticipantPrograms(
+                  pps.map((item) => ({
+                    program_id: item.program_id,
+                    educador_id: item.educador_id || pRec.educador_id || '',
+                    status: item.status || 'ativo',
+                  })),
+                )
+              } else if (pRec.program_id) {
+                setParticipantPrograms([
+                  {
+                    program_id: pRec.program_id,
+                    educador_id: pRec.educador_id || '',
+                    status: (pRec.status as any) || 'ativo',
+                  },
+                ])
+              }
+            })
+            .catch(() => {})
         }
       } catch (e) {
         console.error(e)
@@ -398,8 +431,8 @@ export default function UserDetail() {
     if (role === 'educador' && selectedEducatorPrograms.length === 0) {
       return setFieldErrors({ programs: 'Selecione pelo menos um programa para o educador.' })
     }
-    if (role === 'participante' && !programId) {
-      return setFieldErrors({ program_id: 'Selecione um programa para o cliente.' })
+    if (role === 'participante' && participantPrograms.length === 0 && !programId) {
+      return setFieldErrors({ program_id: 'Selecione pelo menos um programa para o cliente.' })
     }
 
     setSaving(true)
@@ -485,6 +518,10 @@ export default function UserDetail() {
 
       // 2. Se for participante (cliente) ou se já existia ficha de participante vinculada
       if (role === 'participante') {
+        const primaryProgramId = participantPrograms[0]?.program_id || programId
+        const primaryEducatorId =
+          participantPrograms[0]?.educador_id || participantRecord?.educador_id || currentUser?.id
+
         const participantFd = new FormData()
         participantFd.append('name', name.trim())
         participantFd.append('email', trimmedEmail)
@@ -492,7 +529,10 @@ export default function UserDetail() {
         participantFd.append('birth_date', formattedBirthDate)
         participantFd.append('company', company.trim())
         participantFd.append('role', clientRole.trim())
-        participantFd.append('program_id', programId)
+        participantFd.append('program_id', primaryProgramId)
+        if (primaryEducatorId) {
+          participantFd.append('educador_id', primaryEducatorId)
+        }
         participantFd.append('team', team.trim())
         participantFd.append('status', status || 'ativo')
         participantFd.append('periodicity_days', String(periodicityDays || 15))
@@ -502,15 +542,21 @@ export default function UserDetail() {
           participantFd.append('user_id', actualUserId)
         }
 
+        let savedParticipantId = participantRecord?.id
         if (participantRecord?.id) {
           const updatedP = await pb
             .collection('participants')
             .update(participantRecord.id, participantFd)
           setParticipantRecord(updatedP)
         } else {
-          participantFd.append('educador_id', currentUser?.id || '')
           const newP = await pb.collection('participants').create(participantFd)
+          savedParticipantId = newP.id
           setParticipantRecord(newP)
+        }
+
+        // Sincronizar participant_programs
+        if (savedParticipantId && participantPrograms.length > 0) {
+          await syncParticipantPrograms(savedParticipantId, participantPrograms)
         }
       } else if (participantRecord?.id) {
         // Se mudou de participante para outro perfil, manter sincronizado
@@ -816,41 +862,106 @@ export default function UserDetail() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="space-y-2">
-                  <Label>Programa Metanoia *</Label>
-                  <Select
-                    disabled={!isEditable}
-                    value={programId}
-                    onValueChange={(v) => {
-                      setProgramId(v)
-                      setFieldErrors((prev) => ({ ...prev, program_id: '' }))
-                    }}
-                  >
-                    <SelectTrigger>
-                      <SelectValue placeholder="Selecione um programa" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {programs.map((p) => (
-                        <SelectItem key={p.id} value={p.id}>
-                          <ProgramName name={p.name} />
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  {fieldErrors.program_id && (
-                    <p className="text-sm text-red-500">{fieldErrors.program_id}</p>
-                  )}
+              <div className="space-y-2">
+                <Label>Equipe / Unidade</Label>
+                <Input
+                  disabled={!isEditable}
+                  value={team}
+                  onChange={(e) => setTeam(e.target.value)}
+                  placeholder="Nome da equipe, filial ou unidade"
+                />
+              </div>
+
+              {/* Múltiplos Programas com Educador Próprio */}
+              <div className="space-y-3 pt-2">
+                <div>
+                  <Label className="text-sm font-semibold">Programas Metanoia do Cliente *</Label>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    O cliente pode participar de vários programas simultaneamente com uma jornada
+                    única. Defina o educador próprio por programa.
+                  </p>
                 </div>
-                <div className="space-y-2">
-                  <Label>Equipe / Unidade</Label>
-                  <Input
-                    disabled={!isEditable}
-                    value={team}
-                    onChange={(e) => setTeam(e.target.value)}
-                    placeholder="Nome da equipe, filial ou unidade"
-                  />
+
+                <div className="space-y-2 border rounded-lg p-3 divide-y">
+                  {programs.map((prog) => {
+                    const isChecked = participantPrograms.some(
+                      (item) => item.program_id === prog.id,
+                    )
+                    const currentConfig = participantPrograms.find(
+                      (item) => item.program_id === prog.id,
+                    )
+                    return (
+                      <div key={prog.id} className="pt-2 first:pt-0 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center space-x-2">
+                            <Checkbox
+                              id={`userdetail-prog-${prog.id}`}
+                              disabled={!isEditable}
+                              checked={isChecked}
+                              onCheckedChange={() => {
+                                setParticipantPrograms((prev) => {
+                                  const exists = prev.some((p) => p.program_id === prog.id)
+                                  if (exists) return prev.filter((p) => p.program_id !== prog.id)
+                                  return [
+                                    ...prev,
+                                    {
+                                      program_id: prog.id,
+                                      educador_id: currentUser?.id || '',
+                                      status: 'ativo',
+                                    },
+                                  ]
+                                })
+                                setFieldErrors((prev) => ({ ...prev, program_id: '' }))
+                              }}
+                            />
+                            <Label
+                              htmlFor={`userdetail-prog-${prog.id}`}
+                              className="cursor-pointer font-medium"
+                            >
+                              <ProgramName name={prog.name} />
+                            </Label>
+                          </div>
+                          {isChecked && <ProgramBadge name={prog.name} size="sm" />}
+                        </div>
+
+                        {isChecked && (
+                          <div className="pl-6 flex items-center gap-2">
+                            <Label className="text-xs text-muted-foreground whitespace-nowrap">
+                              Educador do programa:
+                            </Label>
+                            <Select
+                              disabled={!isEditable}
+                              value={currentConfig?.educador_id || currentUser?.id || ''}
+                              onValueChange={(val) => {
+                                setParticipantPrograms((prev) =>
+                                  prev.map((item) =>
+                                    item.program_id === prog.id
+                                      ? { ...item, educador_id: val }
+                                      : item,
+                                  ),
+                                )
+                              }}
+                            >
+                              <SelectTrigger className="h-8 text-xs max-w-xs">
+                                <SelectValue placeholder="Selecione o educador" />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {educatorsList.map((edu) => (
+                                  <SelectItem key={edu.id} value={edu.id}>
+                                    {edu.name || edu.email}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                        )}
+                      </div>
+                    )
+                  })}
                 </div>
+                {fieldErrors.program_id && (
+                  <p className="text-sm text-red-500">{fieldErrors.program_id}</p>
+                )}
               </div>
             </CardContent>
           </Card>

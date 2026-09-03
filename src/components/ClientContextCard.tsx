@@ -1,11 +1,16 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ArrowLeft, Cake, Mail, Phone, Plus, Sparkles } from 'lucide-react'
 import { ParticipantAvatar } from '@/components/ParticipantAvatar'
-import { ProgramName } from '@/components/ProgramName'
+import { ProgramBadge } from '@/components/ProgramName'
 import { extractDate } from '@/lib/date-utils'
 import { formatPhoneBR } from '@/lib/phone-utils'
+import {
+  getParticipantPrograms,
+  type ParticipantProgramRecord,
+} from '@/services/participant-programs'
 
 export interface ClientContextParticipant {
   id: string
@@ -18,6 +23,7 @@ export interface ClientContextParticipant {
   email?: string | null
   avatar?: string | null
   program_name?: string | null
+  programs?: Array<{ id: string; name: string }> | null
   expand?: {
     program_id?: {
       id?: string
@@ -53,12 +59,46 @@ export function ClientContextCard({
   backLabel = 'Lista de Conversas',
   className = '',
 }: ClientContextCardProps) {
-  const programName = participant.expand?.program_id?.name || participant.program_name || null
+  const [participantPrograms, setParticipantPrograms] = useState<ParticipantProgramRecord[]>([])
+
+  useEffect(() => {
+    let cancelled = false
+    if (participant?.id) {
+      getParticipantPrograms(participant.id)
+        .then((list) => {
+          if (!cancelled) setParticipantPrograms(list)
+        })
+        .catch(() => {})
+    }
+    return () => {
+      cancelled = true
+    }
+  }, [participant?.id])
+
+  // Lista consolidada de nomes de programas para os chips
+  const programsList: Array<{ id: string; name: string }> = []
+  if (participantPrograms.length > 0) {
+    participantPrograms.forEach((pp) => {
+      if (pp.expand?.program_id?.name) {
+        programsList.push({
+          id: pp.program_id,
+          name: pp.expand.program_id.name,
+        })
+      }
+    })
+  } else if (participant.programs && participant.programs.length > 0) {
+    programsList.push(...participant.programs)
+  } else {
+    const singleName = participant.expand?.program_id?.name || participant.program_name
+    if (singleName) {
+      programsList.push({ id: participant.program_id || 'single', name: singleName })
+    }
+  }
 
   const birthDateFormatted = formatBirthDate(participant.birth_date)
   const phoneFormatted = participant.celular ? formatPhoneBR(participant.celular) : null
 
-  // Build professional info segments: Role, Company, Program
+  // Build professional info segments: Role, Company
   const professionalSegments: Array<{ key: string; node: React.ReactNode }> = []
 
   if (participant.role?.trim()) {
@@ -72,13 +112,6 @@ export function ClientContextCard({
     professionalSegments.push({
       key: 'company',
       node: <span>{participant.company.trim()}</span>,
-    })
-  }
-
-  if (programName) {
-    professionalSegments.push({
-      key: 'program',
-      node: <ProgramName name={programName} className="font-medium" />,
     })
   }
 
@@ -112,7 +145,7 @@ export function ClientContextCard({
             </Badge>
           </div>
 
-          {/* Professional info: [Role] • [Company] • [Program Name in Orange/Primary] */}
+          {/* Professional info: [Role] • [Company] */}
           {professionalSegments.length > 0 ? (
             <p className="text-muted-foreground mt-0.5 text-sm sm:text-base flex items-center flex-wrap gap-x-1.5">
               {professionalSegments.map((seg, idx) => (
@@ -124,6 +157,15 @@ export function ClientContextCard({
             </p>
           ) : (
             <p className="text-muted-foreground mt-0.5 text-sm sm:text-base">Cliente</p>
+          )}
+
+          {/* Chips coloridos listando TODOS os programas da pessoa */}
+          {programsList.length > 0 && (
+            <div className="flex items-center gap-1.5 flex-wrap mt-2">
+              {programsList.map((prog) => (
+                <ProgramBadge key={prog.id} name={prog.name} size="sm" />
+              ))}
+            </div>
           )}
 
           {/* Personal info icons row: Birth date, Phone, Email */}

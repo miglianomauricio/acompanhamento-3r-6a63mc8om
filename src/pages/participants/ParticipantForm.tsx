@@ -19,11 +19,20 @@ import { useToast } from '@/hooks/use-toast'
 import { getPrograms } from '@/services/programs'
 import { isMetanoiaProgram } from '@/lib/program-utils'
 import { extractDate } from '@/lib/date-utils'
-import { ProgramName } from '@/components/ProgramName'
+import { ProgramName, ProgramBadge } from '@/components/ProgramName'
 import { ParticipantAvatar } from '@/components/ParticipantAvatar'
 import { extractFieldErrors, getErrorMessage, type FieldErrors } from '@/lib/pocketbase/errors'
 import { formatPhoneBR } from '@/lib/phone-utils'
 import { useEducatorPrograms } from '@/hooks/use-educator-programs'
+import { getParticipantPrograms, syncParticipantPrograms } from '@/services/participant-programs'
+import { getUsers } from '@/services/users'
+import { Checkbox } from '@/components/ui/checkbox'
+
+interface SelectedProgramItem {
+  program_id: string
+  educador_id?: string
+  status?: 'ativo' | 'concluido' | 'pausado'
+}
 
 export default function ParticipantForm() {
   const { id } = useParams()
@@ -34,6 +43,8 @@ export default function ParticipantForm() {
   const { toast } = useToast()
   const [loading, setLoading] = useState(false)
   const [programs, setPrograms] = useState<any[]>([])
+  const [educatorsList, setEducatorsList] = useState<any[]>([])
+  const [selectedPrograms, setSelectedPrograms] = useState<SelectedProgramItem[]>([])
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [formData, setFormData] = useState({
     name: '',
@@ -43,6 +54,7 @@ export default function ParticipantForm() {
     company: '',
     role: '',
     program_id: '',
+    educador_id: '',
     team: '',
     status: 'ativo',
     periodicity_days: 15,
@@ -54,13 +66,18 @@ export default function ParticipantForm() {
     getPrograms()
       .then((progs) => setPrograms(progs.filter((p) => isMetanoiaProgram(p.name))))
       .catch(() => {})
+    getUsers("role = 'educador' || role = 'admin'")
+      .then((edus) => setEducatorsList(edus))
+      .catch(() => {})
   }, [])
 
   useEffect(() => {
     if (isEdit && id) {
-      pb.collection('participants')
-        .getOne(id)
-        .then((data) => {
+      Promise.all([
+        pb.collection('participants').getOne(id),
+        getParticipantPrograms(id).catch(() => []),
+      ])
+        .then(([data, ppList]) => {
           setFormData({
             name: data.name || '',
             birth_date: extractDate(data.birth_date),
@@ -69,12 +86,30 @@ export default function ParticipantForm() {
             company: data.company || '',
             role: data.role || '',
             program_id: data.program_id || '',
+            educador_id: data.educador_id || '',
             team: data.team || '',
             status: data.status || 'ativo',
             periodicity_days: data.periodicity_days || 15,
             next_date: extractDate(data.next_date),
             goals: data.goals || '',
           })
+          if (ppList.length > 0) {
+            setSelectedPrograms(
+              ppList.map((pp) => ({
+                program_id: pp.program_id,
+                educador_id: pp.educador_id || data.educador_id || '',
+                status: pp.status || (data.status as any) || 'ativo',
+              })),
+            )
+          } else if (data.program_id) {
+            setSelectedPrograms([
+              {
+                program_id: data.program_id,
+                educador_id: data.educador_id || '',
+                status: (data.status as any) || 'ativo',
+              },
+            ])
+          }
         })
         .catch(() => navigate('/participants'))
     }
@@ -88,13 +123,42 @@ export default function ParticipantForm() {
   const handleCelularChange = (value: string) =>
     setFormData((prev) => ({ ...prev, celular: formatPhoneBR(value) }))
 
+  const toggleProgram = (progId: string) => {
+    setSelectedPrograms((prev) => {
+      const exists = prev.some((p) => p.program_id === progId)
+      if (exists) return prev.filter((p) => p.program_id !== progId)
+      return [
+        ...prev,
+        {
+          program_id: progId,
+          educador_id: formData.educador_id || user?.id || '',
+          status: (formData.status as any) || 'ativo',
+        },
+      ]
+    })
+  }
+
+  const updateProgramEducator = (progId: string, educadorId: string) => {
+    setSelectedPrograms((prev) =>
+      prev.map((item) =>
+        item.program_id === progId ? { ...item, educador_id: educadorId } : item,
+      ),
+    )
+  }
+
   const handleSave = async () => {
     if (!formData.name.trim()) {
       return toast({ description: 'Nome é obrigatório.', variant: 'destructive' })
     }
+    if (selectedPrograms.length === 0) {
+      return toast({ description: 'Selecione ao menos um programa.', variant: 'destructive' })
+    }
     setLoading(true)
     setFieldErrors({})
     try {
+      const primaryProgramId = selectedPrograms[0]?.program_id || formData.program_id
+      const primaryEducatorId = selectedPrograms[0]?.educador_id || formData.educador_id || user?.id
+
       const fd = new FormData()
       fd.append('name', formData.name)
       fd.append('birth_date', extractDate(formData.birth_date))
@@ -102,7 +166,10 @@ export default function ParticipantForm() {
       fd.append('email', formData.email)
       fd.append('company', formData.company)
       fd.append('role', formData.role)
-      fd.append('program_id', formData.program_id)
+      fd.append('program_id', primaryProgramId)
+      if (primaryEducatorId) {
+        fd.append('educador_id', primaryEducatorId)
+      }
       fd.append('team', formData.team)
       fd.append('status', formData.status)
       fd.append('periodicity_days', String(formData.periodicity_days))
@@ -110,6 +177,7 @@ export default function ParticipantForm() {
       fd.append('goals', formData.goals)
       if (isEdit && id) {
         const updatedParticipant = await pb.collection('participants').update(id, fd)
+        await syncParticipantPrograms(id, selectedPrograms)
 
         // Sincronização automática com a conta de usuário (users) se houver user_id ou email correspondente
         const targetUserId = updatedParticipant.user_id
@@ -151,6 +219,7 @@ export default function ParticipantForm() {
       } else {
         fd.append('educador_id', user?.id || '')
         const createdParticipant = await pb.collection('participants').create(fd)
+        await syncParticipantPrograms(createdParticipant.id, selectedPrograms)
 
         // Se já existir usuário com esse e-mail, vinculá-lo
         if (formData.email) {
@@ -267,26 +336,71 @@ export default function ParticipantForm() {
             </div>
           </div>
           <div className="space-y-2">
-            <Label>Programa *</Label>
-            <Select
-              value={formData.program_id}
-              onValueChange={(v) => handleChange('program_id', v)}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Selecione um programa" />
-              </SelectTrigger>
-              <SelectContent>
-                {allowedPrograms.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    <ProgramName name={p.name} />
-                  </SelectItem>
-                ))}
-              </SelectContent>{' '}
-            </Select>
-          </div>
-          <div className="space-y-2">
             <Label>Equipe</Label>
             <Input value={formData.team} onChange={(e) => handleChange('team', e.target.value)} />
+          </div>
+
+          {/* Programas Múltiplos com Educador Próprio */}
+          <div className="space-y-3 pt-2">
+            <div>
+              <Label className="text-base font-semibold">Programas Metanoia do Cliente *</Label>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                O cliente pode participar de vários programas ao mesmo tempo na mesma jornada única.
+                Defina o educador próprio por programa.
+              </p>
+            </div>
+
+            <div className="space-y-2 border rounded-lg p-3 divide-y">
+              {allowedPrograms.map((prog) => {
+                const isChecked = selectedPrograms.some((item) => item.program_id === prog.id)
+                const currentConfig = selectedPrograms.find((item) => item.program_id === prog.id)
+                return (
+                  <div key={prog.id} className="pt-2 first:pt-0 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center space-x-2">
+                        <Checkbox
+                          id={`form-prog-${prog.id}`}
+                          checked={isChecked}
+                          onCheckedChange={() => toggleProgram(prog.id)}
+                        />
+                        <Label
+                          htmlFor={`form-prog-${prog.id}`}
+                          className="cursor-pointer font-medium"
+                        >
+                          <ProgramName name={prog.name} />
+                        </Label>
+                      </div>
+                      {isChecked && <ProgramBadge name={prog.name} size="sm" />}
+                    </div>
+
+                    {isChecked && (
+                      <div className="pl-6 flex items-center gap-2">
+                        <Label className="text-xs text-muted-foreground whitespace-nowrap">
+                          Educador do programa:
+                        </Label>
+                        <Select
+                          value={
+                            currentConfig?.educador_id || formData.educador_id || user?.id || ''
+                          }
+                          onValueChange={(val) => updateProgramEducator(prog.id, val)}
+                        >
+                          <SelectTrigger className="h-8 text-xs max-w-xs">
+                            <SelectValue placeholder="Selecione o educador" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {educatorsList.map((edu) => (
+                              <SelectItem key={edu.id} value={edu.id}>
+                                {edu.name || edu.email}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
           </div>
         </CardContent>
       </Card>

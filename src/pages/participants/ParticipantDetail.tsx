@@ -44,10 +44,23 @@ import { useToast } from '@/hooks/use-toast'
 import { getPrograms } from '@/services/programs'
 import { isMetanoiaProgram } from '@/lib/program-utils'
 import { extractDate } from '@/lib/date-utils'
-import { ProgramName } from '@/components/ProgramName'
+import { ProgramName, ProgramBadge } from '@/components/ProgramName'
 import { ParticipantAvatar } from '@/components/ParticipantAvatar'
 import { extractFieldErrors, getErrorMessage, type FieldErrors } from '@/lib/pocketbase/errors'
 import { canDeleteParticipant, canEditParticipant } from '@/lib/delete-permissions'
+import {
+  getParticipantPrograms,
+  syncParticipantPrograms,
+  type ParticipantProgramRecord,
+} from '@/services/participant-programs'
+import { getUsers } from '@/services/users'
+import { Checkbox } from '@/components/ui/checkbox'
+
+interface SelectedProgramConfig {
+  program_id: string
+  educador_id?: string
+  status?: 'ativo' | 'concluido' | 'pausado'
+}
 
 export default function ParticipantDetail() {
   const { id } = useParams()
@@ -61,6 +74,8 @@ export default function ParticipantDetail() {
   const [deleting, setDeleting] = useState(false)
   const [participant, setParticipant] = useState<any>(null)
   const [programs, setPrograms] = useState<any[]>([])
+  const [educatorsList, setEducatorsList] = useState<any[]>([])
+  const [participantPrograms, setParticipantPrograms] = useState<SelectedProgramConfig[]>([])
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [formData, setFormData] = useState({
     name: '',
@@ -70,6 +85,7 @@ export default function ParticipantDetail() {
     company: '',
     role: '',
     program_id: '',
+    educador_id: '',
     team: '',
     status: 'ativo',
     periodicity_days: 15,
@@ -83,14 +99,18 @@ export default function ParticipantDetail() {
     getPrograms()
       .then((progs) => setPrograms(progs.filter((p) => isMetanoiaProgram(p.name))))
       .catch(() => {})
+    getUsers("role = 'educador' || role = 'admin'")
+      .then((edus) => setEducatorsList(edus))
+      .catch(() => {})
   }, [])
 
   const loadData = async () => {
     if (!id) return
     try {
-      const data = await pb
-        .collection('participants')
-        .getOne(id, { expand: 'program_id,educador_id' })
+      const [data, ppList] = await Promise.all([
+        pb.collection('participants').getOne(id, { expand: 'program_id,educador_id' }),
+        getParticipantPrograms(id).catch(() => []),
+      ])
       setParticipant(data)
       setFormData({
         name: data.name || '',
@@ -100,12 +120,31 @@ export default function ParticipantDetail() {
         company: data.company || '',
         role: data.role || '',
         program_id: data.program_id || '',
+        educador_id: data.educador_id || '',
         team: data.team || '',
         status: data.status || 'ativo',
         periodicity_days: data.periodicity_days || 15,
         next_date: extractDate(data.next_date),
         goals: data.goals || '',
       })
+
+      if (ppList.length > 0) {
+        setParticipantPrograms(
+          ppList.map((pp) => ({
+            program_id: pp.program_id,
+            educador_id: pp.educador_id || data.educador_id || '',
+            status: pp.status || (data.status as any) || 'ativo',
+          })),
+        )
+      } else if (data.program_id) {
+        setParticipantPrograms([
+          {
+            program_id: data.program_id,
+            educador_id: data.educador_id || '',
+            status: (data.status as any) || 'ativo',
+          },
+        ])
+      }
     } catch (e) {
       console.error(e)
       toast({ description: 'Erro ao carregar cliente.', variant: 'destructive' })
@@ -122,13 +161,49 @@ export default function ParticipantDetail() {
   const handleChange = (field: string, value: any) =>
     setFormData((prev) => ({ ...prev, [field]: value }))
 
+  const toggleProgram = (progId: string) => {
+    setParticipantPrograms((prev) => {
+      const exists = prev.some((p) => p.program_id === progId)
+      if (exists) {
+        return prev.filter((p) => p.program_id !== progId)
+      }
+      return [
+        ...prev,
+        {
+          program_id: progId,
+          educador_id: formData.educador_id || user?.id || '',
+          status: (formData.status as any) || 'ativo',
+        },
+      ]
+    })
+  }
+
+  const updateProgramEducator = (progId: string, educadorId: string) => {
+    setParticipantPrograms((prev) =>
+      prev.map((item) =>
+        item.program_id === progId ? { ...item, educador_id: educadorId } : item,
+      ),
+    )
+  }
+
   const handleSave = async () => {
     if (!formData.name.trim()) {
       return toast({ description: 'Nome é obrigatório.', variant: 'destructive' })
     }
+    if (participantPrograms.length === 0) {
+      return toast({
+        description: 'Selecione ao menos um programa para o cliente.',
+        variant: 'destructive',
+      })
+    }
     setSaving(true)
     setFieldErrors({})
     try {
+      // O primeiro programa selecionado é mantido no campo legado program_id para compatibilidade
+      const primaryProgramId = participantPrograms[0]?.program_id || formData.program_id
+      const primaryEducatorId =
+        participantPrograms[0]?.educador_id || formData.educador_id || user?.id
+
       const fd = new FormData()
       fd.append('name', formData.name)
       fd.append('birth_date', extractDate(formData.birth_date))
@@ -136,7 +211,10 @@ export default function ParticipantDetail() {
       fd.append('email', formData.email)
       fd.append('company', formData.company)
       fd.append('role', formData.role)
-      fd.append('program_id', formData.program_id)
+      fd.append('program_id', primaryProgramId)
+      if (primaryEducatorId) {
+        fd.append('educador_id', primaryEducatorId)
+      }
       fd.append('team', formData.team)
       fd.append('status', formData.status)
       fd.append('periodicity_days', String(formData.periodicity_days))
@@ -144,6 +222,9 @@ export default function ParticipantDetail() {
       fd.append('goals', formData.goals)
 
       const updatedParticipant = await pb.collection('participants').update(id!, fd)
+
+      // Sincronizar participant_programs (múltiplos programas com educadores próprios)
+      await syncParticipantPrograms(id!, participantPrograms)
 
       // Sincronização automática com a tabela users
       const targetUserId = updatedParticipant.user_id
@@ -428,34 +509,79 @@ export default function ParticipantDetail() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label>Programa Metanoia *</Label>
-              <Select
-                disabled={!isEditable}
-                value={formData.program_id}
-                onValueChange={(v) => handleChange('program_id', v)}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Selecione um programa" />
-                </SelectTrigger>
-                <SelectContent>
-                  {programs.map((p) => (
-                    <SelectItem key={p.id} value={p.id}>
-                      <ProgramName name={p.name} />
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+          <div className="space-y-2">
+            <Label>Equipe / Unidade</Label>
+            <Input
+              disabled={!isEditable}
+              value={formData.team}
+              onChange={(e) => handleChange('team', e.target.value)}
+              placeholder="Nome da equipe, filial ou unidade"
+            />
+          </div>
+
+          {/* Múltiplos Programas com Educador Próprio */}
+          <div className="space-y-3 pt-2">
+            <div>
+              <Label className="text-base font-semibold">Programas Metanoia do Cliente *</Label>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                O cliente pode participar de vários programas ao mesmo tempo na mesma jornada única.
+                Defina o educador específico de cada programa.
+              </p>
             </div>
-            <div className="space-y-2">
-              <Label>Equipe / Unidade</Label>
-              <Input
-                disabled={!isEditable}
-                value={formData.team}
-                onChange={(e) => handleChange('team', e.target.value)}
-                placeholder="Nome da equipe, filial ou unidade"
-              />
+
+            <div className="space-y-2 border rounded-lg p-3 divide-y">
+              {programs.map((prog) => {
+                const isChecked = participantPrograms.some((item) => item.program_id === prog.id)
+                const currentConfig = participantPrograms.find(
+                  (item) => item.program_id === prog.id,
+                )
+                return (
+                  <div key={prog.id} className="pt-2 first:pt-0 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center space-x-2">
+                        <Checkbox
+                          id={`detail-prog-${prog.id}`}
+                          disabled={!isEditable}
+                          checked={isChecked}
+                          onCheckedChange={() => toggleProgram(prog.id)}
+                        />
+                        <Label
+                          htmlFor={`detail-prog-${prog.id}`}
+                          className="cursor-pointer font-medium"
+                        >
+                          <ProgramName name={prog.name} />
+                        </Label>
+                      </div>
+                      {isChecked && <ProgramBadge name={prog.name} size="sm" />}
+                    </div>
+
+                    {/* Educador específico para este programa quando selecionado */}
+                    {isChecked && (
+                      <div className="pl-6 flex items-center gap-2">
+                        <Label className="text-xs text-muted-foreground whitespace-nowrap">
+                          Educador do programa:
+                        </Label>
+                        <Select
+                          disabled={!isEditable}
+                          value={currentConfig?.educador_id || formData.educador_id || ''}
+                          onValueChange={(val) => updateProgramEducator(prog.id, val)}
+                        >
+                          <SelectTrigger className="h-8 text-xs max-w-xs">
+                            <SelectValue placeholder="Selecione o educador" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {educatorsList.map((edu) => (
+                              <SelectItem key={edu.id} value={edu.id}>
+                                {edu.name || edu.email}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
             </div>
           </div>
         </CardContent>

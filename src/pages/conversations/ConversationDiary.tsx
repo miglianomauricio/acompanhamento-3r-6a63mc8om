@@ -37,6 +37,7 @@ import { format } from 'date-fns'
 import { ClientContextCard } from '@/components/ClientContextCard'
 import { isAltaPotenciaProgram } from '@/lib/program-utils'
 import { AltaPotenciaSpeedometer } from '@/components/AltaPotenciaSpeedometer'
+import { ProgramBadge } from '@/components/ProgramName'
 import { DeleteConfirmationDialog } from '@/components/DeleteConfirmationDialog'
 import { CalendarExport } from '@/components/CalendarExport'
 import { deleteConversation } from '@/services/conversations'
@@ -441,6 +442,13 @@ function DiaryTimelineEntry({
             <Badge variant="secondary" className="text-xs">
               {FORMAT_LABELS[conv.format] || conv.format || 'Conversa'}
             </Badge>
+            {/* Selinho colorido do programa originador */}
+            {(conv.expand?.program_id?.name || participant?.expand?.program_id?.name) && (
+              <ProgramBadge
+                name={conv.expand?.program_id?.name || participant?.expand?.program_id?.name}
+                size="sm"
+              />
+            )}
             {conv.duration ? (
               <span className="text-xs text-muted-foreground flex items-center gap-1">
                 <Clock className="w-3.5 h-3.5" /> {conv.duration} min
@@ -660,6 +668,17 @@ function DiscoveryTimelineCard({ discovery }: { discovery: DiaryDiscovery }) {
               <Sparkles className="w-3 h-3 text-metanoia-orange-600" />
               Descobertas
             </Badge>
+            {/* Selinho colorido com o programa originador */}
+            {(disc.expand?.program_id?.name ||
+              disc.expand?.participant_id?.expand?.program_id?.name) && (
+              <ProgramBadge
+                name={
+                  disc.expand?.program_id?.name ||
+                  disc.expand?.participant_id?.expand?.program_id?.name
+                }
+                size="sm"
+              />
+            )}
           </div>
 
           <div className="flex items-center gap-1.5">

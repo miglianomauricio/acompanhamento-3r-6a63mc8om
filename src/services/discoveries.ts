@@ -41,19 +41,19 @@ export const getDiscoveries = (filter?: string) =>
   pb.collection('discoveries').getFullList<DiscoveryRecord>({
     sort: '-discovery_date,-created',
     filter: filter || '',
-    expand: 'participant_id.program_id',
+    expand: 'participant_id.program_id,program_id',
   })
 
 export const getDiscoveriesByParticipant = (participantId: string) =>
   pb.collection('discoveries').getFullList<DiscoveryRecord>({
     sort: '-discovery_date,-created',
     filter: `participant_id = "${participantId}"`,
-    expand: 'participant_id',
+    expand: 'participant_id,program_id',
   })
 
 export const getDiscovery = (id: string) =>
   pb.collection('discoveries').getOne<DiscoveryRecord>(id, {
-    expand: 'participant_id.program_id',
+    expand: 'participant_id.program_id,program_id',
   })
 
 export const createDiscovery = (data: Partial<DiscoveryRecord> | FormData) =>

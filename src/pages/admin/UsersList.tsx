@@ -9,11 +9,20 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { UserCog, ChevronRight, Plus, Pencil, Search } from 'lucide-react'
 import { ParticipantAvatar } from '@/components/ParticipantAvatar'
-import { ProgramName } from '@/components/ProgramName'
+import { ProgramBadge } from '@/components/ProgramName'
 import { DeleteConfirmationDialog } from '@/components/DeleteConfirmationDialog'
 import { canDeleteParticipant } from '@/lib/delete-permissions'
 import { deleteParticipant } from '@/services/participants'
 import { deleteUser } from '@/services/users'
+import { getPrograms } from '@/services/programs'
+import { isMetanoiaProgram, displayProgramName } from '@/lib/program-utils'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 
 type ListUser = {
   id: string
@@ -44,6 +53,11 @@ type ListParticipant = {
   }
 }
 
+type PersonProgram = {
+  id: string
+  name: string
+}
+
 type Person = {
   key: string
   /** Id de navegação: user.id quando há conta de login, senão participant.id */
@@ -63,16 +77,36 @@ type Person = {
   goals?: string
   avatarUrl: string | null
   programName?: string
+  programs: PersonProgram[]
 }
 
 function normalizeEmail(email?: string): string {
   return (email || '').trim().toLowerCase()
 }
 
-function buildUnion(users: ListUser[], participants: ListParticipant[]): Person[] {
+function buildUnion(
+  users: ListUser[],
+  participants: ListParticipant[],
+  participantProgramsList: any[],
+): Person[] {
   const peopleByKey = new Map<string, Person>()
   const userIdByKey = new Map<string, string>() // user.id -> match key
   const emailToKey = new Map<string, string>() // email normalizado -> match key
+  const participantIdToKey = new Map<string, string>() // participant.id -> match key
+
+  // Map de programas por participant_id
+  const programsByParticipantId = new Map<string, PersonProgram[]>()
+  for (const pp of participantProgramsList) {
+    if (!pp.participant_id) continue
+    const progId = pp.program_id
+    const progName = pp.expand?.program_id?.name
+    if (!progId || !progName) continue
+    const existingList = programsByParticipantId.get(pp.participant_id) || []
+    if (!existingList.some((item) => item.id === progId)) {
+      existingList.push({ id: progId, name: progName })
+    }
+    programsByParticipantId.set(pp.participant_id, existingList)
+  }
 
   // 1) Cria uma pessoa para cada conta de login (users)
   for (const user of users) {
@@ -89,6 +123,7 @@ function buildUnion(users: ListUser[], participants: ListParticipant[]): Person[
       email: user.email,
       accountRole: user.role || 'participante',
       avatarUrl: user.avatar ? pb.files.getUrl(user, user.avatar) : null,
+      programs: [],
     })
   }
 
@@ -103,7 +138,17 @@ function buildUnion(users: ListUser[], participants: ListParticipant[]): Person[
       if (emailKey) matchKey = emailToKey.get(emailKey)
     }
 
+    // Programas associados a este participante
+    const directPrograms = programsByParticipantId.get(participant.id) || []
+    if (directPrograms.length === 0 && participant.expand?.program_id?.name) {
+      directPrograms.push({
+        id: participant.program_id || 'direct',
+        name: participant.expand.program_id.name,
+      })
+    }
+
     if (matchKey) {
+      participantIdToKey.set(participant.id, matchKey)
       // Mesma pessoa em ambas as coleções: prioriza os dados da ficha do
       // cliente, mantendo o e-mail/papel/active da conta de login.
       const existing = peopleByKey.get(matchKey)!
@@ -119,9 +164,16 @@ function buildUnion(users: ListUser[], participants: ListParticipant[]): Person[
         participant.avatar && participant.avatar !== existing.avatarUrl
           ? pb.files.getUrl(participant, participant.avatar)
           : existing.avatarUrl
+      // Mesclar programas sem duplicar
+      for (const dp of directPrograms) {
+        if (!existing.programs.some((ep) => ep.id === dp.id)) {
+          existing.programs.push(dp)
+        }
+      }
     } else {
       // Participant sem vínculo com conta de login: item novo a partir da ficha
       const newKey = `participant:${participant.id}`
+      participantIdToKey.set(participant.id, newKey)
       peopleByKey.set(newKey, {
         key: newKey,
         navId: participant.id,
@@ -137,6 +189,7 @@ function buildUnion(users: ListUser[], participants: ListParticipant[]): Person[
         goals: participant.goals,
         avatarUrl: participant.avatar ? pb.files.getUrl(participant, participant.avatar) : null,
         programName: participant.expand?.program_id?.name,
+        programs: [...directPrograms],
       })
     }
   }
@@ -170,25 +223,40 @@ function canDeletePerson(user: any, person: Person): boolean {
 export default function UsersList() {
   const { user } = useAuth()
   const [people, setPeople] = useState<Person[]>([])
+  const [programs, setPrograms] = useState<any[]>([])
+  const [selectedProgram, setSelectedProgram] = useState<string>('all')
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    getPrograms()
+      .then((progs) => setPrograms(progs.filter((p) => isMetanoiaProgram(p.name))))
+      .catch(() => {})
+  }, [])
 
   useEffect(() => {
     let cancelled = false
 
     async function load() {
       try {
-        const [usersResult, participantsResult] = await Promise.all([
+        const [usersResult, participantsResult, ppResult] = await Promise.all([
           pb.collection('users').getFullList<ListUser>({ sort: '-created' }),
           pb.collection('participants').getFullList<ListParticipant>({
             sort: '-created',
             expand: 'program_id,educador_id',
           }),
+          pb
+            .collection('participant_programs')
+            .getFullList({
+              sort: 'created',
+              expand: 'program_id',
+            })
+            .catch(() => []),
         ])
 
         if (cancelled) return
-        setPeople(buildUnion(usersResult, participantsResult))
+        setPeople(buildUnion(usersResult, participantsResult, ppResult))
       } catch (err) {
         if (!cancelled) {
           setError(err instanceof Error ? err.message : 'Erro ao carregar pessoas')
@@ -207,11 +275,24 @@ export default function UsersList() {
 
   const filtered = useMemo(() => {
     const query = search.trim().toLowerCase()
-    if (!query) return people
-    return people.filter(
-      (p) => p.name.toLowerCase().includes(query) || p.email.toLowerCase().includes(query),
-    )
-  }, [people, search])
+    return people.filter((p) => {
+      // Filtro por texto
+      if (
+        query &&
+        !p.name.toLowerCase().includes(query) &&
+        !p.email.toLowerCase().includes(query) &&
+        !(p.company && p.company.toLowerCase().includes(query))
+      ) {
+        return false
+      }
+      // Filtro por programa: quem está em 2 programas aparece nos dois filtros
+      if (selectedProgram !== 'all') {
+        const inProgram = p.programs.some((prog) => prog.id === selectedProgram)
+        if (!inProgram) return false
+      }
+      return true
+    })
+  }, [people, search, selectedProgram])
 
   if (error) {
     return (
@@ -241,14 +322,32 @@ export default function UsersList() {
         </Button>
       </div>
 
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-        <Input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Buscar por nome ou e-mail..."
-          className="pl-9"
-        />
+      {/* Barra de Filtros: Busca + Filtro por Programa */}
+      <div className="flex flex-col sm:flex-row gap-3">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <Input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Buscar por nome, e-mail ou empresa..."
+            className="pl-9"
+          />
+        </div>
+        <div className="w-full sm:w-64">
+          <Select value={selectedProgram} onValueChange={setSelectedProgram}>
+            <SelectTrigger>
+              <SelectValue placeholder="Filtrar por programa" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos os programas</SelectItem>
+              {programs.map((p) => (
+                <SelectItem key={p.id} value={p.id}>
+                  {displayProgramName(p.name)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       {loading ? (
@@ -281,21 +380,24 @@ export default function UsersList() {
                         </div>
                         <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1 flex-wrap">
                           {person.email && <span className="truncate">{person.email}</span>}
-                          {person.email && (person.company || person.programName) && <span>•</span>}
+                          {person.email && person.company && <span>•</span>}
                           {person.participantRole && <span>{person.participantRole}</span>}
                           {person.participantRole && person.company && <span>•</span>}
                           {person.company && <span>{person.company}</span>}
-                          {(person.company || person.participantRole) && person.programName && (
-                            <span>•</span>
-                          )}
-                          {person.programName && (
-                            <ProgramName
-                              name={person.programName}
-                              display={false}
-                              className="text-primary"
-                            />
-                          )}
                         </div>
+                        {/* Chips coloridos de TODOS os programas da pessoa */}
+                        {person.programs.length > 0 && (
+                          <div className="flex items-center gap-1.5 flex-wrap mt-2">
+                            {person.programs.map((prog) => (
+                              <ProgramBadge key={prog.id} name={prog.name} size="sm" />
+                            ))}
+                          </div>
+                        )}
+                        {person.programs.length === 0 && person.programName && (
+                          <div className="flex items-center gap-1.5 flex-wrap mt-2">
+                            <ProgramBadge name={person.programName} size="sm" />
+                          </div>
+                        )}
                       </div>
                     </div>
                     <ChevronRight className="w-5 h-5 text-muted-foreground group-hover:text-primary shrink-0" />
