@@ -580,7 +580,7 @@ function DiaryTimelineEntry({
           {/* Região de Lucro (3R) */}
           <div className="p-4 rounded-lg bg-stone-50/50 border border-stone-200/80 space-y-1.5">
             <div className="flex items-center gap-1.5 text-stone-900 font-semibold text-sm">
-              <Coins className="w-4 h-4 text-metanoia-green-600" />
+              <Coins className="w-4 h-4 text-[#D76B00]" />
               <span>Região de Lucro (3R)</span>
             </div>
             <p className="text-sm text-stone-700 whitespace-pre-wrap leading-relaxed">

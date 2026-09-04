@@ -95,7 +95,6 @@ function Monthly3RStation({ month, index }: Monthly3RStationProps) {
         {hasRz && (
           <div className="bg-white rounded-xl p-4 sm:p-5 border border-stone-200/80 shadow-2xs space-y-2.5">
             <div className="flex items-center gap-2 text-[#004538] font-bold text-xs uppercase tracking-wider">
-              <span className="w-2 h-2 rounded-full bg-[#004538] shrink-0" />
               <CheckCircle2 className="w-4 h-4 text-[#004538] shrink-0" />
               <span className="text-[12px] font-bold tracking-tight">REALIZAÇÕES (3R)</span>
             </div>
@@ -114,7 +113,6 @@ function Monthly3RStation({ month, index }: Monthly3RStationProps) {
         {hasRes && (
           <div className="bg-white rounded-xl p-4 sm:p-5 border border-stone-200/80 shadow-2xs space-y-2.5">
             <div className="flex items-center gap-2 text-[#004538] font-bold text-xs uppercase tracking-wider">
-              <span className="w-2 h-2 rounded-full bg-[#004538] shrink-0" />
               <TrendingUp className="w-4 h-4 text-[#004538] shrink-0" />
               <span className="text-[12px] font-bold tracking-tight">RESULTADOS (3R)</span>
             </div>
@@ -133,7 +131,6 @@ function Monthly3RStation({ month, index }: Monthly3RStationProps) {
         {hasRl && (
           <div className="bg-white rounded-xl p-4 sm:p-5 border border-stone-200/80 shadow-2xs space-y-2.5">
             <div className="flex items-center gap-2 text-[#D76B00] font-bold text-xs uppercase tracking-wider">
-              <span className="w-2 h-2 rounded-full bg-[#D76B00] shrink-0" />
               <Coins className="w-4 h-4 text-[#D76B00] shrink-0" />
               <span className="text-[12px] font-bold tracking-tight">REGIÃO DE LUCRO (3R)</span>
             </div>
