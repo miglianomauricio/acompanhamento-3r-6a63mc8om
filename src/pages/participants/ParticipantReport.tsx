@@ -251,7 +251,7 @@ export default function ParticipantReport() {
   )
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6 pb-20 print:p-0 print:m-0 print:space-y-6 print:max-w-none bg-stone-50/40 min-h-screen">
+    <div className="report-print-container max-w-6xl mx-auto space-y-6 pb-20 print:p-0 print:m-0 print:space-y-6 print:max-w-none print:bg-white bg-stone-50/40 min-h-screen print:min-h-0">
       {/* Barra de Ações Superior (Oculta na Impressão) */}
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden bg-white p-3.5 sm:p-4 rounded-2xl border border-stone-200/90 shadow-2xs">
         <div className="flex items-center gap-2">
@@ -306,7 +306,7 @@ export default function ParticipantReport() {
       )}
 
       {/* DOCUMENTO PRINCIPAL / MAPA DA JORNADA */}
-      <main className="bg-white rounded-3xl border border-stone-200/90 shadow-xs p-6 sm:p-10 print:p-8 print:border-none print:shadow-none space-y-8">
+      <main className="report-print-sheet bg-white rounded-3xl border border-stone-200/90 shadow-xs p-6 sm:p-10 print:p-0 print:border-none print:shadow-none print:rounded-none space-y-8">
         {/* ========================================================================= */}
         {/* A. CABEÇALHO EXECUTIVO                                                    */}
         {/* ========================================================================= */}
@@ -459,7 +459,7 @@ export default function ParticipantReport() {
                 return (
                   <section
                     key={m.key}
-                    className="relative flex flex-col md:flex-row items-start gap-5 sm:gap-8 break-inside-avoid print:page-break-after"
+                    className="station-break-avoid relative flex flex-col md:flex-row items-start gap-5 sm:gap-8 break-inside-avoid print:pt-4"
                   >
                     {/* Badge do Mês na Linha do Tempo */}
                     <div className="shrink-0 flex md:flex-col items-center gap-2 self-start z-10 w-full md:w-24">

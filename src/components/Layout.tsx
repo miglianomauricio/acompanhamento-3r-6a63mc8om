@@ -68,9 +68,9 @@ export default function Layout() {
   const activeProgramParam = new URLSearchParams(location.search).get('program')
 
   return (
-    <SidebarProvider>
-      <div className="flex h-screen bg-stone-50 w-full overflow-hidden">
-        <Sidebar>
+    <SidebarProvider className="print:block print:min-h-0 print:h-auto print:bg-white">
+      <div className="flex h-screen bg-stone-50 w-full overflow-hidden print:block print:h-auto print:overflow-visible print:bg-white">
+        <Sidebar className="print:hidden">
           <SidebarHeader className="p-4 border-b">
             <Link to="/" className="flex items-center">
               <span className="font-serif text-2xl lowercase tracking-tight text-primary">
@@ -152,12 +152,12 @@ export default function Layout() {
           </SidebarFooter>
         </Sidebar>
 
-        <main className="flex-1 flex flex-col overflow-hidden">
-          <header className="h-14 border-b bg-white flex items-center px-4 shrink-0 md:hidden">
+        <main className="flex-1 flex flex-col overflow-hidden print:block print:h-auto print:overflow-visible print:bg-white print:p-0">
+          <header className="h-14 border-b bg-white flex items-center px-4 shrink-0 md:hidden print:hidden">
             <SidebarTrigger />
             <span className="ml-4 font-serif font-medium text-primary">Acompanhamento 3R</span>
           </header>
-          <div className="flex-1 overflow-auto p-4 md:p-8">
+          <div className="flex-1 overflow-auto p-4 md:p-8 print:p-0 print:m-0 print:overflow-visible print:h-auto">
             <Outlet />
           </div>
         </main>

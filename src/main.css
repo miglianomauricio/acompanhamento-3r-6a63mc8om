@@ -107,17 +107,87 @@
     size: A4 portrait;
   }
 
-  body {
+  *,
+  *::before,
+  *::after {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
-    background-color: #ffffff !important;
   }
 
-  .print\:hidden {
+  html,
+  body {
+    background-color: #ffffff !important;
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+  }
+
+  /* Ocultar elementos marcados para não impressão */
+  .print\:hidden,
+  [data-sidebar='sidebar'],
+  [data-sidebar='trigger'],
+  [data-sidebar='rail'],
+  header,
+  nav {
     display: none !important;
   }
 
+  /* Resetar altura e overflow de contêineres e wrappers do app para permitir paginação natural */
+  .group\/sidebar-wrapper,
+  .group\/sidebar-wrapper > div,
+  main,
+  #root,
+  .h-screen,
+  .min-h-screen,
+  .min-h-svh,
+  .overflow-hidden,
+  .overflow-auto,
+  .overflow-y-auto {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+    position: static !important;
+    background: transparent !important;
+    background-color: transparent !important;
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+  }
+
+  /* Garantir que o contêiner do relatório fique centralizado horizontalmente na página A4 */
+  .report-print-container {
+    max-width: 800px !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    border: none !important;
+    width: 100% !important;
+  }
+
+  .report-print-sheet {
+    max-width: 800px !important;
+    margin: 0 auto !important;
+    background: #ffffff !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    width: 100% !important;
+  }
+
   .break-inside-avoid {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .station-break-avoid {
     break-inside: avoid !important;
     page-break-inside: avoid !important;
   }

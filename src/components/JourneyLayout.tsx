@@ -66,7 +66,7 @@ export default function JourneyLayout() {
   return (
     <div className="min-h-screen bg-stone-50/70 flex flex-col font-sans text-stone-900">
       {/* Top Navbar */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-stone-200/80 shadow-xs">
+      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-stone-200/80 shadow-xs print:hidden">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16 sm:h-20">
             {/* Logo and Program Badge */}
@@ -227,12 +227,12 @@ export default function JourneyLayout() {
       </header>
 
       {/* Main Page Body */}
-      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+      <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 print:p-0 print:m-0 print:max-w-none print:w-full">
         <Outlet context={{ participant, loadingParticipant }} />
       </main>
 
       {/* Footer */}
-      <footer className="mt-auto border-t border-stone-200 bg-white/60 py-6 text-center text-xs text-stone-500">
+      <footer className="mt-auto border-t border-stone-200 bg-white/60 py-6 text-center text-xs text-stone-500 print:hidden">
         <div className="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center gap-2 font-serif text-stone-700">
             <span className="font-bold text-primary">metanoia</span>
