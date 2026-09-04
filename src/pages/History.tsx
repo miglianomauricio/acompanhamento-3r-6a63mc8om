@@ -405,10 +405,10 @@ export default function History() {
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <h1 className="text-3xl font-serif font-bold text-primary mb-1">História</h1>
+            <h1 className="text-3xl font-serif font-bold text-primary mb-1">Indicador 3R</h1>
             {isClient && (
               <Badge variant="outline" className="text-xs bg-stone-100 text-stone-700">
-                Minha História
+                Meu Indicador 3R
               </Badge>
             )}
           </div>
