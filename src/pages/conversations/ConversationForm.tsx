@@ -41,6 +41,7 @@ import { isAltaPotenciaProgram, displayProgramName, isMetanoiaProgram } from '@/
 import { getPrograms } from '@/services/programs'
 import { AltaPotenciaSpeedometer } from '@/components/AltaPotenciaSpeedometer'
 import { ClientContextCard, ClientContextParticipant } from '@/components/ClientContextCard'
+import { DeepeningQuestionsPopover } from '@/components/conversations/DeepeningQuestionsPopover'
 
 const ACCEPTED_EXTS = ['.txt', '.docx']
 const MAX_FILE_SIZE = 10 * 1024 * 1024 // 10MB
@@ -815,9 +816,10 @@ Exemplo:
               <span className="font-bold text-sm tracking-wide text-stone-900 uppercase block">
                 REVELAÇÃO
               </span>
-              <p className="font-medium text-stone-800 text-sm mt-0.5">
-                O que ele passou a enxergar?
-              </p>
+              <div className="flex items-center gap-1.5 mt-0.5">
+                <p className="font-medium text-stone-800 text-sm">O que ele passou a enxergar?</p>
+                <DeepeningQuestionsPopover fieldKey="revelacao" />
+              </div>
               <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
                 O que percebeu sobre si, sua liderança, equipe ou negócio que antes não via — ou via
                 de outra maneira?
@@ -835,9 +837,10 @@ Exemplo:
               <span className="font-bold text-sm tracking-wide text-stone-900 uppercase block">
                 SIGNIFICADO
               </span>
-              <p className="font-medium text-stone-800 text-sm mt-0.5">
-                E o que isso muda para ele?
-              </p>
+              <div className="flex items-center gap-1.5 mt-0.5">
+                <p className="font-medium text-stone-800 text-sm">E o que isso muda para ele?</p>
+                <DeepeningQuestionsPopover fieldKey="significado" />
+              </div>
               <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
                 Por que essa percepção importa? O que passou a fazer sentido ou ganhou um novo
                 significado?
@@ -855,9 +858,10 @@ Exemplo:
               <span className="font-bold text-sm tracking-wide text-stone-900 uppercase block">
                 EXPERIMENTAÇÃO
               </span>
-              <p className="font-medium text-stone-800 text-sm mt-0.5">
-                O que ele vai colocar à prova?
-              </p>
+              <div className="flex items-center gap-1.5 mt-0.5">
+                <p className="font-medium text-stone-800 text-sm">O que ele vai colocar à prova?</p>
+                <DeepeningQuestionsPopover fieldKey="experimentacao" />
+              </div>
               <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
                 Que nova ação, conversa, comportamento ou maneira de fazer pode experimentar a
                 partir do que percebeu?
@@ -875,9 +879,10 @@ Exemplo:
               <span className="font-bold text-sm tracking-wide text-stone-900 uppercase block">
                 INCORPORAÇÃO
               </span>
-              <p className="font-medium text-stone-800 text-sm mt-0.5">
-                O que começa a virar prática?
-              </p>
+              <div className="flex items-center gap-1.5 mt-0.5">
+                <p className="font-medium text-stone-800 text-sm">O que começa a virar prática?</p>
+                <DeepeningQuestionsPopover fieldKey="incorporacao" />
+              </div>
               <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
                 O que ele já experimentou, voltou a fazer e começa a incorporar à sua maneira de
                 agir?
@@ -911,9 +916,10 @@ Exemplo:
               <span className="font-bold text-sm tracking-wide text-stone-900 uppercase block">
                 REALIZAÇÕES
               </span>
-              <p className="font-medium text-stone-800 text-sm mt-0.5">
-                O que efetivamente aconteceu?
-              </p>
+              <div className="flex items-center gap-1.5 mt-0.5">
+                <p className="font-medium text-stone-800 text-sm">O que efetivamente aconteceu?</p>
+                <DeepeningQuestionsPopover fieldKey="realizacoes" />
+              </div>
               <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
                 O que saiu da intenção e virou ação, entrega, decisão, mudança ou conquista
                 concreta?
@@ -931,9 +937,10 @@ Exemplo:
               <span className="font-bold text-sm tracking-wide text-stone-900 uppercase block">
                 RESULTADOS
               </span>
-              <p className="font-medium text-stone-800 text-sm mt-0.5">
-                E o que mudou por causa disso?
-              </p>
+              <div className="flex items-center gap-1.5 mt-0.5">
+                <p className="font-medium text-stone-800 text-sm">E o que mudou por causa disso?</p>
+                <DeepeningQuestionsPopover fieldKey="resultados" />
+              </div>
               <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
                 Que efeitos conseguimos observar ou medir? Que números, indicadores, comportamentos
                 ou fatos demonstram resultado?
@@ -951,9 +958,10 @@ Exemplo:
               <span className="font-bold text-sm tracking-wide text-stone-900 uppercase block">
                 REGIÃO DE LUCRO
               </span>
-              <p className="font-medium text-stone-800 text-sm mt-0.5">
-                Onde mais podemos gerar valor?
-              </p>
+              <div className="flex items-center gap-1.5 mt-0.5">
+                <p className="font-medium text-stone-800 text-sm">Onde mais podemos gerar valor?</p>
+                <DeepeningQuestionsPopover fieldKey="regiao_de_lucro" />
+              </div>
               <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
                 Quem, que equipe, necessidade ou próximo desafio apareceu e poderia ser desenvolvido
                 pela Metanoia? Há continuidade, outro programa ou indicação possível?
