@@ -103,8 +103,8 @@
 
 @media print {
   @page {
-    margin: 12mm 15mm;
-    size: A4 portrait;
+    size: A4;
+    margin: 12mm;
   }
 
   *,
@@ -170,10 +170,10 @@
     page-break-inside: avoid !important;
   }
 
-  /* Garantir que o contêiner do relatório fique centralizado horizontalmente na página A4 */
+  /* Garantir que o contêiner do relatório preencha a largura total do A4 */
   .report-print-container {
     max-width: 100% !important;
-    margin: 0 auto !important;
+    margin: 0 !important;
     padding: 0 !important;
     background: transparent !important;
     box-shadow: none !important;
@@ -183,7 +183,7 @@
 
   .report-print-sheet {
     max-width: 100% !important;
-    margin: 0 auto !important;
+    margin: 0 !important;
     background: #ffffff !important;
     border: none !important;
     box-shadow: none !important;
@@ -199,17 +199,18 @@
   .station-break-avoid {
     break-inside: avoid !important;
     page-break-inside: avoid !important;
+    break-after: auto !important;
+    page-break-after: auto !important;
     display: flex !important;
     flex-direction: row !important;
     align-items: flex-start !important;
-    page-break-before: auto !important;
+    width: 100% !important;
   }
 
-  /* Garantir que containers internos de grid fiquem legíveis no print */
-  .station-break-avoid .grid {
-    break-inside: auto;
-  }
-
+  /* Cards e blocos internos da estação nunca quebram internamente */
+  .station-break-avoid .station-card-avoid,
+  .station-break-avoid .grid > div,
+  .station-break-avoid .grid,
   .report-card,
   [data-slot='card'],
   .card {
