@@ -34,19 +34,29 @@ export default function Login() {
     e.preventDefault()
     setError('')
     setLoading(true)
-    const { error: signInError } = await signIn(email, password)
-    setLoading(false)
+    try {
+      const { error: signInError } = await signIn(email.trim(), password)
+      setLoading(false)
 
-    if (signInError) {
-      const err = signInError as any
-      setError(err?.response?.error || 'Credenciais inválidas.')
-    } else {
-      const authRecord = pb.authStore.record as any
-      if (authRecord?.role === 'participante') {
-        navigate('/jornada')
+      if (signInError) {
+        const err = signInError as any
+        const message =
+          err?.response?.error ||
+          err?.data?.error ||
+          err?.message ||
+          (typeof err === 'string' ? err : 'Credenciais inválidas. Verifique seu e-mail e senha.')
+        setError(message)
       } else {
-        navigate('/')
+        const authRecord = pb.authStore.record as any
+        if (authRecord?.role === 'participante') {
+          navigate('/jornada', { replace: true })
+        } else {
+          navigate('/', { replace: true })
+        }
       }
+    } catch (unhandledErr: any) {
+      setLoading(false)
+      setError(unhandledErr?.message || 'Ocorreu um erro inesperado ao realizar login.')
     }
   }
 

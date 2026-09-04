@@ -49,16 +49,45 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, [])
 
   const signIn = async (email: string, password: string) => {
+    const cleanEmail = (email || '').trim()
     try {
+      // 1. Tentar via endpoint customizado /backend/v1/login (checa active flag e retorna record + token)
       const result = await pb.send('/backend/v1/login', {
         method: 'POST',
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email: cleanEmail, password }),
         headers: { 'Content-Type': 'application/json' },
       })
       pb.authStore.save(result.token, result.record)
       return { error: null }
-    } catch (error) {
-      return { error }
+    } catch (err: any) {
+      // Se o endpoint customizado falhou por erro de credenciais ou conta desativada (401 ou 403 com mensagem explícita), repassar
+      const status = err?.status || err?.response?.status
+      const customMsg = err?.response?.error || err?.data?.error
+      if (status === 403 && customMsg) {
+        return { error: err }
+      }
+
+      // Se falhou por 404, rede ou problema com a rota customizada, tentar auth padrão PocketBase
+      try {
+        const authData = await pb.collection('users').authWithPassword(cleanEmail, password)
+        const record = authData.record as any
+        if (record && record.active === false) {
+          pb.authStore.clear()
+          return {
+            error: {
+              status: 403,
+              response: {
+                error: 'Sua conta foi desativada. Entre em contato com o administrador.',
+              },
+              message: 'Sua conta foi desativada. Entre em contato com o administrador.',
+            },
+          }
+        }
+        return { error: null }
+      } catch (fallbackErr: any) {
+        // Se a rota customizada retornou uma mensagem legível, priorizar ela
+        return { error: customMsg ? err : fallbackErr }
+      }
     }
   }
 
