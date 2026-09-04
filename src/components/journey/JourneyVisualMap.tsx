@@ -1,4 +1,4 @@
-import { Sparkles, Lightbulb, Target, CheckCircle2, TrendingUp, Award, Compass } from 'lucide-react'
+import { Sparkles, Lightbulb, Wrench, CheckCircle2, TrendingUp, Award, Compass } from 'lucide-react'
 
 export interface JourneyStageItem {
   key: string
@@ -27,7 +27,7 @@ export const JOURNEY_7_STAGES: JourneyStageItem[] = [
     key: 'experimentacao',
     label: 'Experimentação',
     subtitle: 'Prática',
-    icon: Target,
+    icon: Wrench,
     description: 'Testes de novas posturas e iniciativas',
   },
   {

@@ -11,9 +11,10 @@ import {
   Clock,
   Sparkles,
   TrendingUp,
-  Briefcase,
   Lightbulb,
   Target,
+  Wrench,
+  Coins,
   User,
   Loader2,
   ChevronDown,
@@ -330,7 +331,7 @@ export default function JourneyRealizations() {
                         {conv.realizacao && conv.realizacao !== conv.realizacoes && (
                           <div className="p-4 rounded-xl bg-stone-50/70 border border-stone-200/80 space-y-1.5 md:col-span-2">
                             <div className="flex items-center gap-1.5 text-metanoia-orange-800 font-semibold text-sm">
-                              <Target className="w-4 h-4 text-metanoia-orange-500" />
+                              <Wrench className="w-4 h-4 text-metanoia-orange-500" />
                               <span>Experimentação Prática & Ações de Campo</span>
                             </div>
                             <p className="text-xs sm:text-sm text-stone-700 whitespace-pre-wrap leading-relaxed">
@@ -352,7 +353,7 @@ export default function JourneyRealizations() {
                     {hasResults && (
                       <div className="space-y-3">
                         <h4 className="text-xs font-bold uppercase tracking-wider text-metanoia-green-800 flex items-center gap-1.5">
-                          <Briefcase className="w-3.5 h-3.5 text-metanoia-green-600" />
+                          <TrendingUp className="w-3.5 h-3.5 text-metanoia-green-600" />
                           Resultados Concretos & Impacto
                         </h4>
 
@@ -361,7 +362,7 @@ export default function JourneyRealizations() {
                           {conv.resultados && (
                             <div className="p-4 rounded-xl bg-metanoia-green-50/50 border border-metanoia-green-200/80 space-y-1.5 md:col-span-2">
                               <div className="flex items-center gap-1.5 text-metanoia-green-950 font-semibold text-sm">
-                                <Briefcase className="w-4 h-4 text-metanoia-green-600" />
+                                <TrendingUp className="w-4 h-4 text-metanoia-green-600" />
                                 <span>Resultados Concretos</span>
                               </div>
                               <p className="text-xs sm:text-sm text-stone-800 whitespace-pre-wrap leading-relaxed">
@@ -374,7 +375,7 @@ export default function JourneyRealizations() {
                           {conv.impacto && (
                             <div className="p-4 rounded-xl bg-stone-50/70 border border-stone-200/80 space-y-1.5">
                               <div className="flex items-center gap-1.5 text-metanoia-orange-700 font-semibold text-sm">
-                                <TrendingUp className="w-4 h-4" />
+                                <Target className="w-4 h-4" />
                                 <span>Incorporação & Impacto</span>
                               </div>
                               <p className="text-xs sm:text-sm text-stone-700 whitespace-pre-wrap leading-relaxed">
@@ -387,7 +388,7 @@ export default function JourneyRealizations() {
                           {conv.regiao_de_lucro && (
                             <div className="p-4 rounded-xl bg-stone-50/70 border border-stone-200/80 space-y-1.5">
                               <div className="flex items-center gap-1.5 text-stone-800 font-semibold text-sm">
-                                <TrendingUp className="w-4 h-4 text-metanoia-green-600" />
+                                <Coins className="w-4 h-4 text-metanoia-green-600" />
                                 <span>Região de Lucro</span>
                               </div>
                               <p className="text-xs sm:text-sm text-stone-700 whitespace-pre-wrap leading-relaxed">

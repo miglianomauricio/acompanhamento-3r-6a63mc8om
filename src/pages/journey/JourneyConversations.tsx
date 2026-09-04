@@ -12,8 +12,8 @@ import {
   Lightbulb,
   Target,
   TrendingUp,
+  Wrench,
   CheckCircle2,
-  Briefcase,
   ChevronDown,
   ChevronUp,
   User,
@@ -209,7 +209,7 @@ export default function JourneyConversations() {
                       {conv.realizacao && (
                         <div className="p-4 rounded-xl bg-stone-50/60 border border-stone-200/80 space-y-1.5">
                           <div className="flex items-center gap-1.5 text-metanoia-orange-700 font-semibold text-sm">
-                            <Target className="w-4 h-4" />
+                            <Wrench className="w-4 h-4" />
                             <span>Experimentação Prática</span>
                           </div>
                           <p className="text-xs sm:text-sm text-stone-700 whitespace-pre-wrap leading-relaxed">
@@ -222,7 +222,7 @@ export default function JourneyConversations() {
                       {conv.impacto && (
                         <div className="p-4 rounded-xl bg-stone-50/60 border border-stone-200/80 space-y-1.5">
                           <div className="flex items-center gap-1.5 text-metanoia-orange-700 font-semibold text-sm">
-                            <TrendingUp className="w-4 h-4" />
+                            <Target className="w-4 h-4" />
                             <span>Incorporação & Impacto</span>
                           </div>
                           <p className="text-xs sm:text-sm text-stone-700 whitespace-pre-wrap leading-relaxed">
@@ -248,7 +248,7 @@ export default function JourneyConversations() {
                       {conv.resultados && (
                         <div className="p-4 rounded-xl bg-metanoia-green-50/40 border border-metanoia-green-200/60 space-y-1.5 md:col-span-2">
                           <div className="flex items-center gap-1.5 text-metanoia-green-800 font-semibold text-sm">
-                            <Briefcase className="w-4 h-4 text-metanoia-green-600" />
+                            <TrendingUp className="w-4 h-4 text-metanoia-green-600" />
                             <span>Resultados Concretos</span>
                           </div>
                           <p className="text-xs sm:text-sm text-stone-800 whitespace-pre-wrap leading-relaxed">

@@ -19,12 +19,12 @@ import {
   Clock,
   Sparkles,
   Lightbulb,
-  Compass,
   CheckCircle2,
-  Briefcase,
   TrendingUp,
+  Wrench,
+  Target,
+  Coins,
   FileText,
-  DollarSign,
   MessageSquare,
   ShieldAlert,
   ChevronDown,
@@ -582,7 +582,7 @@ export default function ParticipantReport() {
                                   {hasExp && (
                                     <div className="bg-stone-50/60 rounded-xl p-3.5 border border-stone-200/80 space-y-1.5 flex flex-col justify-start">
                                       <div className="flex items-center gap-1.5 text-stone-900 font-bold text-xs">
-                                        <Compass className="w-3.5 h-3.5 text-[#D76B00]" />
+                                        <Wrench className="w-3.5 h-3.5 text-[#D76B00]" />
                                         <span>Experimentação</span>
                                       </div>
                                       <p className="text-xs text-stone-700 leading-relaxed whitespace-pre-wrap">
@@ -595,7 +595,7 @@ export default function ParticipantReport() {
                                   {hasInc && (
                                     <div className="bg-stone-50/60 rounded-xl p-3.5 border border-stone-200/80 space-y-1.5 flex flex-col justify-start">
                                       <div className="flex items-center gap-1.5 text-stone-900 font-bold text-xs">
-                                        <TrendingUp className="w-3.5 h-3.5 text-[#D76B00]" />
+                                        <Target className="w-3.5 h-3.5 text-[#D76B00]" />
                                         <span>Incorporação</span>
                                       </div>
                                       <p className="text-xs text-stone-700 leading-relaxed whitespace-pre-wrap">
@@ -644,7 +644,7 @@ export default function ParticipantReport() {
                                       {hasRes && (
                                         <div className="bg-stone-50/60 rounded-xl p-3.5 border border-stone-200/80 space-y-2">
                                           <div className="flex items-center gap-1.5 text-stone-900 font-bold text-xs">
-                                            <Briefcase className="w-3.5 h-3.5 text-[#004538]" />
+                                            <TrendingUp className="w-3.5 h-3.5 text-[#004538]" />
                                             <span>Resultados (3R)</span>
                                           </div>
                                           <ul className="space-y-1 text-xs text-stone-700">
@@ -667,7 +667,7 @@ export default function ParticipantReport() {
                                       {hasRl && (
                                         <div className="bg-stone-50/60 rounded-xl p-3.5 border border-stone-200/80 space-y-2">
                                           <div className="flex items-center gap-1.5 text-stone-900 font-bold text-xs">
-                                            <DollarSign className="w-3.5 h-3.5 text-[#D76B00]" />
+                                            <Coins className="w-3.5 h-3.5 text-[#D76B00]" />
                                             <span>Região de Lucro (3R)</span>
                                           </div>
                                           <ul className="space-y-1 text-xs text-stone-700">

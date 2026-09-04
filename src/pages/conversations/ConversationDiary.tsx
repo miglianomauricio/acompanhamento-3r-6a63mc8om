@@ -15,6 +15,8 @@ import {
   Sparkles,
   TrendingUp,
   Target,
+  Wrench,
+  Coins,
   Briefcase,
   Lightbulb,
   CheckCircle2,
@@ -534,7 +536,7 @@ function DiaryTimelineEntry({
           {/* Experimentação */}
           <div className="p-4 rounded-lg bg-stone-50/50 border border-stone-200/80 space-y-1.5">
             <div className="flex items-center gap-1.5 text-metanoia-orange-700 font-semibold text-sm">
-              <Target className="w-4 h-4" />
+              <Wrench className="w-4 h-4" />
               <span>Experimentação</span>
             </div>
             <p className="text-sm text-stone-700 whitespace-pre-wrap leading-relaxed">
@@ -545,7 +547,7 @@ function DiaryTimelineEntry({
           {/* Incorporação */}
           <div className="p-4 rounded-lg bg-stone-50/50 border border-stone-200/80 space-y-1.5">
             <div className="flex items-center gap-1.5 text-metanoia-orange-700 font-semibold text-sm">
-              <TrendingUp className="w-4 h-4" />
+              <Target className="w-4 h-4" />
               <span>Incorporação</span>
             </div>
             <p className="text-sm text-stone-700 whitespace-pre-wrap leading-relaxed">
@@ -567,7 +569,7 @@ function DiaryTimelineEntry({
           {/* Resultados (3R) */}
           <div className="p-4 rounded-lg bg-stone-50/50 border border-stone-200/80 space-y-1.5">
             <div className="flex items-center gap-1.5 text-stone-900 font-semibold text-sm">
-              <Briefcase className="w-4 h-4 text-metanoia-green-600" />
+              <TrendingUp className="w-4 h-4 text-metanoia-green-600" />
               <span>Resultados (3R)</span>
             </div>
             <p className="text-sm text-stone-700 whitespace-pre-wrap leading-relaxed">
@@ -578,7 +580,7 @@ function DiaryTimelineEntry({
           {/* Região de Lucro (3R) */}
           <div className="p-4 rounded-lg bg-stone-50/50 border border-stone-200/80 space-y-1.5">
             <div className="flex items-center gap-1.5 text-stone-900 font-semibold text-sm">
-              <TrendingUp className="w-4 h-4 text-metanoia-green-600" />
+              <Coins className="w-4 h-4 text-metanoia-green-600" />
               <span>Região de Lucro (3R)</span>
             </div>
             <p className="text-sm text-stone-700 whitespace-pre-wrap leading-relaxed">
