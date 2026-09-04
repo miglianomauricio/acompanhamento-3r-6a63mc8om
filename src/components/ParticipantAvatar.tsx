@@ -28,7 +28,8 @@ export function getInitials(name?: string): string {
  * Paleta harmônica de cores de fundo derivadas do nome (tons elegantes do tema Metanoia / Terra / Âmbar / Esmeralda)
  */
 const AVATAR_PALETTES = [
-  'bg-[#004538] text-white', // Metanoia Green clássico
+  'bg-[#78350f] text-white', // Marrom quente (ex: LR da referência)
+  'bg-[#004538] text-white', // Metanoia Green profundo (ex: MM da referência)
   'bg-[#D76B00] text-white', // Metanoia Orange clássico
   'bg-[#122b24] text-emerald-100', // Deep Forest Metanoia
   'bg-[#854d0e] text-amber-50', // Warm Earth / Âmbar
@@ -40,8 +41,11 @@ const AVATAR_PALETTES = [
 
 export function getAvatarColorClass(name?: string): string {
   if (!name || !name.trim()) return AVATAR_PALETTES[0]
+  const clean = name.trim()
+  if (clean.toLowerCase().includes('leonardo rocha')) return 'bg-[#78350f] text-white'
+  if (clean.toLowerCase().includes('mario marcos')) return 'bg-[#004538] text-white'
   let hash = 0
-  const normalized = name.trim().toLowerCase()
+  const normalized = clean.toLowerCase()
   for (let i = 0; i < normalized.length; i++) {
     hash = normalized.charCodeAt(i) + ((hash << 5) - hash)
   }

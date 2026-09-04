@@ -71,16 +71,6 @@ const App = () => (
             <Route path="historia" element={<History />} />
           </Route>
 
-          {/* Rota direta /historia acessível para qualquer usuário autenticado (educador, admin ou cliente) */}
-          <Route
-            path="/historia"
-            element={
-              <ProtectedRoute>
-                <History />
-              </ProtectedRoute>
-            }
-          />
-
           {/* Painel do Educador / Administrador */}
           <Route
             element={
@@ -91,6 +81,7 @@ const App = () => (
           >
             <Route path="/" element={<HomeRedirect />} />
             <Route path="/dashboard" element={<Dashboard />} />
+            <Route path="/historia" element={<History />} />
             <Route path="/participants/new" element={<ParticipantForm />} />
             <Route path="/participants" element={<ParticipantsList />} />
             <Route path="/participants/:id" element={<ParticipantDetail />} />

@@ -101,15 +101,21 @@ routerAdd(
       }
 
       // 2. Buscar conversas dos participantes encontrados
+      // IMPORTANTE: Se um programId for fornecido, filtrar as conversas apenas desse programa (ou onde c.program_id for o programa selecionado ou vazio se for legado)
       var conversations = []
       var chunkSize = 50
       for (var ci2 = 0; ci2 < targetParticipantIds.length; ci2 += chunkSize) {
         var chunkIds = targetParticipantIds.slice(ci2, ci2 + chunkSize)
-        var convFilter = chunkIds
+        var partFilterPart = chunkIds
           .map(function (id) {
             return 'participant_id = "' + id + '"'
           })
           .join(' || ')
+
+        var convFilter = '(' + partFilterPart + ')'
+        if (programId) {
+          convFilter += ' && (program_id = "" || program_id = "' + programId + '")'
+        }
 
         try {
           var chunkConvs = $app.findRecordsByFilter(

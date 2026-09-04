@@ -49,7 +49,7 @@ export default function JourneyLayout() {
     { label: 'Minhas Conversas', path: '/jornada/conversas', icon: MessageSquare },
     { label: 'Para Aprofundar', path: '/jornada/aprofundar', icon: Sparkles },
     { label: 'Minhas Realizações', path: '/jornada/realizacoes', icon: Trophy },
-    { label: 'Indicador 3R', path: '/historia', icon: Compass },
+    { label: 'Indicador 3R', path: '/jornada/historia', icon: Compass },
     ...(participant?.id
       ? [
           {

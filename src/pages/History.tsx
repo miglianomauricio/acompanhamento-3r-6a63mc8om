@@ -169,6 +169,9 @@ export default function History() {
     if (!isClient && !selectedProgram) return
     setLoading(true)
     setLoading3R(true)
+    // Limpar imediatamente o estado de 3R anterior para não exibir dados de outro programa enquanto carrega
+    setMonthly3R([])
+    setMonthly3RParticipants([])
     try {
       // Buscar em paralelo a consolidação dos 3Rs
       const threeRParams: { program_id?: string; participant_id?: string } = {}
