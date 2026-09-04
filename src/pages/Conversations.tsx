@@ -193,13 +193,9 @@ export default function Conversations() {
           </p>
         </div>{' '}
         <div className="flex items-center gap-2.5 flex-wrap">
-          <Button
-            asChild
-            variant="outline"
-            className="border-metanoia-orange-300 text-metanoia-orange-800 bg-metanoia-orange-50/60 hover:bg-metanoia-orange-100 hover:text-metanoia-orange-900"
-          >
+          <Button asChild className="bg-[#004538] hover:bg-[#00342a] text-white">
             <Link to="/conversations/discoveries/new">
-              <Sparkles className="w-4 h-4 mr-2 text-metanoia-orange-600" /> + Novas Descobertas
+              <Sparkles className="w-4 h-4 mr-1.5 text-metanoia-orange-500" /> Novas Descobertas
             </Link>
           </Button>
           <Button asChild className="bg-[#004538] hover:bg-[#00342a] text-white">
