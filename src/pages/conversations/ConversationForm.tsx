@@ -629,175 +629,7 @@ export default function ConversationForm() {
         </CardContent>
       </Card>
 
-      {/* Main Section 2: Transcrição e Preenchimento Automático por IA */}
-      <Card className="border-metanoia-orange-300 bg-gradient-to-br from-metanoia-orange-50/50 via-white to-metanoia-orange-50/30 shadow-sm">
-        <CardHeader className="pb-3 border-b border-metanoia-orange-100">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <div className="p-2 rounded-lg bg-metanoia-orange-500/10 text-metanoia-orange-700">
-                <Sparkles className="w-5 h-5 text-metanoia-orange-500" />
-              </div>
-              <div>
-                <CardTitle className="text-lg text-metanoia-orange-950 flex items-center gap-2">
-                  Transcrição da Conversa & Preenchimento com IA
-                  <Badge
-                    variant="outline"
-                    className="border-metanoia-orange-400 bg-metanoia-orange-100 text-metanoia-orange-800 text-xs"
-                  >
-                    jornada-assistente
-                  </Badge>
-                </CardTitle>
-                <CardDescription className="text-metanoia-orange-900/70">
-                  Cole a transcrição do Google Meet ou anexe um arquivo (.txt ou .docx) para
-                  preencher automaticamente os campos da metodologia.
-                </CardDescription>
-              </div>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-4 pt-4">
-          {lastProcessedSuccess && (
-            <Alert className="border-metanoia-green-200 bg-metanoia-green-50/80 text-metanoia-green-950">
-              <CheckCircle2 className="h-4 w-4 text-metanoia-green-600" />
-              <AlertTitle className="font-semibold text-metanoia-green-950">
-                Transcrição processada com sucesso!
-              </AlertTitle>
-              <AlertDescription className="text-metanoia-green-800 text-sm">
-                Campos preenchidos pela IA. Revise antes de salvar. Todos os campos abaixo
-                permanecem abertos para ajustes e edições.
-              </AlertDescription>
-            </Alert>
-          )}
-
-          {processingTranscription && (
-            <Alert className="border-metanoia-orange-200 bg-metanoia-orange-50 text-metanoia-orange-950">
-              <Loader2 className="h-4 w-4 text-metanoia-orange-500 animate-spin" />
-              <AlertTitle className="font-semibold text-metanoia-orange-950">
-                Processando transcrição...
-              </AlertTitle>
-              <AlertDescription className="text-metanoia-orange-800 text-sm">
-                Aguarde enquanto a IA analisa o diálogo e extrai Revelação, Significado,
-                Experimentação, Incorporação, Realizações, Resultados, Região de Lucro e Índice de
-                Percepção.
-              </AlertDescription>
-            </Alert>
-          )}
-
-          {fileError && (
-            <Alert variant="destructive" className="bg-red-50 text-red-900 border-red-200">
-              <AlertCircle className="h-4 w-4 text-red-600" />
-              <AlertTitle>Atenção</AlertTitle>
-              <AlertDescription className="text-sm">{fileError}</AlertDescription>
-            </Alert>
-          )}
-
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label className="font-semibold flex items-center gap-2 text-stone-800">
-                <FileText className="w-4 h-4 text-metanoia-orange-500" /> Colar Transcrição do
-                Google Meet
-              </Label>
-              {transcriptionText && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setTranscriptionText('')}
-                  className="h-7 text-xs text-muted-foreground hover:text-stone-900"
-                >
-                  <RotateCcw className="w-3 h-3 mr-1" /> Limpar texto
-                </Button>
-              )}
-            </div>
-            <Textarea
-              placeholder="Cole aqui o texto completo da transcrição da reunião do Google Meet ou anotações detalhadas...
-Exemplo:
-00:01 Educador: Olá, como foram os testes da metodologia?
-00:15 Cliente: Percebi que a equipe precisava de clareza nas metas semanais. Começamos a realizar alinhamentos rápidos nas terças e o engajamento aumentou..."
-              rows={6}
-              value={transcriptionText}
-              onChange={(e) => {
-                setTranscriptionText(e.target.value)
-                if (fileError) setFileError('')
-              }}
-              className="font-mono text-xs sm:text-sm bg-white"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-            <div className="space-y-2">
-              <Label className="text-xs font-semibold text-stone-700 flex items-center gap-1.5">
-                <FileUp className="w-3.5 h-3.5 text-metanoia-orange-500" /> Ou enviar arquivo (.txt
-                ou .docx)
-              </Label>
-              <Input
-                ref={fileInputRef}
-                type="file"
-                accept=".txt,.docx"
-                onChange={handleFileChange}
-                className="bg-white file:bg-metanoia-orange-50 file:text-metanoia-orange-800 file:border-0 file:rounded-md file:text-xs file:font-semibold hover:file:bg-metanoia-orange-100 cursor-pointer"
-              />
-              <p className="text-xs text-muted-foreground">
-                Arquivos suportados: <strong>.txt</strong> e <strong>.docx</strong> (limite de
-                10MB).
-              </p>
-
-              {existingFile && !selectedFile && (
-                <div className="flex items-center gap-2 text-xs text-muted-foreground bg-stone-50 p-2 rounded border">
-                  <FileText className="w-4 h-4 text-metanoia-orange-500 shrink-0" />
-                  <span className="truncate">Arquivo salvo anteriormente: {existingFile}</span>
-                </div>
-              )}
-
-              {selectedFile && (
-                <div className="flex items-center justify-between p-2 rounded-md bg-metanoia-orange-50/80 border border-metanoia-orange-200 text-xs">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <FileText className="w-4 h-4 text-metanoia-orange-700 shrink-0" />
-                    <span className="font-medium text-metanoia-orange-900 truncate">
-                      {selectedFile.name}
-                    </span>
-                    <span className="text-muted-foreground shrink-0">
-                      ({Math.round(selectedFile.size / 1024)} KB)
-                    </span>
-                  </div>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={clearFile}
-                    className="h-6 w-6 p-0 text-metanoia-orange-800 hover:bg-metanoia-orange-200"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </Button>
-                </div>
-              )}
-            </div>
-
-            <div className="flex flex-col justify-end">
-              <Button
-                onClick={handleProcessTranscription}
-                disabled={processingTranscription || (!transcriptionText.trim() && !selectedFile)}
-                className="w-full h-11 bg-metanoia-orange-500 hover:bg-metanoia-orange-600 text-white font-semibold shadow-sm transition-all disabled:opacity-50"
-              >
-                {processingTranscription ? (
-                  <>
-                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                    Processando transcrição...
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="w-4 h-4 mr-2" />
-                    Processar com IA
-                  </>
-                )}
-              </Button>
-              <p className="text-[11px] text-muted-foreground text-center mt-1.5">
-                O assistente identificará Revelação, Significado, 3R, Progresso e Próximos Passos.
-              </p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Main Section 3: Metodologia Prosa */}
+      {/* Main Section 2: Metodologia Prosa */}
       <Card>
         <CardHeader className="pb-3 border-b">
           <CardTitle className="text-lg flex items-center justify-between">
@@ -1165,7 +997,7 @@ Exemplo:
         </Card>
       </div>
 
-      {/* Main Section 7: Anotações Confidenciais */}
+      {/* Main Section 6: Anotações Confidenciais */}
       <Card className="border-red-200 bg-red-50/20">
         <CardHeader className="pb-3">
           <CardTitle className="text-lg text-red-900 flex items-center gap-2">
@@ -1183,6 +1015,174 @@ Exemplo:
             onChange={(e) => handleChange('confidential_notes', e.target.value)}
             className="bg-white"
           />
+        </CardContent>
+      </Card>
+
+      {/* Main Section 7: Transcrição e Preenchimento Automático por IA */}
+      <Card className="border-metanoia-orange-300 bg-gradient-to-br from-metanoia-orange-50/50 via-white to-metanoia-orange-50/30 shadow-sm">
+        <CardHeader className="pb-3 border-b border-metanoia-orange-100">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <div className="p-2 rounded-lg bg-metanoia-orange-500/10 text-metanoia-orange-700">
+                <Sparkles className="w-5 h-5 text-metanoia-orange-500" />
+              </div>
+              <div>
+                <CardTitle className="text-lg text-metanoia-orange-950 flex items-center gap-2">
+                  Transcrição da Conversa & Preenchimento com IA
+                  <Badge
+                    variant="outline"
+                    className="border-metanoia-orange-400 bg-metanoia-orange-100 text-metanoia-orange-800 text-xs"
+                  >
+                    jornada-assistente
+                  </Badge>
+                </CardTitle>
+                <CardDescription className="text-metanoia-orange-900/70">
+                  Cole a transcrição do Google Meet ou anexe um arquivo (.txt ou .docx) para
+                  preencher automaticamente os campos da metodologia.
+                </CardDescription>
+              </div>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4 pt-4">
+          {lastProcessedSuccess && (
+            <Alert className="border-metanoia-green-200 bg-metanoia-green-50/80 text-metanoia-green-950">
+              <CheckCircle2 className="h-4 w-4 text-metanoia-green-600" />
+              <AlertTitle className="font-semibold text-metanoia-green-950">
+                Transcrição processada com sucesso!
+              </AlertTitle>
+              <AlertDescription className="text-metanoia-green-800 text-sm">
+                Campos preenchidos pela IA. Revise antes de salvar. Todos os campos abaixo
+                permanecem abertos para ajustes e edições.
+              </AlertDescription>
+            </Alert>
+          )}
+
+          {processingTranscription && (
+            <Alert className="border-metanoia-orange-200 bg-metanoia-orange-50 text-metanoia-orange-950">
+              <Loader2 className="h-4 w-4 text-metanoia-orange-500 animate-spin" />
+              <AlertTitle className="font-semibold text-metanoia-orange-950">
+                Processando transcrição...
+              </AlertTitle>
+              <AlertDescription className="text-metanoia-orange-800 text-sm">
+                Aguarde enquanto a IA analisa o diálogo e extrai Revelação, Significado,
+                Experimentação, Incorporação, Realizações, Resultados, Região de Lucro e Índice de
+                Percepção.
+              </AlertDescription>
+            </Alert>
+          )}
+
+          {fileError && (
+            <Alert variant="destructive" className="bg-red-50 text-red-900 border-red-200">
+              <AlertCircle className="h-4 w-4 text-red-600" />
+              <AlertTitle>Atenção</AlertTitle>
+              <AlertDescription className="text-sm">{fileError}</AlertDescription>
+            </Alert>
+          )}
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <Label className="font-semibold flex items-center gap-2 text-stone-800">
+                <FileText className="w-4 h-4 text-metanoia-orange-500" /> Colar Transcrição do
+                Google Meet
+              </Label>
+              {transcriptionText && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setTranscriptionText('')}
+                  className="h-7 text-xs text-muted-foreground hover:text-stone-900"
+                >
+                  <RotateCcw className="w-3 h-3 mr-1" /> Limpar texto
+                </Button>
+              )}
+            </div>
+            <Textarea
+              placeholder="Cole aqui o texto completo da transcrição da reunião do Google Meet ou anotações detalhadas...
+Exemplo:
+00:01 Educador: Olá, como foram os testes da metodologia?
+00:15 Cliente: Percebi que a equipe precisava de clareza nas metas semanais. Começamos a realizar alinhamentos rápidos nas terças e o engajamento aumentou..."
+              rows={6}
+              value={transcriptionText}
+              onChange={(e) => {
+                setTranscriptionText(e.target.value)
+                if (fileError) setFileError('')
+              }}
+              className="font-mono text-xs sm:text-sm bg-white"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+            <div className="space-y-2">
+              <Label className="text-xs font-semibold text-stone-700 flex items-center gap-1.5">
+                <FileUp className="w-3.5 h-3.5 text-metanoia-orange-500" /> Ou enviar arquivo (.txt
+                ou .docx)
+              </Label>
+              <Input
+                ref={fileInputRef}
+                type="file"
+                accept=".txt,.docx"
+                onChange={handleFileChange}
+                className="bg-white file:bg-metanoia-orange-50 file:text-metanoia-orange-800 file:border-0 file:rounded-md file:text-xs file:font-semibold hover:file:bg-metanoia-orange-100 cursor-pointer"
+              />
+              <p className="text-xs text-muted-foreground">
+                Arquivos suportados: <strong>.txt</strong> e <strong>.docx</strong> (limite de
+                10MB).
+              </p>
+
+              {existingFile && !selectedFile && (
+                <div className="flex items-center gap-2 text-xs text-muted-foreground bg-stone-50 p-2 rounded border">
+                  <FileText className="w-4 h-4 text-metanoia-orange-500 shrink-0" />
+                  <span className="truncate">Arquivo salvo anteriormente: {existingFile}</span>
+                </div>
+              )}
+
+              {selectedFile && (
+                <div className="flex items-center justify-between p-2 rounded-md bg-metanoia-orange-50/80 border border-metanoia-orange-200 text-xs">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <FileText className="w-4 h-4 text-metanoia-orange-700 shrink-0" />
+                    <span className="font-medium text-metanoia-orange-900 truncate">
+                      {selectedFile.name}
+                    </span>
+                    <span className="text-muted-foreground shrink-0">
+                      ({Math.round(selectedFile.size / 1024)} KB)
+                    </span>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={clearFile}
+                    className="h-6 w-6 p-0 text-metanoia-orange-800 hover:bg-metanoia-orange-200"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </Button>
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-col justify-end">
+              <Button
+                onClick={handleProcessTranscription}
+                disabled={processingTranscription || (!transcriptionText.trim() && !selectedFile)}
+                className="w-full h-11 bg-metanoia-orange-500 hover:bg-metanoia-orange-600 text-white font-semibold shadow-sm transition-all disabled:opacity-50"
+              >
+                {processingTranscription ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    Processando transcrição...
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="w-4 h-4 mr-2" />
+                    Processar com IA
+                  </>
+                )}
+              </Button>
+              <p className="text-[11px] text-muted-foreground text-center mt-1.5">
+                O assistente identificará Revelação, Significado, 3R, Progresso e Próximos Passos.
+              </p>
+            </div>
+          </div>
         </CardContent>
       </Card>
 
