@@ -415,10 +415,8 @@ export default function History() {
               </Badge>
             )}
           </div>
-          <p className="text-muted-foreground text-sm sm:text-base">
-            {isClient
-              ? 'Sua evolução cronológica detalhada, 3Rs consolidados por mês e diário de conversas.'
-              : 'Evolução cronológica detalhada por participante e diário de conversas do programa.'}
+          <p className="text-muted-foreground text-sm sm:text-base font-medium">
+            Realizações, Resultados, Região de Lucro
           </p>
         </div>
 

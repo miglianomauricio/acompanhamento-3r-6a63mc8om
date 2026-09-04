@@ -1,6 +1,6 @@
 import { format } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
-import { CheckCircle2, Briefcase, DollarSign, MessageSquare, Sparkles, Loader2 } from 'lucide-react'
+import { CheckCircle2, Briefcase, DollarSign, MessageSquare, Loader2 } from 'lucide-react'
 import type { Participant3RMonthly, Monthly3RSummary } from '@/services/history-3r'
 import { ParticipantAvatar } from '@/components/ParticipantAvatar'
 import pb from '@/lib/pocketbase/client'
@@ -164,7 +164,7 @@ export function Monthly3RSection({ participants, months, loading }: Monthly3RSec
       <div className="bg-white rounded-3xl border border-stone-200/90 shadow-2xs p-8 text-center space-y-3">
         <Loader2 className="w-6 h-6 animate-spin text-primary mx-auto" />
         <p className="text-xs text-stone-500 font-medium">
-          Consolidando 3Rs mensais por participante (Realizações, Resultados e Região de Lucro)...
+          Carregando indicadores 3R (Realizações, Resultados e Região de Lucro)...
         </p>
       </div>
     )
@@ -199,57 +199,28 @@ export function Monthly3RSection({ participants, months, loading }: Monthly3RSec
     return null
   }
 
-  const totalStations = validParticipants.reduce((acc, p) => acc + p.months.length, 0)
-
   return (
-    <section className="bg-white rounded-3xl border border-stone-200/90 shadow-2xs p-6 sm:p-8 space-y-8">
-      {/* Header da Seção */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-stone-100 pb-5">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#004538]" />
-            <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-[#004538]">
-              METODOLOGIA 3R • CONSOLIDAÇÃO POR PARTICIPANTE
-            </span>
-          </div>
-          <h2 className="text-2xl font-serif font-bold text-stone-900 tracking-tight">
-            3Rs consolidados por mês
-          </h2>
-          <p className="text-xs sm:text-sm text-stone-600">
-            Linha do tempo mensal com 3 caixas empilhadas (Realizações, Resultados e Região de
-            Lucro) por participante.
-          </p>
-        </div>
+    <div className="space-y-8">
+      {validParticipants.map((p, pIdx) => {
+        const avatarUrl = p.avatar ? pb.files.getUrl(p, p.avatar) : null
 
-        <div className="flex items-center gap-2 text-xs text-stone-600 bg-stone-50 px-3.5 py-1.5 rounded-full border border-stone-200/80 self-start sm:self-auto shadow-2xs">
-          <Sparkles className="w-3.5 h-3.5 text-[#D76B00]" />
-          <span>
-            {validParticipants.length}{' '}
-            {validParticipants.length === 1 ? 'participante' : 'participantes'} • {totalStations}{' '}
-            {totalStations === 1 ? 'mês com registro' : 'meses com registros'}
-          </span>
-        </div>
-      </div>{' '}
-      {/* Linhas do Tempo por Participante */}
-      <div className="space-y-12">
-        {validParticipants.map((p, pIdx) => {
-          const avatarUrl = p.avatar ? pb.files.getUrl(p, p.avatar) : null
+        return (
+          <div key={p.id} className="space-y-8">
+            {/* Divisor pontilhado apenas entre participantes (molduras diferentes) */}
+            {pIdx > 0 && <div className="border-t border-dashed border-stone-300 my-8" />}
 
-          return (
-            <div
-              key={p.id}
-              className={`space-y-6 ${
-                pIdx > 0 ? 'pt-10 border-t border-dashed border-stone-300' : ''
-              }`}
-            >
-              {/* Cabeçalho do participante em card claro: avatar circular, nome em negrito grande, cargo • empresa, badge pill à direita */}
-              <div className="flex items-center justify-between gap-4 bg-[#fbfbfb] p-4 sm:p-5 rounded-2xl border border-stone-200/80 shadow-2xs">
+            {/* MOLDURA ÚNICA POR PARTICIPANTE:
+                Agrupa em um único box/moldura o cabeçalho do participante
+                e todas as suas estações mensais (círculo da data + 3 caixas empilhadas) */}
+            <div className="bg-white rounded-3xl border border-stone-200/90 shadow-2xs p-5 sm:p-7 space-y-6">
+              {/* Cabeçalho do participante interno à moldura */}
+              <div className="flex items-center justify-between gap-4 pb-4 border-b border-stone-100">
                 <div className="flex items-center gap-3.5 min-w-0">
                   <ParticipantAvatar
                     name={p.name}
                     avatarUrl={avatarUrl}
                     size="md"
-                    className="w-12 h-12 text-base font-bold shadow-2xs"
+                    className="w-12 h-12 text-base font-bold shadow-2xs shrink-0"
                   />
                   <div className="min-w-0 space-y-0.5">
                     <h3 className="font-sans font-bold text-lg sm:text-xl text-stone-900 truncate tracking-tight">
@@ -265,8 +236,8 @@ export function Monthly3RSection({ participants, months, loading }: Monthly3RSec
                   </div>
                 </div>
 
-                {/* Badge pill com bolinha verde + contagem de meses */}
-                <div className="shrink-0 flex items-center gap-2 text-xs text-stone-700 font-medium bg-white px-3.5 py-1.5 rounded-full border border-stone-200/90 shadow-2xs">
+                {/* Pill com bolinha verde + contagem de meses */}
+                <div className="shrink-0 flex items-center gap-2 text-xs text-stone-700 font-medium bg-stone-50 px-3.5 py-1.5 rounded-full border border-stone-200/90 shadow-2xs">
                   <span className="w-2 h-2 rounded-full bg-[#004538]" />
                   <span>
                     {p.months.length} {p.months.length === 1 ? 'mês' : 'meses'}
@@ -274,9 +245,9 @@ export function Monthly3RSection({ participants, months, loading }: Monthly3RSec
                 </div>
               </div>
 
-              {/* Linha do Tempo Mensal Vertical do Participante */}
-              <div className="relative pt-2">
-                {/* Linha vertical cinza conectando as estações */}
+              {/* Todas as estações de datas (meses) do participante dentro da mesma moldura */}
+              <div className="relative pt-1">
+                {/* Linha vertical cinza conectando os círculos dos meses dentro da moldura */}
                 {p.months.length > 1 && (
                   <div
                     className="absolute left-[41px] sm:left-[45px] top-12 bottom-12 w-[2px] bg-stone-200 pointer-events-none hidden md:block"
@@ -284,16 +255,16 @@ export function Monthly3RSection({ participants, months, loading }: Monthly3RSec
                   />
                 )}
 
-                <div className="space-y-10 sm:space-y-12">
+                <div className="space-y-8 sm:space-y-10">
                   {p.months.map((month, mIndex) => (
                     <Monthly3RStation key={month.key} month={month} index={mIndex} />
                   ))}
                 </div>
               </div>
             </div>
-          )
-        })}
-      </div>
-    </section>
+          </div>
+        )
+      })}
+    </div>
   )
 }
