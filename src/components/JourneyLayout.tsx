@@ -66,7 +66,7 @@ export default function JourneyLayout() {
   return (
     <div className="min-h-screen bg-stone-50/70 flex flex-col font-sans text-stone-900">
       {/* Top Navbar */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-stone-200/80 shadow-xs print:hidden">
+      <header className="app-header sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-stone-200/80 shadow-xs print:hidden">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16 sm:h-20">
             {/* Logo and Program Badge */}

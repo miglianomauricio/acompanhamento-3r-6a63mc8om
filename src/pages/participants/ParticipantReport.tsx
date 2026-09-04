@@ -251,7 +251,7 @@ export default function ParticipantReport() {
   )
 
   return (
-    <div className="report-print-container max-w-6xl mx-auto space-y-6 pb-20 print:p-0 print:m-0 print:space-y-6 print:max-w-none print:bg-white bg-stone-50/40 min-h-screen print:min-h-0">
+    <div className="report-print-container max-w-6xl mx-auto space-y-6 pb-20 print:p-0 print:m-0 print:space-y-6 print:max-w-[800px] print:mx-auto print:bg-white bg-stone-50/40 min-h-screen print:min-h-0">
       {/* Barra de Ações Superior (Oculta na Impressão) */}
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden bg-white p-3.5 sm:p-4 rounded-2xl border border-stone-200/90 shadow-2xs">
         <div className="flex items-center gap-2">
@@ -310,8 +310,11 @@ export default function ParticipantReport() {
         {/* ========================================================================= */}
         {/* A. CABEÇALHO EXECUTIVO                                                    */}
         {/* ========================================================================= */}
-        <header className="border-b border-stone-200 pb-8 space-y-6">
-          <div className="flex flex-col md:flex-row md:items-start justify-between gap-6">
+        <section
+          aria-label="Cabeçalho Executivo do Relatório"
+          className="report-executive-header border-b border-stone-200 pb-8 space-y-6 break-inside-avoid print:block"
+        >
+          <div className="flex flex-col md:flex-row md:items-start justify-between gap-6 print:flex-row print:items-start print:justify-between">
             {/* Esquerda: Nome do cliente em destaque + Empresa e Programa */}
             <div className="flex-1 text-left space-y-1">
               <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-stone-500 block">
@@ -336,11 +339,11 @@ export default function ParticipantReport() {
             </div>
 
             {/* Direita: Metadados (Período, Geração) + Chip Laranja do Programa */}
-            <div className="shrink-0 flex flex-col items-start md:items-end gap-3 text-xs text-stone-600">
+            <div className="shrink-0 flex flex-col items-start md:items-end print:items-end gap-3 text-xs text-stone-600">
               {/* Período da Jornada */}
-              <div className="flex items-start md:items-center gap-2">
+              <div className="flex items-start md:items-center print:items-center gap-2">
                 <Calendar className="w-4 h-4 text-stone-500 mt-0.5 md:mt-0" />
-                <div className="text-left md:text-right">
+                <div className="text-left md:text-right print:text-right">
                   <span className="font-semibold text-stone-800 block text-[11px]">
                     Período da Jornada
                   </span>
@@ -349,9 +352,9 @@ export default function ParticipantReport() {
               </div>
 
               {/* Data de Geração */}
-              <div className="flex items-start md:items-center gap-2">
+              <div className="flex items-start md:items-center print:items-center gap-2">
                 <Clock className="w-4 h-4 text-stone-500 mt-0.5 md:mt-0" />
-                <div className="text-left md:text-right">
+                <div className="text-left md:text-right print:text-right">
                   <span className="font-semibold text-stone-800 block text-[11px]">
                     Relatório gerado em
                   </span>
@@ -361,9 +364,9 @@ export default function ParticipantReport() {
 
               {/* Chip Laranja do Programa */}
               {p.program_name && (
-                <div className="mt-1 flex flex-col items-start md:items-end">
+                <div className="mt-1 flex flex-col items-start md:items-end print:items-end">
                   <span className="text-[10px] text-stone-500 font-medium">Programa</span>
-                  <Badge className="bg-[#D76B00] hover:bg-[#c16000] text-white font-bold text-xs px-3 py-1 uppercase tracking-wider rounded-md shadow-2xs border-0">
+                  <Badge className="bg-[#D76B00] hover:bg-[#c16000] text-white font-bold text-xs px-3 py-1 uppercase tracking-wider rounded-md shadow-2xs border-0 print-preserve-colors">
                     {p.program_name.replace(/^metanoia\s+/i, '')}
                   </Badge>
                 </div>
@@ -374,11 +377,11 @@ export default function ParticipantReport() {
           {/* ========================================================================= */}
           {/* B. FAIXA HORIZONTAL DE INDICADORES (3 CARDS COM ÍCONES)                   */}
           {/* ========================================================================= */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 print:grid-cols-3 gap-3 pt-2">
             {/* 1. Conversas realizadas */}
-            <div className="bg-stone-50/80 rounded-2xl border border-stone-200/80 p-3.5 sm:p-4 flex items-center gap-3">
+            <div className="bg-stone-50/80 rounded-2xl border border-stone-200/80 p-3.5 sm:p-4 flex items-center gap-3 print:p-3 print:rounded-xl">
               <div className="w-10 h-10 rounded-xl bg-white border border-stone-200/80 flex items-center justify-center text-stone-700 shrink-0 shadow-2xs">
-                <MessageSquare className="w-5 h-5" />
+                <MessageSquare className="w-5 h-5 text-[#004538]" />
               </div>
               <div className="min-w-0">
                 <span className="text-[11px] font-semibold text-stone-600 block leading-tight truncate">
@@ -391,7 +394,7 @@ export default function ParticipantReport() {
             </div>
 
             {/* 2. Descobertas registradas */}
-            <div className="bg-stone-50/80 rounded-2xl border border-stone-200/80 p-3.5 sm:p-4 flex items-center gap-3">
+            <div className="bg-stone-50/80 rounded-2xl border border-stone-200/80 p-3.5 sm:p-4 flex items-center gap-3 print:p-3 print:rounded-xl">
               <div className="w-10 h-10 rounded-xl bg-white border border-stone-200/80 flex items-center justify-center text-stone-700 shrink-0 shadow-2xs">
                 <Lightbulb className="w-5 h-5 text-[#D76B00]" />
               </div>
@@ -406,7 +409,7 @@ export default function ParticipantReport() {
             </div>
 
             {/* 3. Progresso geral da jornada */}
-            <div className="bg-stone-50/80 rounded-2xl border border-stone-200/80 p-3.5 sm:p-4 flex items-center gap-3">
+            <div className="bg-stone-50/80 rounded-2xl border border-stone-200/80 p-3.5 sm:p-4 flex items-center gap-3 print:p-3 print:rounded-xl">
               <div className="w-10 h-10 rounded-xl bg-white border border-stone-200/80 flex items-center justify-center text-stone-700 shrink-0 shadow-2xs">
                 <TrendingUp className="w-5 h-5 text-[#004538]" />
               </div>
@@ -429,7 +432,7 @@ export default function ParticipantReport() {
               </div>
             </div>
           </div>
-        </header>
+        </section>
 
         {/* ========================================================================= */}
         {/* C. LINHA DO TEMPO MENSAL CONSOLIDADA (ESTAÇÕES MENSAIS)                    */}
@@ -459,13 +462,13 @@ export default function ParticipantReport() {
                 return (
                   <section
                     key={m.key}
-                    className="station-break-avoid relative flex flex-col md:flex-row items-start gap-5 sm:gap-8 break-inside-avoid print:pt-4"
+                    className="station-break-avoid relative flex flex-col md:flex-row items-start gap-5 sm:gap-8 break-inside-avoid print:pt-4 print:flex-row print:items-start print:gap-6"
                   >
                     {/* Badge do Mês na Linha do Tempo */}
-                    <div className="shrink-0 flex md:flex-col items-center gap-2 self-start z-10 w-full md:w-24">
+                    <div className="shrink-0 flex md:flex-col items-center gap-2 self-start z-10 w-full md:w-24 print:w-24 print:flex-col print:items-center">
                       {/* Círculo destacado */}
                       <div
-                        className={`w-20 h-20 sm:w-[86px] sm:h-[86px] rounded-full ${badgeBg} text-white flex flex-col items-center justify-center shadow-md ring-4 ring-white border-2 border-white/20 select-none`}
+                        className={`w-20 h-20 sm:w-[86px] sm:h-[86px] print:w-20 print:h-20 rounded-full ${badgeBg} text-white flex flex-col items-center justify-center shadow-md ring-4 ring-white border-2 border-white/20 select-none print-preserve-colors`}
                       >
                         <span className="font-serif font-extrabold text-sm sm:text-base tracking-wider uppercase leading-tight">
                           {month}
@@ -479,7 +482,7 @@ export default function ParticipantReport() {
 
                       {/* Contagem de conversas abaixo do círculo (Apenas se > 0) */}
                       {m.conversations_count > 0 && (
-                        <div className="flex items-center gap-1 text-[11px] font-semibold text-stone-600 bg-white px-2 py-0.5 rounded-full border border-stone-200/80 shadow-2xs">
+                        <div className="flex items-center gap-1 text-[11px] font-semibold text-stone-600 bg-white px-2 py-0.5 rounded-full border border-stone-200/80 shadow-2xs print:mt-1 print:bg-white">
                           <MessageSquare className="w-3 h-3 text-stone-400" />
                           <span>
                             {m.conversations_count}{' '}

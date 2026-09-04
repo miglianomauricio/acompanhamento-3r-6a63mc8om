@@ -153,7 +153,7 @@ export default function Layout() {
         </Sidebar>
 
         <main className="flex-1 flex flex-col overflow-hidden print:block print:h-auto print:overflow-visible print:bg-white print:p-0">
-          <header className="h-14 border-b bg-white flex items-center px-4 shrink-0 md:hidden print:hidden">
+          <header className="app-header h-14 border-b bg-white flex items-center px-4 shrink-0 md:hidden print:hidden">
             <SidebarTrigger />
             <span className="ml-4 font-serif font-medium text-primary">Acompanhamento 3R</span>
           </header>
