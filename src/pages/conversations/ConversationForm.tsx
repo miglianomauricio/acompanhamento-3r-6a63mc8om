@@ -810,11 +810,19 @@ Exemplo:
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5 pt-4">
-          <div className="space-y-2">
-            <Label className="font-semibold text-stone-900 leading-snug">
-              Revelação - O que chamou minha atenção, o que enxerguei que ainda não havia visto, o
-              que foi uma nova percepção?
-            </Label>
+          <div className="space-y-1.5">
+            <div>
+              <span className="font-bold text-sm tracking-wide text-stone-900 uppercase block">
+                REVELAÇÃO
+              </span>
+              <p className="font-medium text-stone-800 text-sm mt-0.5">
+                O que ele passou a enxergar?
+              </p>
+              <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
+                O que percebeu sobre si, sua liderança, equipe ou negócio que antes não via — ou via
+                de outra maneira?
+              </p>
+            </div>
             <Textarea
               rows={3}
               value={formData.consciencia}
@@ -822,11 +830,19 @@ Exemplo:
             />
           </div>
 
-          <div className="space-y-2">
-            <Label className="font-semibold text-stone-900 leading-snug">
-              Significado - O que fez sentido, por que, qual foi a mudança de consciência ou a
-              ressignificação que surgiu?
-            </Label>
+          <div className="space-y-1.5">
+            <div>
+              <span className="font-bold text-sm tracking-wide text-stone-900 uppercase block">
+                SIGNIFICADO
+              </span>
+              <p className="font-medium text-stone-800 text-sm mt-0.5">
+                E o que isso muda para ele?
+              </p>
+              <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
+                Por que essa percepção importa? O que passou a fazer sentido ou ganhou um novo
+                significado?
+              </p>
+            </div>
             <Textarea
               rows={3}
               value={formData.escolha}
@@ -834,10 +850,19 @@ Exemplo:
             />
           </div>
 
-          <div className="space-y-2">
-            <Label className="font-semibold text-stone-900 leading-snug">
-              Experimentação - A partir daqui, busquei fazer... implantar...
-            </Label>
+          <div className="space-y-1.5">
+            <div>
+              <span className="font-bold text-sm tracking-wide text-stone-900 uppercase block">
+                EXPERIMENTAÇÃO
+              </span>
+              <p className="font-medium text-stone-800 text-sm mt-0.5">
+                O que ele vai colocar à prova?
+              </p>
+              <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
+                Que nova ação, conversa, comportamento ou maneira de fazer pode experimentar a
+                partir do que percebeu?
+              </p>
+            </div>
             <Textarea
               rows={3}
               value={formData.realizacao}
@@ -845,10 +870,19 @@ Exemplo:
             />
           </div>
 
-          <div className="space-y-2">
-            <Label className="font-semibold text-stone-900 leading-snug">
-              Incorporação - Depois de experimentar, notei que repeti um novo comportamento...
-            </Label>
+          <div className="space-y-1.5">
+            <div>
+              <span className="font-bold text-sm tracking-wide text-stone-900 uppercase block">
+                INCORPORAÇÃO
+              </span>
+              <p className="font-medium text-stone-800 text-sm mt-0.5">
+                O que começa a virar prática?
+              </p>
+              <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
+                O que ele já experimentou, voltou a fazer e começa a incorporar à sua maneira de
+                agir?
+              </p>
+            </div>
             <Textarea
               rows={3}
               value={formData.impacto}
@@ -872,11 +906,19 @@ Exemplo:
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-5 pt-4">
-          <div className="space-y-2">
-            <Label className="font-semibold text-stone-900 leading-snug">
-              Realizações - O que concretamente foi realizado? (listar realizações, entregas e
-              conquistas)
-            </Label>
+          <div className="space-y-1.5">
+            <div>
+              <span className="font-bold text-sm tracking-wide text-stone-900 uppercase block">
+                REALIZAÇÕES
+              </span>
+              <p className="font-medium text-stone-800 text-sm mt-0.5">
+                O que efetivamente aconteceu?
+              </p>
+              <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
+                O que saiu da intenção e virou ação, entrega, decisão, mudança ou conquista
+                concreta?
+              </p>
+            </div>
             <Textarea
               rows={3}
               value={formData.realizacoes}
@@ -884,12 +926,19 @@ Exemplo:
             />
           </div>
 
-          <div className="space-y-2">
-            <Label className="font-semibold text-stone-900 leading-snug">
-              Resultados - Quais resultados obtidos? (quantitativos: faturamento, redução de tempo
-              de processo, diminuição de turn over e absenteísmo, melhoria de IGCR, NPS ou outros
-              índices)
-            </Label>
+          <div className="space-y-1.5">
+            <div>
+              <span className="font-bold text-sm tracking-wide text-stone-900 uppercase block">
+                RESULTADOS
+              </span>
+              <p className="font-medium text-stone-800 text-sm mt-0.5">
+                E o que mudou por causa disso?
+              </p>
+              <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
+                Que efeitos conseguimos observar ou medir? Que números, indicadores, comportamentos
+                ou fatos demonstram resultado?
+              </p>
+            </div>
             <Textarea
               rows={3}
               value={formData.resultados}
@@ -897,11 +946,19 @@ Exemplo:
             />
           </div>
 
-          <div className="space-y-2">
-            <Label className="font-semibold text-stone-900 leading-snug">
-              Região de lucro - Qual a região de lucro identificada, oportunidade de novos negócios
-              do cliente com a metanoia, de indicação de sócios, colaboradores ou amigos)
-            </Label>
+          <div className="space-y-1.5">
+            <div>
+              <span className="font-bold text-sm tracking-wide text-stone-900 uppercase block">
+                REGIÃO DE LUCRO
+              </span>
+              <p className="font-medium text-stone-800 text-sm mt-0.5">
+                Onde mais podemos gerar valor?
+              </p>
+              <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
+                Quem, que equipe, necessidade ou próximo desafio apareceu e poderia ser desenvolvido
+                pela Metanoia? Há continuidade, outro programa ou indicação possível?
+              </p>
+            </div>
             <Textarea
               rows={3}
               value={formData.regiao_de_lucro}
