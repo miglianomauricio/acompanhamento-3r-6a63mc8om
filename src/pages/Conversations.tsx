@@ -47,7 +47,6 @@ export default function Conversations() {
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [selectedProgram, setSelectedProgram] = useState('all')
-  const [statusFilter, setStatusFilter] = useState<'all' | 'realizadas' | 'agendadas'>('all')
   const [dateFrom, setDateFrom] = useState('')
   const [dateTo, setDateTo] = useState('')
 
@@ -150,9 +149,6 @@ export default function Conversations() {
 
   const filtered = useMemo(() => {
     return participants.filter((p) => {
-      if (statusFilter === 'realizadas' && p.completedCount === 0) return false
-      if (statusFilter === 'agendadas' && p.scheduledCount === 0) return false
-
       if (search) {
         const matchName = p.name?.toLowerCase().includes(search.toLowerCase())
         const matchCompany = p.company?.toLowerCase().includes(search.toLowerCase())
@@ -164,8 +160,7 @@ export default function Conversations() {
         if (!hasProgram) return false
       }
       if (dateFrom || dateTo) {
-        const compareDate =
-          statusFilter === 'agendadas' ? p.nextScheduledDate : p.lastConversationDate
+        const compareDate = p.lastConversationDate || p.nextScheduledDate
         if (!compareDate) return false
         const dateStr = compareDate.split('T')[0]
         if (dateFrom && dateStr < dateFrom) return false
@@ -173,7 +168,7 @@ export default function Conversations() {
       }
       return true
     })
-  }, [participants, search, selectedProgram, statusFilter, dateFrom, dateTo])
+  }, [participants, search, selectedProgram, dateFrom, dateTo])
 
   const handleClear = () => {
     setSearch('')
@@ -207,36 +202,10 @@ export default function Conversations() {
               <Sparkles className="w-4 h-4 mr-2 text-metanoia-orange-600" /> + Novas Descobertas
             </Link>
           </Button>
-          <Button asChild className="bg-primary hover:bg-primary/90">
+          <Button asChild className="bg-[#004538] hover:bg-[#00342a] text-white">
             <Link to="/conversations/new">
-              <Plus className="w-4 h-4 mr-2" /> Nova Conversa
+              <Plus className="w-4 h-4 mr-1.5" /> Nova Conversa
             </Link>
-          </Button>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5">
-          <Button
-            variant={statusFilter === 'all' ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => setStatusFilter('all')}
-          >
-            Todos os Clientes
-          </Button>
-          <Button
-            variant={statusFilter === 'realizadas' ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => setStatusFilter('realizadas')}
-          >
-            Com Realizadas
-          </Button>
-          <Button
-            variant={statusFilter === 'agendadas' ? 'default' : 'outline'}
-            size="sm"
-            onClick={() => setStatusFilter('agendadas')}
-          >
-            Com Agendadas
           </Button>
         </div>
       </div>
@@ -253,7 +222,7 @@ export default function Conversations() {
         onDateToChange={setDateTo}
         onClear={handleClear}
         searchPlaceholder="Buscar cliente por nome ou empresa..."
-        dateLabel={statusFilter === 'agendadas' ? 'Data agendada' : 'Última conversa'}
+        dateLabel="Última conversa"
       />
 
       <div className="grid gap-3">
