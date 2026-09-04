@@ -34,21 +34,27 @@ export interface ProcessTranscriptionResult {
 export const processTranscription = async (
   text: string,
   filename?: string,
+  participantId?: string,
 ): Promise<ProcessTranscriptionResult> => {
   return await pb.send('/backend/v1/process-transcription', {
     method: 'POST',
     body: JSON.stringify({
       text,
       filename: filename || '',
+      participant_id: participantId || '',
     }),
   })
 }
 
-export const synthesizeNotes = async (notes: string): Promise<ProcessTranscriptionResult> => {
+export const synthesizeNotes = async (
+  notes: string,
+  participantId?: string,
+): Promise<ProcessTranscriptionResult> => {
   return await pb.send('/backend/v1/synthesize', {
     method: 'POST',
     body: JSON.stringify({
       notes,
+      participant_id: participantId || '',
     }),
   })
 }

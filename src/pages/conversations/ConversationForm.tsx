@@ -389,6 +389,7 @@ export default function ConversationForm() {
       const res = await processTranscription(
         truncated,
         selectedFile?.name || 'transcricao-google-meet.txt',
+        selectedParticipantId || undefined,
       )
 
       // Auto-fill the form fields while leaving them fully editable
