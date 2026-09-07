@@ -29,6 +29,7 @@ import JourneyHome from './pages/journey/JourneyHome'
 import JourneyConversations from './pages/journey/JourneyConversations'
 import JourneyDeepen from './pages/journey/JourneyDeepen'
 import JourneyRealizations from './pages/journey/JourneyRealizations'
+import JourneyTrajectory from './pages/journey/JourneyTrajectory'
 import NotFound from './pages/NotFound'
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
@@ -42,7 +43,8 @@ const EducatorRoute = ({ children }: { children: React.ReactNode }) => {
   const { user, isAuthenticated, loading } = useAuth()
   if (loading) return <div className="p-8 text-center text-muted-foreground">Carregando...</div>
   if (!isAuthenticated) return <Navigate to="/login" replace />
-  if (user?.role === 'participante') return <Navigate to="/jornada" replace />
+  if (user?.role === 'participante' || user?.role === 'cliente')
+    return <Navigate to="/jornada" replace />
   return <>{children}</>
 }
 
@@ -65,6 +67,7 @@ const App = () => (
             }
           >
             <Route index element={<JourneyHome />} />
+            <Route path="meu-percurso" element={<JourneyTrajectory />} />
             <Route path="conversas" element={<JourneyConversations />} />
             <Route path="aprofundar" element={<JourneyDeepen />} />
             <Route path="realizacoes" element={<JourneyRealizations />} />
@@ -120,7 +123,7 @@ const App = () => (
 
 function HomeRedirect() {
   const { user } = useAuth()
-  if (user?.role === 'participante') {
+  if (user?.role === 'participante' || user?.role === 'cliente') {
     return <Navigate to="/jornada" replace />
   }
   return <Dashboard />

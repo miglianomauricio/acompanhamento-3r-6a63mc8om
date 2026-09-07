@@ -17,8 +17,18 @@ import {
   X,
   User,
   ExternalLink,
+  Milestone,
+  MessageCircle,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+
+interface JourneyNavLink {
+  label: string
+  path: string
+  exact?: boolean
+  icon: any
+  external?: boolean
+}
 
 export default function JourneyLayout() {
   const { user, signOut } = useAuth()
@@ -44,22 +54,79 @@ export default function JourneyLayout() {
     navigate('/login')
   }
 
-  const navLinks = [
-    { label: 'Minha Jornada', path: '/jornada', exact: true, icon: Compass },
-    { label: 'Minhas Conversas', path: '/jornada/conversas', icon: MessageSquare },
-    { label: 'Para Aprofundar', path: '/jornada/aprofundar', icon: Sparkles },
-    { label: 'Minhas Realizações', path: '/jornada/realizacoes', icon: Trophy },
-    { label: 'Indicador 3R', path: '/jornada/historia', icon: Compass },
-    ...(participant?.id
-      ? [
-          {
-            label: 'Relatório da Jornada',
-            path: `/participants/${participant.id}/relatorio`,
-            icon: BookOpen,
-          },
-        ]
-      : []),
-  ]
+  // Identificar telefone do educador atribuído ao cliente
+  const educator = participant?.expand?.educador_id
+  const rawPhone = educator?.celular || educator?.telefone || ''
+  const cleanPhone = String(rawPhone).replace(/\D/g, '')
+
+  let whatsappNumber = cleanPhone
+  if (
+    whatsappNumber &&
+    !whatsappNumber.startsWith('55') &&
+    (whatsappNumber.length === 10 || whatsappNumber.length === 11)
+  ) {
+    whatsappNumber = `55${whatsappNumber}`
+  }
+
+  const clientName = participant?.name || user?.name || ''
+  const whatsappMessage = encodeURIComponent(
+    `Olá! Sou ${clientName ? clientName : 'participante'}, participante da Jornada Metanoia.`,
+  )
+  const whatsappUrl = whatsappNumber
+    ? `https://wa.me/${whatsappNumber}?text=${whatsappMessage}`
+    : ''
+
+  // Para o papel de cliente ('cliente' ou 'participante'), o menu tem APENAS 4 itens nesta ordem:
+  // 1. Minha Jornada
+  // 2. Meu percurso
+  // 3. Para aprofundar
+  // 4. Fale com seu educador (se houver educador atribuído com telefone; caso contrário, oculto)
+  // Educadores e administradores acessando a jornada continuam tendo o menu estendido
+  const isClientRole = user?.role === 'cliente' || user?.role === 'participante'
+
+  const navLinks: JourneyNavLink[] = isClientRole
+    ? [
+        { label: 'Minha Jornada', path: '/jornada', exact: true, icon: Compass },
+        { label: 'Meu percurso', path: '/jornada/meu-percurso', exact: true, icon: Milestone },
+        { label: 'Para aprofundar', path: '/jornada/aprofundar', icon: Sparkles },
+        ...(whatsappUrl
+          ? [
+              {
+                label: 'Fale com seu educador',
+                path: whatsappUrl,
+                icon: MessageCircle,
+                external: true,
+              },
+            ]
+          : []),
+      ]
+    : [
+        { label: 'Minha Jornada', path: '/jornada', exact: true, icon: Compass },
+        { label: 'Meu percurso', path: '/jornada/meu-percurso', exact: true, icon: Milestone },
+        { label: 'Minhas Conversas', path: '/jornada/conversas', icon: MessageSquare },
+        { label: 'Para Aprofundar', path: '/jornada/aprofundar', icon: Sparkles },
+        { label: 'Minhas Realizações', path: '/jornada/realizacoes', icon: Trophy },
+        { label: 'Indicador 3R', path: '/jornada/historia', icon: Compass },
+        ...(whatsappUrl
+          ? [
+              {
+                label: 'Fale com seu educador',
+                path: whatsappUrl,
+                icon: MessageCircle,
+                external: true,
+              },
+            ]
+          : []),
+        ...(participant?.id
+          ? [
+              {
+                label: 'Relatório da Jornada',
+                path: `/participants/${participant.id}/relatorio`,
+                icon: BookOpen,
+              },
+            ]
+          : []),
+      ]
 
   const isEducator = user?.role === 'admin' || user?.role === 'educador'
 
@@ -95,9 +162,26 @@ export default function JourneyLayout() {
             <nav className="hidden md:flex items-center gap-1 lg:gap-2">
               {navLinks.map((item) => {
                 const Icon = item.icon
-                const isActive = item.exact
-                  ? location.pathname === item.path
-                  : location.pathname.startsWith(item.path)
+                const isActive =
+                  !item.external &&
+                  (item.exact
+                    ? location.pathname === item.path
+                    : location.pathname.startsWith(item.path))
+
+                if (item.external) {
+                  return (
+                    <a
+                      key={item.label}
+                      href={item.path}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-medium text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50/80 transition-all border border-emerald-200/60 bg-emerald-50/40"
+                    >
+                      <Icon className="w-4 h-4 text-emerald-600" />
+                      <span>{item.label}</span>
+                    </a>
+                  )
+                }
 
                 return (
                   <NavLink
@@ -186,9 +270,30 @@ export default function JourneyLayout() {
             )}
             {navLinks.map((item) => {
               const Icon = item.icon
-              const isActive = item.exact
-                ? location.pathname === item.path
-                : location.pathname.startsWith(item.path)
+              const isActive =
+                !item.external &&
+                (item.exact
+                  ? location.pathname === item.path
+                  : location.pathname.startsWith(item.path))
+
+              if (item.external) {
+                return (
+                  <a
+                    key={item.label}
+                    href={item.path}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center justify-between px-3 py-2.5 rounded-lg text-sm font-medium text-emerald-700 bg-emerald-50/50 hover:bg-emerald-50 border border-emerald-200/50"
+                  >
+                    <div className="flex items-center gap-3">
+                      <Icon className="w-5 h-5 text-emerald-600" />
+                      <span>{item.label}</span>
+                    </div>
+                    <ExternalLink className="w-4 h-4 opacity-70" />
+                  </a>
+                )
+              }
 
               return (
                 <Link
