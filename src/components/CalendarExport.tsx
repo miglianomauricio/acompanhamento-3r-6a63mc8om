@@ -46,11 +46,11 @@ export function CalendarExport({
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={handleGoogle}>
           <Globe className="w-4 h-4 mr-2" />
-          Google Calendar
+          Adicionar ao Google Agenda
         </DropdownMenuItem>
         <DropdownMenuItem onClick={handleIcal}>
           <Download className="w-4 h-4 mr-2" />
-          iOS / Outlook (.ics)
+          Adicionar ao iOS/Apple Calendar
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

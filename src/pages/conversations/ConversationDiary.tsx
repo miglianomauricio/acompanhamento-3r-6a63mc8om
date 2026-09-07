@@ -103,6 +103,7 @@ export default function ConversationDiary() {
   const [participant, setParticipant] = useState<any>(null)
   const [conversations, setConversations] = useState<any[]>([])
   const [discoveries, setDiscoveries] = useState<DiaryDiscovery[]>([])
+  const [futureConversations, setFutureConversations] = useState<any[]>([])
   const [commitments, setCommitments] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [accessDenied, setAccessDenied] = useState(false)
@@ -124,6 +125,7 @@ export default function ConversationDiary() {
         sort: '-date,-created',
       })
       setConversations(convs)
+      setFutureConversations(convs.filter((c: any) => c.status === 'agendada'))
 
       // Descobertas do cliente (mescladas na mesma linha do tempo do diário)
       const discs = await pb
@@ -270,7 +272,7 @@ export default function ConversationDiary() {
               value="commitments"
               className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-1 py-2 font-medium text-base"
             >
-              Compromissos ({commitments.length})
+              Compromissos ({commitments.length + futureConversations.length})
             </TabsTrigger>
           </TabsList>
         </div>
@@ -317,58 +319,149 @@ export default function ConversationDiary() {
 
         {/* Tab 4: Compromissos */}
         <TabsContent value="commitments" className="pt-2">
-          <div className="grid sm:grid-cols-2 gap-4">
-            {commitments.map((c) => (
-              <Card key={c.id} className={c.status === 'realizado' ? 'bg-stone-50 opacity-70' : ''}>
-                <CardContent className="p-4 flex gap-3">
-                  <CheckCircle
-                    className={`w-5 h-5 shrink-0 ${c.status === 'realizado' ? 'text-metanoia-green-600' : 'text-stone-300'}`}
-                  />
-                  <div className="flex-1">
-                    <p
-                      className={`font-medium ${c.status === 'realizado' ? 'line-through text-stone-500' : ''}`}
-                    >
-                      {c.description}
-                    </p>
-                    {c.deadline && (
-                      <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
-                        <Calendar className="w-3 h-3" />{' '}
-                        {format(new Date(c.deadline), 'dd/MM/yyyy HH:mm')}
-                      </p>
-                    )}
-                    {c.deadline && (
-                      <div className="mt-2">
-                        <CalendarExport
-                          title={`${c.description} — ${participant.name}`}
-                          description={`Reunião com ${participant.name}: ${c.description}`}
-                          startDate={new Date(c.deadline)}
-                        />
-                      </div>
-                    )}
-                    {canDeleteCommitment(user, participant, educatorProgramIds) && (
-                      <div className="mt-2">
-                        <DeleteConfirmationDialog
-                          title="Excluir Compromisso"
-                          description={
-                            <>
-                              Tem certeza que deseja excluir o compromisso{' '}
-                              <strong>{c.description}</strong>? Esta ação não pode ser desfeita.
-                            </>
-                          }
-                          onConfirm={() => deleteCommitment(c.id)}
-                          onSuccessMessage="Compromisso excluído com sucesso."
-                        />
-                      </div>
-                    )}
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-            {commitments.length === 0 && (
-              <div className="col-span-full text-center py-12 text-muted-foreground bg-stone-50 border rounded-lg border-dashed">
-                Nenhum compromisso registrado para este cliente.
+          <div className="space-y-6">
+            {/* Conversas Futuras agendadas */}
+            {futureConversations.length > 0 && (
+              <div className="space-y-3">
+                <h3 className="text-sm font-semibold text-stone-900 flex items-center gap-2">
+                  <Calendar className="w-4 h-4 text-metanoia-orange-600" />
+                  Conversas Futuras Agendadas ({futureConversations.length})
+                </h3>
+                <div className="grid sm:grid-cols-2 gap-4">
+                  {futureConversations.map((conv) => {
+                    const rawDate = conv.future_date || conv.date
+                    const convDate = rawDate ? new Date(rawDate) : null
+                    const formattedDate = convDate
+                      ? format(convDate, 'dd/MM/yyyy')
+                      : 'Data a definir'
+
+                    return (
+                      <Card
+                        key={`future-${conv.id}`}
+                        className="border-metanoia-orange-200 bg-amber-50/30 hover:border-metanoia-orange-400 hover:shadow-sm transition-all"
+                      >
+                        <CardContent className="p-4 flex flex-col justify-between gap-3 h-full">
+                          <div className="space-y-2">
+                            <div className="flex items-start justify-between gap-2">
+                              <Link
+                                to={`/conversations/${conv.id}/edit`}
+                                className="group inline-flex items-center gap-1.5"
+                              >
+                                <span className="font-semibold text-base text-stone-900 group-hover:text-primary transition-colors underline-offset-2 hover:underline">
+                                  Conversa — {participant.name}
+                                </span>
+                              </Link>
+                              <Badge
+                                variant="outline"
+                                className="text-xs font-semibold border-amber-300 bg-amber-100 text-amber-900 shrink-0"
+                              >
+                                Conversa futura
+                              </Badge>
+                            </div>
+
+                            <div className="flex items-center gap-2 text-sm font-semibold text-amber-900">
+                              <Calendar className="w-4 h-4 text-metanoia-orange-600 shrink-0" />
+                              <span>Data prevista: {formattedDate}</span>
+                            </div>
+
+                            {conv.confidential_notes && (
+                              <p className="text-xs text-stone-600 line-clamp-3 bg-white/70 p-2 rounded border border-amber-100 italic">
+                                "{conv.confidential_notes}"
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="pt-2 border-t border-amber-200/60 flex items-center justify-between gap-2 flex-wrap">
+                            <Button variant="ghost" size="sm" className="h-8 text-xs px-2" asChild>
+                              <Link to={`/conversations/${conv.id}/edit`}>
+                                <Pencil className="w-3.5 h-3.5 mr-1" /> Abrir Registro
+                              </Link>
+                            </Button>
+
+                            {convDate && (
+                              <CalendarExport
+                                title={`Conversa — ${participant.name}`}
+                                description={
+                                  conv.confidential_notes || `Conversa com ${participant.name}`
+                                }
+                                startDate={convDate}
+                                durationMinutes={conv.duration || 60}
+                              />
+                            )}
+                          </div>
+                        </CardContent>
+                      </Card>
+                    )
+                  })}
+                </div>
               </div>
             )}
+
+            {/* Outros Compromissos do Participante */}
+            <div className="space-y-3">
+              {futureConversations.length > 0 && (
+                <h3 className="text-sm font-semibold text-stone-900 flex items-center gap-2">
+                  <CheckCircle className="w-4 h-4 text-stone-500" />
+                  Outros Compromissos & Metas ({commitments.length})
+                </h3>
+              )}
+              <div className="grid sm:grid-cols-2 gap-4">
+                {commitments.map((c) => (
+                  <Card
+                    key={c.id}
+                    className={c.status === 'realizado' ? 'bg-stone-50 opacity-70' : ''}
+                  >
+                    <CardContent className="p-4 flex gap-3">
+                      <CheckCircle
+                        className={`w-5 h-5 shrink-0 ${c.status === 'realizado' ? 'text-metanoia-green-600' : 'text-stone-300'}`}
+                      />
+                      <div className="flex-1">
+                        <p
+                          className={`font-medium ${c.status === 'realizado' ? 'line-through text-stone-500' : ''}`}
+                        >
+                          {c.description}
+                        </p>
+                        {c.deadline && (
+                          <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
+                            <Calendar className="w-3 h-3" />{' '}
+                            {format(new Date(c.deadline), 'dd/MM/yyyy HH:mm')}
+                          </p>
+                        )}
+                        {c.deadline && (
+                          <div className="mt-2">
+                            <CalendarExport
+                              title={`${c.description} — ${participant.name}`}
+                              description={`Reunião com ${participant.name}: ${c.description}`}
+                              startDate={new Date(c.deadline)}
+                            />
+                          </div>
+                        )}
+                        {canDeleteCommitment(user, participant, educatorProgramIds) && (
+                          <div className="mt-2">
+                            <DeleteConfirmationDialog
+                              title="Excluir Compromisso"
+                              description={
+                                <>
+                                  Tem certeza que deseja excluir o compromisso{' '}
+                                  <strong>{c.description}</strong>? Esta ação não pode ser desfeita.
+                                </>
+                              }
+                              onConfirm={() => deleteCommitment(c.id)}
+                              onSuccessMessage="Compromisso excluído com sucesso."
+                            />
+                          </div>
+                        )}
+                      </div>
+                    </CardContent>
+                  </Card>
+                ))}
+                {commitments.length === 0 && futureConversations.length === 0 && (
+                  <div className="col-span-full text-center py-12 text-muted-foreground bg-stone-50 border rounded-lg border-dashed">
+                    Nenhum compromisso registrado para este cliente.
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         </TabsContent>
       </Tabs>
@@ -456,7 +549,7 @@ function DiaryTimelineEntry({
                   : 'bg-stone-100 text-stone-700'
               }`}
             >
-              {conv.status === 'agendada' ? 'Agendada' : 'Realizada'}
+              {conv.status === 'agendada' ? 'Conversa futura' : 'Realizada'}
             </Badge>
             <Badge variant="secondary" className="text-xs">
               {FORMAT_LABELS[conv.format] || conv.format || 'Conversa'}

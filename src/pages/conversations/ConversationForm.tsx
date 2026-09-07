@@ -140,6 +140,7 @@ export default function ConversationForm() {
 
   const [formData, setFormData] = useState({
     date: new Date().toISOString().split('T')[0],
+    future_date: '',
     duration: 60,
     format: 'video',
     status: 'realizada',
@@ -281,6 +282,7 @@ export default function ConversationForm() {
           }
           setFormData({
             date: data.date ? data.date.split('T')[0] : '',
+            future_date: data.future_date ? data.future_date.split('T')[0] : '',
             duration: data.duration || 60,
             format: data.format || 'video',
             status: data.status || 'realizada',
@@ -439,16 +441,25 @@ export default function ConversationForm() {
     }
     setLoading(true)
     try {
+      const isFutureMode = formData.status === 'agendada'
+      const effectiveDate =
+        isFutureMode && formData.future_date ? formData.future_date : formData.date
+
       const payload: any = {
         ...formData,
         participant_id: selectedParticipantId,
         program_id:
           selectedProgramId && selectedProgramId !== 'all' ? selectedProgramId : undefined,
-        date: formData.date
-          ? formData.date.includes('T')
-            ? formData.date
-            : `${formData.date} 12:00:00.000Z`
+        date: effectiveDate
+          ? effectiveDate.includes('T')
+            ? effectiveDate
+            : `${effectiveDate} 12:00:00.000Z`
           : new Date().toISOString(),
+        future_date: formData.future_date
+          ? formData.future_date.includes('T')
+            ? formData.future_date
+            : `${formData.future_date} 12:00:00.000Z`
+          : null,
       }
       if (selectedFile) {
         payload.transcricao_file = selectedFile
@@ -590,601 +601,683 @@ export default function ConversationForm() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="realizada">Conversa Realizada</SelectItem>
-                  <SelectItem value="agendada">Agendada (Futura)</SelectItem>
+                  <SelectItem value="agendada">Conversa futura</SelectItem>
                 </SelectContent>
               </Select>
             </div>
-            <div className="space-y-2">
-              <Label>{formData.status === 'agendada' ? 'Data Agendada' : 'Data da Conversa'}</Label>
-              <Input
-                type="date"
-                value={formData.date}
-                onChange={(e) => handleChange('date', e.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Duração (minutos)</Label>
-              <Input
-                type="number"
-                min={5}
-                max={480}
-                value={formData.duration}
-                onChange={(e) => handleChange('duration', Number(e.target.value))}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label>Formato</Label>
-              <Select value={formData.format} onValueChange={(v) => handleChange('format', v)}>
-                <SelectTrigger>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="video">Vídeo (Google Meet, Zoom, etc.)</SelectItem>
-                  <SelectItem value="presencial">Presencial</SelectItem>
-                  <SelectItem value="telefone">Telefone</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+            {formData.status !== 'agendada' && (
+              <>
+                <div className="space-y-2">
+                  <Label>Data da Conversa</Label>
+                  <Input
+                    type="date"
+                    value={formData.date}
+                    onChange={(e) => handleChange('date', e.target.value)}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Duração (minutos)</Label>
+                  <Input
+                    type="number"
+                    min={5}
+                    max={480}
+                    value={formData.duration}
+                    onChange={(e) => handleChange('duration', Number(e.target.value))}
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label>Formato</Label>
+                  <Select value={formData.format} onValueChange={(v) => handleChange('format', v)}>
+                    <SelectTrigger>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="video">Vídeo (Google Meet, Zoom, etc.)</SelectItem>
+                      <SelectItem value="presencial">Presencial</SelectItem>
+                      <SelectItem value="telefone">Telefone</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </>
+            )}
           </div>{' '}
         </CardContent>
       </Card>
 
-      {/* Main Section 2: Metodologia Prosa */}
-      <Card>
-        <CardHeader className="pb-3 border-b">
-          <CardTitle className="text-lg flex items-center justify-between">
-            <span>Metodologia Prosa</span>
-            <Badge variant="secondary" className="text-xs">
-              Campos Editáveis
-            </Badge>
-          </CardTitle>
-          <CardDescription>
-            Estrutura da conversa nos 4 pilares de acolhimento e transformação do participante.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-5 pt-4">
-          <div className="space-y-1.5">
-            <div>
-              <span className="font-bold text-sm tracking-wide text-stone-900 uppercase block">
-                REVELAÇÃO
-              </span>
-              <div className="flex items-center gap-1.5 mt-0.5">
-                <p className="font-medium text-stone-800 text-sm">O que ele passou a enxergar?</p>
-                <DeepeningQuestionsPopover fieldKey="revelacao" />
-              </div>
-              <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
-                O que percebeu sobre si, sua liderança, equipe ou negócio que antes não via — ou via
-                de outra maneira?
-              </p>
-            </div>
-            <Textarea
-              rows={3}
-              value={formData.consciencia}
-              onChange={(e) => handleChange('consciencia', e.target.value)}
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <div>
-              <span className="font-bold text-sm tracking-wide text-stone-900 uppercase block">
-                SIGNIFICADO
-              </span>
-              <div className="flex items-center gap-1.5 mt-0.5">
-                <p className="font-medium text-stone-800 text-sm">E o que isso muda para ele?</p>
-                <DeepeningQuestionsPopover fieldKey="significado" />
-              </div>
-              <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
-                Por que essa percepção importa? O que passou a fazer sentido ou ganhou um novo
-                significado?
-              </p>
-            </div>
-            <Textarea
-              rows={3}
-              value={formData.escolha}
-              onChange={(e) => handleChange('escolha', e.target.value)}
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <div>
-              <span className="font-bold text-sm tracking-wide text-stone-900 uppercase block">
-                EXPERIMENTAÇÃO
-              </span>
-              <div className="flex items-center gap-1.5 mt-0.5">
-                <p className="font-medium text-stone-800 text-sm">O que ele vai colocar à prova?</p>
-                <DeepeningQuestionsPopover fieldKey="experimentacao" />
-              </div>
-              <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
-                Que nova ação, conversa, comportamento ou maneira de fazer pode experimentar a
-                partir do que percebeu?
-              </p>
-            </div>
-            <Textarea
-              rows={3}
-              value={formData.realizacao}
-              onChange={(e) => handleChange('realizacao', e.target.value)}
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <div>
-              <span className="font-bold text-sm tracking-wide text-stone-900 uppercase block">
-                INCORPORAÇÃO
-              </span>
-              <div className="flex items-center gap-1.5 mt-0.5">
-                <p className="font-medium text-stone-800 text-sm">O que começa a virar prática?</p>
-                <DeepeningQuestionsPopover fieldKey="incorporacao" />
-              </div>
-              <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
-                O que ele já experimentou, voltou a fazer e começa a incorporar à sua maneira de
-                agir?
-              </p>
-            </div>
-            <Textarea
-              rows={3}
-              value={formData.impacto}
-              onChange={(e) => handleChange('impacto', e.target.value)}
-            />
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Main Section 4: Metodologia 3R */}
-      <Card>
-        <CardHeader className="pb-3 border-b">
-          <CardTitle className="text-lg flex items-center justify-between">
-            <span>Metodologia 3R</span>
-            <Badge variant="secondary" className="text-xs">
-              Campos Editáveis
-            </Badge>
-          </CardTitle>
-          <CardDescription>
-            Realizações tangíveis, resultados mensurados e região de lucro gerada.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-5 pt-4">
-          <div className="space-y-1.5">
-            <div>
-              <span className="font-bold text-sm tracking-wide text-stone-900 uppercase block">
-                REALIZAÇÕES
-              </span>
-              <div className="flex items-center gap-1.5 mt-0.5">
-                <p className="font-medium text-stone-800 text-sm">O que efetivamente aconteceu?</p>
-                <DeepeningQuestionsPopover fieldKey="realizacoes" />
-              </div>
-              <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
-                O que saiu da intenção e virou ação, entrega, decisão, mudança ou conquista
-                concreta?
-              </p>
-            </div>
-            <Textarea
-              rows={3}
-              value={formData.realizacoes}
-              onChange={(e) => handleChange('realizacoes', e.target.value)}
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <div>
-              <span className="font-bold text-sm tracking-wide text-stone-900 uppercase block">
-                RESULTADOS
-              </span>
-              <div className="flex items-center gap-1.5 mt-0.5">
-                <p className="font-medium text-stone-800 text-sm">E o que mudou por causa disso?</p>
-                <DeepeningQuestionsPopover fieldKey="resultados" />
-              </div>
-              <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
-                Que efeitos conseguimos observar ou medir? Que números, indicadores, comportamentos
-                ou fatos demonstram resultado?
-              </p>
-            </div>
-            <Textarea
-              rows={3}
-              value={formData.resultados}
-              onChange={(e) => handleChange('resultados', e.target.value)}
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <div>
-              <span className="font-bold text-sm tracking-wide text-stone-900 uppercase block">
-                REGIÃO DE LUCRO
-              </span>
-              <div className="flex items-center gap-1.5 mt-0.5">
-                <p className="font-medium text-stone-800 text-sm">Onde mais podemos gerar valor?</p>
-                <DeepeningQuestionsPopover fieldKey="regiao_de_lucro" />
-              </div>
-              <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
-                Quem, que equipe, necessidade ou próximo desafio apareceu e poderia ser desenvolvido
-                pela Metanoia? Há continuidade, outro programa ou indicação possível?
-              </p>
-            </div>
-            <Textarea
-              rows={3}
-              value={formData.regiao_de_lucro}
-              onChange={(e) => handleChange('regiao_de_lucro', e.target.value)}
-            />
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Main Section 5: Índice de Percepção de Progresso */}
-      <Card
-        className={
-          isSelectedAltaPotencia
-            ? 'border-metanoia-green-500/40 bg-gradient-to-br from-metanoia-green-50/30 via-white to-metanoia-green-50/10 shadow-sm ring-1 ring-metanoia-green-500/20'
-            : ''
-        }
-      >
-        <CardHeader className="pb-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <CardTitle className="text-lg flex items-center gap-2">
-                {isSelectedAltaPotencia && (
-                  <Gauge className="w-5 h-5 text-metanoia-green-600 shrink-0" />
-                )}
-                Índice de Percepção de Progresso
-                <Badge variant="outline" className="text-xs font-mono">
-                  0 a 10
-                </Badge>
-                {isSelectedAltaPotencia && (
-                  <Badge className="bg-metanoia-green-500 hover:bg-metanoia-green-600 text-white text-[11px] font-semibold">
-                    METANOIA ALTA POTÊNCIA
-                  </Badge>
-                )}
-              </CardTitle>
-              <CardDescription>
-                Avaliação do cliente sobre o seu próprio avanço na jornada (ou estimativa do
-                educador).{' '}
-              </CardDescription>
-            </div>
-            {isSelectedAltaPotencia && (
-              <span className="text-xs font-medium text-metanoia-green-800 bg-metanoia-green-100/70 border border-metanoia-green-300/60 px-2.5 py-1 rounded-full self-start sm:self-auto">
-                Velocímetro Interativo Ativo
-              </span>
-            )}
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-5">
-          {isSelectedAltaPotencia ? (
-            /* SPECIAL ALTA POTÊNCIA GAUGE VISUALIZATION & INTERACTION */
-            <div className="flex flex-col md:flex-row items-center gap-6 p-4 rounded-xl bg-white border border-metanoia-green-200/80 shadow-2xs">
-              {/* Speedometer interactive preview */}
-              <div className="flex flex-col items-center shrink-0">
-                <AltaPotenciaSpeedometer
-                  value={formData.self_perception_index}
-                  max={10}
-                  size="lg"
-                  showNeedle
-                  showScaleLabels
-                  showValueText
-                  interactive
-                  onClickScore={(score) => handleChange('self_perception_index', score)}
-                  className="w-56"
-                />
-                <p className="text-[11px] text-muted-foreground mt-1">
-                  Clique no velocímetro ou arraste o controle
-                </p>
-              </div>
-
-              {/* Controls + Score breakdown */}
-              <div className="flex-1 w-full space-y-4">
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-semibold text-stone-800">Ajuste da Nota</span>
-                    <div className="flex items-center gap-2">
-                      <span className="text-2xl font-bold font-mono text-metanoia-green-800">
-                        {formData.self_perception_index}
-                      </span>
-                      <span className="text-xs text-muted-foreground font-semibold">/ 10</span>
-                    </div>
-                  </div>
-                  <Slider
-                    min={0}
-                    max={10}
-                    step={1}
-                    value={[formData.self_perception_index]}
-                    onValueChange={(v) => handleChange('self_perception_index', v[0])}
-                    className="cursor-pointer"
-                  />
-                </div>
-
-                {/* Quick select buttons */}
-                <div className="space-y-1.5">
-                  <span className="text-xs text-stone-600 font-medium">Seleção rápida:</span>
-                  <div className="grid grid-cols-6 sm:grid-cols-11 gap-1">
-                    {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((num) => {
-                      const isSelected = formData.self_perception_index === num
-                      return (
-                        <button
-                          key={num}
-                          type="button"
-                          onClick={() => handleChange('self_perception_index', num)}
-                          className={`h-8 rounded text-xs font-semibold font-mono transition-all ${
-                            isSelected
-                              ? 'bg-metanoia-green-500 text-white shadow-sm ring-2 ring-metanoia-green-400 ring-offset-1'
-                              : 'bg-stone-100 hover:bg-metanoia-green-100 text-stone-700'
-                          }`}
-                        >
-                          {num}
-                        </button>
-                      )
-                    })}
-                  </div>
-                </div>
-
-                {/* Qualitative guidance based on the gauge sectors */}
-                <div className="text-xs p-2.5 rounded-lg bg-stone-50 border text-stone-700">
-                  <span className="font-semibold text-metanoia-green-950">
-                    Estágio no Velocímetro:{' '}
-                  </span>
-                  {formData.self_perception_index <= 2 &&
-                    'Faixa Inicial (Verde Metanoia) — Tomada de consciência e alinhamento de expectativas.'}
-                  {formData.self_perception_index >= 3 &&
-                    formData.self_perception_index <= 5 &&
-                    'Faixa Intermediária — Testes práticos, primeiras experimentações e ajustes.'}
-                  {formData.self_perception_index >= 6 &&
-                    formData.self_perception_index <= 8 &&
-                    'Faixa Avançada (Laranja Metanoia) — Resultados consistentes e aplicação recorrente no dia a dia.'}
-                  {formData.self_perception_index >= 9 &&
-                    'Faixa Alta Potência — Transformação consolidada e alta potência atingida.'}
-                </div>
-              </div>
-            </div>
-          ) : (
-            /* STANDARD SLIDER FOR OTHER PROGRAMS */
-            <>
-              <div className="flex items-center gap-4">
-                <Slider
-                  min={0}
-                  max={10}
-                  step={1}
-                  value={[formData.self_perception_index]}
-                  onValueChange={(v) => handleChange('self_perception_index', v[0])}
-                  className="flex-1 cursor-pointer"
-                />
-                <div className="flex flex-col items-center">
-                  <Badge
-                    variant="default"
-                    className="text-lg font-bold min-w-[3.5rem] justify-center py-1 bg-primary"
-                  >
-                    {formData.self_perception_index} / 10
-                  </Badge>
-                </div>
-              </div>
-              <div className="flex justify-between text-xs text-muted-foreground px-1">
-                <span>0 - Sem progresso perceptível</span>
-                <span>5 - Progresso moderado / em testes</span>
-                <span>10 - Transformação consolidada</span>
-              </div>
-            </>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Main Section 6: Síntese e Continuidade */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-lg">Síntese Geral</CardTitle>
-            <CardDescription>Resumo executivo da conversa em 2 a 3 frases.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Textarea
-              placeholder="Resumo geral dos pontos mais marcantes da conversa..."
-              rows={4}
-              value={formData.synthesis}
-              onChange={(e) => handleChange('synthesis', e.target.value)}
-            />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="pb-3">
-            <CardTitle className="text-lg">Continuidade & Próximos Passos</CardTitle>
-            <CardDescription>
-              Compromissos e ações combinadas para o próximo encontro.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Textarea
-              placeholder="Quais os próximos passos, desafios e compromissos acordados?"
-              rows={4}
-              value={formData.continuidade}
-              onChange={(e) => handleChange('continuidade', e.target.value)}
-            />
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Main Section 6: Anotações Confidenciais */}
-      <Card className="border-red-200 bg-red-50/20">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-lg text-red-900 flex items-center gap-2">
-            Anotações Confidenciais do Educador
-          </CardTitle>
-          <CardDescription className="text-red-900/70">
-            Visível apenas para você. Não entra nos relatórios executivos compartilhados com a
-            organização.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <Textarea
-            rows={4}
-            value={formData.confidential_notes}
-            onChange={(e) => handleChange('confidential_notes', e.target.value)}
-            className="bg-white"
-          />
-        </CardContent>
-      </Card>
-
-      {/* Main Section 7: Transcrição e Preenchimento Automático por IA */}
-      <Card className="border-metanoia-orange-300 bg-gradient-to-br from-metanoia-orange-50/50 via-white to-metanoia-orange-50/30 shadow-sm">
-        <CardHeader className="pb-3 border-b border-metanoia-orange-100">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <div className="p-2 rounded-lg bg-metanoia-orange-500/10 text-metanoia-orange-700">
-                <Sparkles className="w-5 h-5 text-metanoia-orange-500" />
-              </div>
+      {formData.status === 'agendada' ? (
+        /* Modo Conversa Futura: Único campo editável são as Anotações Confidenciais + Data Futura */
+        <Card className="border-metanoia-orange-300 bg-amber-50/20 shadow-sm">
+          <CardHeader className="pb-3 border-b border-amber-100">
+            <div className="flex items-center justify-between">
               <div>
-                <CardTitle className="text-lg text-metanoia-orange-950 flex items-center gap-2">
-                  Transcrição da Conversa & Preenchimento com IA
-                  <Badge
-                    variant="outline"
-                    className="border-metanoia-orange-400 bg-metanoia-orange-100 text-metanoia-orange-800 text-xs"
-                  >
-                    jornada-assistente
-                  </Badge>
+                <CardTitle className="text-lg text-amber-950 flex items-center gap-2">
+                  Anotações Confidenciais do Educador
                 </CardTitle>
-                <CardDescription className="text-metanoia-orange-900/70">
-                  Cole a transcrição do Google Meet ou anexe um arquivo (.txt ou .docx) para
-                  preencher automaticamente os campos da metodologia.
+                <CardDescription className="text-amber-900/80">
+                  Visível apenas para você. Defina a data prevista para o encontro e registre
+                  tópicos e anotações preparatórias.
                 </CardDescription>
               </div>
+              <Badge className="bg-amber-100 text-amber-900 border-amber-300 border text-xs">
+                Conversa futura
+              </Badge>
             </div>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-4 pt-4">
-          {lastProcessedSuccess && (
-            <Alert className="border-metanoia-green-200 bg-metanoia-green-50/80 text-metanoia-green-950">
-              <CheckCircle2 className="h-4 w-4 text-metanoia-green-600" />
-              <AlertTitle className="font-semibold text-metanoia-green-950">
-                Transcrição processada com sucesso!
-              </AlertTitle>
-              <AlertDescription className="text-metanoia-green-800 text-sm">
-                Campos preenchidos pela IA. Revise antes de salvar. Todos os campos abaixo
-                permanecem abertos para ajustes e edições.
-              </AlertDescription>
-            </Alert>
-          )}
-
-          {processingTranscription && (
-            <Alert className="border-metanoia-orange-200 bg-metanoia-orange-50 text-metanoia-orange-950">
-              <Loader2 className="h-4 w-4 text-metanoia-orange-500 animate-spin" />
-              <AlertTitle className="font-semibold text-metanoia-orange-950">
-                Processando transcrição...
-              </AlertTitle>
-              <AlertDescription className="text-metanoia-orange-800 text-sm">
-                Aguarde enquanto a IA analisa o diálogo e extrai Revelação, Significado,
-                Experimentação, Incorporação, Realizações, Resultados, Região de Lucro e Índice de
-                Percepção.
-              </AlertDescription>
-            </Alert>
-          )}
-
-          {fileError && (
-            <Alert variant="destructive" className="bg-red-50 text-red-900 border-red-200">
-              <AlertCircle className="h-4 w-4 text-red-600" />
-              <AlertTitle>Atenção</AlertTitle>
-              <AlertDescription className="text-sm">{fileError}</AlertDescription>
-            </Alert>
-          )}
-
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <Label className="font-semibold flex items-center gap-2 text-stone-800">
-                <FileText className="w-4 h-4 text-metanoia-orange-500" /> Colar Transcrição do
-                Google Meet
+          </CardHeader>
+          <CardContent className="space-y-4 pt-4">
+            <div className="space-y-2 max-w-xs">
+              <Label htmlFor="future_date" className="font-semibold text-stone-900">
+                Data futura do encontro *
               </Label>
-              {transcriptionText && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setTranscriptionText('')}
-                  className="h-7 text-xs text-muted-foreground hover:text-stone-900"
-                >
-                  <RotateCcw className="w-3 h-3 mr-1" /> Limpar texto
-                </Button>
-              )}
+              <Input
+                id="future_date"
+                type="date"
+                value={formData.future_date || formData.date}
+                onChange={(e) => {
+                  const val = e.target.value
+                  setFormData((prev) => ({
+                    ...prev,
+                    future_date: val,
+                    date: val,
+                  }))
+                }}
+                className="bg-white"
+              />
+              <p className="text-xs text-muted-foreground">
+                Data prevista para a conversa ser realizada.
+              </p>
             </div>
-            <Textarea
-              placeholder="Cole aqui o texto completo da transcrição da reunião do Google Meet ou anotações detalhadas...
+            <div className="space-y-2">
+              <Label className="font-semibold text-stone-900">
+                Anotações e tópicos da conversa
+              </Label>
+              <Textarea
+                placeholder="Insira aqui as anotações confidenciais, pauta combinada, contexto ou preparativos para a conversa futura..."
+                rows={6}
+                value={formData.confidential_notes}
+                onChange={(e) => handleChange('confidential_notes', e.target.value)}
+                className="bg-white"
+              />
+            </div>
+          </CardContent>
+        </Card>
+      ) : (
+        <>
+          {/* Main Section 2: Metodologia Prosa */}
+          <Card>
+            <CardHeader className="pb-3 border-b">
+              <CardTitle className="text-lg flex items-center justify-between">
+                <span>Metodologia Prosa</span>
+                <Badge variant="secondary" className="text-xs">
+                  Campos Editáveis
+                </Badge>
+              </CardTitle>
+              <CardDescription>
+                Estrutura da conversa nos 4 pilares de acolhimento e transformação do participante.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-5 pt-4">
+              <div className="space-y-1.5">
+                <div>
+                  <span className="font-bold text-sm tracking-wide text-stone-900 uppercase block">
+                    REVELAÇÃO
+                  </span>
+                  <div className="flex items-center gap-1.5 mt-0.5">
+                    <p className="font-medium text-stone-800 text-sm">
+                      O que ele passou a enxergar?
+                    </p>
+                    <DeepeningQuestionsPopover fieldKey="revelacao" />
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
+                    O que percebeu sobre si, sua liderança, equipe ou negócio que antes não via — ou
+                    via de outra maneira?
+                  </p>
+                </div>
+                <Textarea
+                  rows={3}
+                  value={formData.consciencia}
+                  onChange={(e) => handleChange('consciencia', e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <div>
+                  <span className="font-bold text-sm tracking-wide text-stone-900 uppercase block">
+                    SIGNIFICADO
+                  </span>
+                  <div className="flex items-center gap-1.5 mt-0.5">
+                    <p className="font-medium text-stone-800 text-sm">
+                      E o que isso muda para ele?
+                    </p>
+                    <DeepeningQuestionsPopover fieldKey="significado" />
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
+                    Por que essa percepção importa? O que passou a fazer sentido ou ganhou um novo
+                    significado?
+                  </p>
+                </div>
+                <Textarea
+                  rows={3}
+                  value={formData.escolha}
+                  onChange={(e) => handleChange('escolha', e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <div>
+                  <span className="font-bold text-sm tracking-wide text-stone-900 uppercase block">
+                    EXPERIMENTAÇÃO
+                  </span>
+                  <div className="flex items-center gap-1.5 mt-0.5">
+                    <p className="font-medium text-stone-800 text-sm">
+                      O que ele vai colocar à prova?
+                    </p>
+                    <DeepeningQuestionsPopover fieldKey="experimentacao" />
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
+                    Que nova ação, conversa, comportamento ou maneira de fazer pode experimentar a
+                    partir do que percebeu?
+                  </p>
+                </div>
+                <Textarea
+                  rows={3}
+                  value={formData.realizacao}
+                  onChange={(e) => handleChange('realizacao', e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <div>
+                  <span className="font-bold text-sm tracking-wide text-stone-900 uppercase block">
+                    INCORPORAÇÃO
+                  </span>
+                  <div className="flex items-center gap-1.5 mt-0.5">
+                    <p className="font-medium text-stone-800 text-sm">
+                      O que começa a virar prática?
+                    </p>
+                    <DeepeningQuestionsPopover fieldKey="incorporacao" />
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
+                    O que ele já experimentou, voltou a fazer e começa a incorporar à sua maneira de
+                    agir?
+                  </p>
+                </div>
+                <Textarea
+                  rows={3}
+                  value={formData.impacto}
+                  onChange={(e) => handleChange('impacto', e.target.value)}
+                />
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Main Section 4: Metodologia 3R */}
+          <Card>
+            <CardHeader className="pb-3 border-b">
+              <CardTitle className="text-lg flex items-center justify-between">
+                <span>Metodologia 3R</span>
+                <Badge variant="secondary" className="text-xs">
+                  Campos Editáveis
+                </Badge>
+              </CardTitle>
+              <CardDescription>
+                Realizações tangíveis, resultados mensurados e região de lucro gerada.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-5 pt-4">
+              <div className="space-y-1.5">
+                <div>
+                  <span className="font-bold text-sm tracking-wide text-stone-900 uppercase block">
+                    REALIZAÇÕES
+                  </span>
+                  <div className="flex items-center gap-1.5 mt-0.5">
+                    <p className="font-medium text-stone-800 text-sm">
+                      O que efetivamente aconteceu?
+                    </p>
+                    <DeepeningQuestionsPopover fieldKey="realizacoes" />
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
+                    O que saiu da intenção e virou ação, entrega, decisão, mudança ou conquista
+                    concreta?
+                  </p>
+                </div>
+                <Textarea
+                  rows={3}
+                  value={formData.realizacoes}
+                  onChange={(e) => handleChange('realizacoes', e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <div>
+                  <span className="font-bold text-sm tracking-wide text-stone-900 uppercase block">
+                    RESULTADOS
+                  </span>
+                  <div className="flex items-center gap-1.5 mt-0.5">
+                    <p className="font-medium text-stone-800 text-sm">
+                      E o que mudou por causa disso?
+                    </p>
+                    <DeepeningQuestionsPopover fieldKey="resultados" />
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
+                    Que efeitos conseguimos observar ou medir? Que números, indicadores,
+                    comportamentos ou fatos demonstram resultado?
+                  </p>
+                </div>
+                <Textarea
+                  rows={3}
+                  value={formData.resultados}
+                  onChange={(e) => handleChange('resultados', e.target.value)}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <div>
+                  <span className="font-bold text-sm tracking-wide text-stone-900 uppercase block">
+                    REGIÃO DE LUCRO
+                  </span>
+                  <div className="flex items-center gap-1.5 mt-0.5">
+                    <p className="font-medium text-stone-800 text-sm">
+                      Onde mais podemos gerar valor?
+                    </p>
+                    <DeepeningQuestionsPopover fieldKey="regiao_de_lucro" />
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
+                    Quem, que equipe, necessidade ou próximo desafio apareceu e poderia ser
+                    desenvolvido pela Metanoia? Há continuidade, outro programa ou indicação
+                    possível?
+                  </p>
+                </div>
+                <Textarea
+                  rows={3}
+                  value={formData.regiao_de_lucro}
+                  onChange={(e) => handleChange('regiao_de_lucro', e.target.value)}
+                />
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Main Section 5: Índice de Percepção de Progresso */}
+          <Card
+            className={
+              isSelectedAltaPotencia
+                ? 'border-metanoia-green-500/40 bg-gradient-to-br from-metanoia-green-50/30 via-white to-metanoia-green-50/10 shadow-sm ring-1 ring-metanoia-green-500/20'
+                : ''
+            }
+          >
+            <CardHeader className="pb-3">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    {isSelectedAltaPotencia && (
+                      <Gauge className="w-5 h-5 text-metanoia-green-600 shrink-0" />
+                    )}
+                    Índice de Percepção de Progresso
+                    <Badge variant="outline" className="text-xs font-mono">
+                      0 a 10
+                    </Badge>
+                    {isSelectedAltaPotencia && (
+                      <Badge className="bg-metanoia-green-500 hover:bg-metanoia-green-600 text-white text-[11px] font-semibold">
+                        METANOIA ALTA POTÊNCIA
+                      </Badge>
+                    )}
+                  </CardTitle>
+                  <CardDescription>
+                    Avaliação do cliente sobre o seu próprio avanço na jornada (ou estimativa do
+                    educador).{' '}
+                  </CardDescription>
+                </div>
+                {isSelectedAltaPotencia && (
+                  <span className="text-xs font-medium text-metanoia-green-800 bg-metanoia-green-100/70 border border-metanoia-green-300/60 px-2.5 py-1 rounded-full self-start sm:self-auto">
+                    Velocímetro Interativo Ativo
+                  </span>
+                )}
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-5">
+              {isSelectedAltaPotencia ? (
+                /* SPECIAL ALTA POTÊNCIA GAUGE VISUALIZATION & INTERACTION */
+                <div className="flex flex-col md:flex-row items-center gap-6 p-4 rounded-xl bg-white border border-metanoia-green-200/80 shadow-2xs">
+                  {/* Speedometer interactive preview */}
+                  <div className="flex flex-col items-center shrink-0">
+                    <AltaPotenciaSpeedometer
+                      value={formData.self_perception_index}
+                      max={10}
+                      size="lg"
+                      showNeedle
+                      showScaleLabels
+                      showValueText
+                      interactive
+                      onClickScore={(score) => handleChange('self_perception_index', score)}
+                      className="w-56"
+                    />
+                    <p className="text-[11px] text-muted-foreground mt-1">
+                      Clique no velocímetro ou arraste o controle
+                    </p>
+                  </div>
+
+                  {/* Controls + Score breakdown */}
+                  <div className="flex-1 w-full space-y-4">
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-semibold text-stone-800">Ajuste da Nota</span>
+                        <div className="flex items-center gap-2">
+                          <span className="text-2xl font-bold font-mono text-metanoia-green-800">
+                            {formData.self_perception_index}
+                          </span>
+                          <span className="text-xs text-muted-foreground font-semibold">/ 10</span>
+                        </div>
+                      </div>
+                      <Slider
+                        min={0}
+                        max={10}
+                        step={1}
+                        value={[formData.self_perception_index]}
+                        onValueChange={(v) => handleChange('self_perception_index', v[0])}
+                        className="cursor-pointer"
+                      />
+                    </div>
+
+                    {/* Quick select buttons */}
+                    <div className="space-y-1.5">
+                      <span className="text-xs text-stone-600 font-medium">Seleção rápida:</span>
+                      <div className="grid grid-cols-6 sm:grid-cols-11 gap-1">
+                        {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((num) => {
+                          const isSelected = formData.self_perception_index === num
+                          return (
+                            <button
+                              key={num}
+                              type="button"
+                              onClick={() => handleChange('self_perception_index', num)}
+                              className={`h-8 rounded text-xs font-semibold font-mono transition-all ${
+                                isSelected
+                                  ? 'bg-metanoia-green-500 text-white shadow-sm ring-2 ring-metanoia-green-400 ring-offset-1'
+                                  : 'bg-stone-100 hover:bg-metanoia-green-100 text-stone-700'
+                              }`}
+                            >
+                              {num}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+
+                    {/* Qualitative guidance based on the gauge sectors */}
+                    <div className="text-xs p-2.5 rounded-lg bg-stone-50 border text-stone-700">
+                      <span className="font-semibold text-metanoia-green-950">
+                        Estágio no Velocímetro:{' '}
+                      </span>
+                      {formData.self_perception_index <= 2 &&
+                        'Faixa Inicial (Verde Metanoia) — Tomada de consciência e alinhamento de expectativas.'}
+                      {formData.self_perception_index >= 3 &&
+                        formData.self_perception_index <= 5 &&
+                        'Faixa Intermediária — Testes práticos, primeiras experimentações e ajustes.'}
+                      {formData.self_perception_index >= 6 &&
+                        formData.self_perception_index <= 8 &&
+                        'Faixa Avançada (Laranja Metanoia) — Resultados consistentes e aplicação recorrente no dia a dia.'}
+                      {formData.self_perception_index >= 9 &&
+                        'Faixa Alta Potência — Transformação consolidada e alta potência atingida.'}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                /* STANDARD SLIDER FOR OTHER PROGRAMS */
+                <>
+                  <div className="flex items-center gap-4">
+                    <Slider
+                      min={0}
+                      max={10}
+                      step={1}
+                      value={[formData.self_perception_index]}
+                      onValueChange={(v) => handleChange('self_perception_index', v[0])}
+                      className="flex-1 cursor-pointer"
+                    />
+                    <div className="flex flex-col items-center">
+                      <Badge
+                        variant="default"
+                        className="text-lg font-bold min-w-[3.5rem] justify-center py-1 bg-primary"
+                      >
+                        {formData.self_perception_index} / 10
+                      </Badge>
+                    </div>
+                  </div>
+                  <div className="flex justify-between text-xs text-muted-foreground px-1">
+                    <span>0 - Sem progresso perceptível</span>
+                    <span>5 - Progresso moderado / em testes</span>
+                    <span>10 - Transformação consolidada</span>
+                  </div>
+                </>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Main Section 6: Síntese e Continuidade */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-lg">Síntese Geral</CardTitle>
+                <CardDescription>Resumo executivo da conversa em 2 a 3 frases.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Textarea
+                  placeholder="Resumo geral dos pontos mais marcantes da conversa..."
+                  rows={4}
+                  value={formData.synthesis}
+                  onChange={(e) => handleChange('synthesis', e.target.value)}
+                />
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-lg">Continuidade & Próximos Passos</CardTitle>
+                <CardDescription>
+                  Compromissos e ações combinadas para o próximo encontro.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Textarea
+                  placeholder="Quais os próximos passos, desafios e compromissos acordados?"
+                  rows={4}
+                  value={formData.continuidade}
+                  onChange={(e) => handleChange('continuidade', e.target.value)}
+                />
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Main Section 6: Anotações Confidenciais */}
+          <Card className="border-red-200 bg-red-50/20">
+            <CardHeader className="pb-3">
+              <CardTitle className="text-lg text-red-900 flex items-center gap-2">
+                Anotações Confidenciais do Educador
+              </CardTitle>
+              <CardDescription className="text-red-900/70">
+                Visível apenas para você. Não entra nos relatórios executivos compartilhados com a
+                organização.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <Textarea
+                rows={4}
+                value={formData.confidential_notes}
+                onChange={(e) => handleChange('confidential_notes', e.target.value)}
+                className="bg-white"
+              />
+            </CardContent>
+          </Card>
+
+          {/* Main Section 7: Transcrição e Preenchimento Automático por IA */}
+          <Card className="border-metanoia-orange-300 bg-gradient-to-br from-metanoia-orange-50/50 via-white to-metanoia-orange-50/30 shadow-sm">
+            <CardHeader className="pb-3 border-b border-metanoia-orange-100">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <div className="p-2 rounded-lg bg-metanoia-orange-500/10 text-metanoia-orange-700">
+                    <Sparkles className="w-5 h-5 text-metanoia-orange-500" />
+                  </div>
+                  <div>
+                    <CardTitle className="text-lg text-metanoia-orange-950 flex items-center gap-2">
+                      Transcrição da Conversa & Preenchimento com IA
+                      <Badge
+                        variant="outline"
+                        className="border-metanoia-orange-400 bg-metanoia-orange-100 text-metanoia-orange-800 text-xs"
+                      >
+                        jornada-assistente
+                      </Badge>
+                    </CardTitle>
+                    <CardDescription className="text-metanoia-orange-900/70">
+                      Cole a transcrição do Google Meet ou anexe um arquivo (.txt ou .docx) para
+                      preencher automaticamente os campos da metodologia.
+                    </CardDescription>
+                  </div>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4 pt-4">
+              {lastProcessedSuccess && (
+                <Alert className="border-metanoia-green-200 bg-metanoia-green-50/80 text-metanoia-green-950">
+                  <CheckCircle2 className="h-4 w-4 text-metanoia-green-600" />
+                  <AlertTitle className="font-semibold text-metanoia-green-950">
+                    Transcrição processada com sucesso!
+                  </AlertTitle>
+                  <AlertDescription className="text-metanoia-green-800 text-sm">
+                    Campos preenchidos pela IA. Revise antes de salvar. Todos os campos abaixo
+                    permanecem abertos para ajustes e edições.
+                  </AlertDescription>
+                </Alert>
+              )}
+
+              {processingTranscription && (
+                <Alert className="border-metanoia-orange-200 bg-metanoia-orange-50 text-metanoia-orange-950">
+                  <Loader2 className="h-4 w-4 text-metanoia-orange-500 animate-spin" />
+                  <AlertTitle className="font-semibold text-metanoia-orange-950">
+                    Processando transcrição...
+                  </AlertTitle>
+                  <AlertDescription className="text-metanoia-orange-800 text-sm">
+                    Aguarde enquanto a IA analisa o diálogo e extrai Revelação, Significado,
+                    Experimentação, Incorporação, Realizações, Resultados, Região de Lucro e Índice
+                    de Percepção.
+                  </AlertDescription>
+                </Alert>
+              )}
+
+              {fileError && (
+                <Alert variant="destructive" className="bg-red-50 text-red-900 border-red-200">
+                  <AlertCircle className="h-4 w-4 text-red-600" />
+                  <AlertTitle>Atenção</AlertTitle>
+                  <AlertDescription className="text-sm">{fileError}</AlertDescription>
+                </Alert>
+              )}
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label className="font-semibold flex items-center gap-2 text-stone-800">
+                    <FileText className="w-4 h-4 text-metanoia-orange-500" /> Colar Transcrição do
+                    Google Meet
+                  </Label>
+                  {transcriptionText && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setTranscriptionText('')}
+                      className="h-7 text-xs text-muted-foreground hover:text-stone-900"
+                    >
+                      <RotateCcw className="w-3 h-3 mr-1" /> Limpar texto
+                    </Button>
+                  )}
+                </div>
+                <Textarea
+                  placeholder="Cole aqui o texto completo da transcrição da reunião do Google Meet ou anotações detalhadas...
 Exemplo:
 00:01 Educador: Olá, como foram os testes da metodologia?
 00:15 Cliente: Percebi que a equipe precisava de clareza nas metas semanais. Começamos a realizar alinhamentos rápidos nas terças e o engajamento aumentou..."
-              rows={6}
-              value={transcriptionText}
-              onChange={(e) => {
-                setTranscriptionText(e.target.value)
-                if (fileError) setFileError('')
-              }}
-              className="font-mono text-xs sm:text-sm bg-white"
-            />
-          </div>
+                  rows={6}
+                  value={transcriptionText}
+                  onChange={(e) => {
+                    setTranscriptionText(e.target.value)
+                    if (fileError) setFileError('')
+                  }}
+                  className="font-mono text-xs sm:text-sm bg-white"
+                />
+              </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-            <div className="space-y-2">
-              <Label className="text-xs font-semibold text-stone-700 flex items-center gap-1.5">
-                <FileUp className="w-3.5 h-3.5 text-metanoia-orange-500" /> Ou enviar arquivo (.txt
-                ou .docx)
-              </Label>
-              <Input
-                ref={fileInputRef}
-                type="file"
-                accept=".txt,.docx"
-                onChange={handleFileChange}
-                className="bg-white file:bg-metanoia-orange-50 file:text-metanoia-orange-800 file:border-0 file:rounded-md file:text-xs file:font-semibold hover:file:bg-metanoia-orange-100 cursor-pointer"
-              />
-              <p className="text-xs text-muted-foreground">
-                Arquivos suportados: <strong>.txt</strong> e <strong>.docx</strong> (limite de
-                10MB).
-              </p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+                <div className="space-y-2">
+                  <Label className="text-xs font-semibold text-stone-700 flex items-center gap-1.5">
+                    <FileUp className="w-3.5 h-3.5 text-metanoia-orange-500" /> Ou enviar arquivo
+                    (.txt ou .docx)
+                  </Label>
+                  <Input
+                    ref={fileInputRef}
+                    type="file"
+                    accept=".txt,.docx"
+                    onChange={handleFileChange}
+                    className="bg-white file:bg-metanoia-orange-50 file:text-metanoia-orange-800 file:border-0 file:rounded-md file:text-xs file:font-semibold hover:file:bg-metanoia-orange-100 cursor-pointer"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    Arquivos suportados: <strong>.txt</strong> e <strong>.docx</strong> (limite de
+                    10MB).
+                  </p>
 
-              {existingFile && !selectedFile && (
-                <div className="flex items-center gap-2 text-xs text-muted-foreground bg-stone-50 p-2 rounded border">
-                  <FileText className="w-4 h-4 text-metanoia-orange-500 shrink-0" />
-                  <span className="truncate">Arquivo salvo anteriormente: {existingFile}</span>
+                  {existingFile && !selectedFile && (
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground bg-stone-50 p-2 rounded border">
+                      <FileText className="w-4 h-4 text-metanoia-orange-500 shrink-0" />
+                      <span className="truncate">Arquivo salvo anteriormente: {existingFile}</span>
+                    </div>
+                  )}
+
+                  {selectedFile && (
+                    <div className="flex items-center justify-between p-2 rounded-md bg-metanoia-orange-50/80 border border-metanoia-orange-200 text-xs">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <FileText className="w-4 h-4 text-metanoia-orange-700 shrink-0" />
+                        <span className="font-medium text-metanoia-orange-900 truncate">
+                          {selectedFile.name}
+                        </span>
+                        <span className="text-muted-foreground shrink-0">
+                          ({Math.round(selectedFile.size / 1024)} KB)
+                        </span>
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={clearFile}
+                        className="h-6 w-6 p-0 text-metanoia-orange-800 hover:bg-metanoia-orange-200"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </Button>
+                    </div>
+                  )}
                 </div>
-              )}
 
-              {selectedFile && (
-                <div className="flex items-center justify-between p-2 rounded-md bg-metanoia-orange-50/80 border border-metanoia-orange-200 text-xs">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <FileText className="w-4 h-4 text-metanoia-orange-700 shrink-0" />
-                    <span className="font-medium text-metanoia-orange-900 truncate">
-                      {selectedFile.name}
-                    </span>
-                    <span className="text-muted-foreground shrink-0">
-                      ({Math.round(selectedFile.size / 1024)} KB)
-                    </span>
-                  </div>
+                <div className="flex flex-col justify-end">
                   <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={clearFile}
-                    className="h-6 w-6 p-0 text-metanoia-orange-800 hover:bg-metanoia-orange-200"
+                    onClick={handleProcessTranscription}
+                    disabled={
+                      processingTranscription || (!transcriptionText.trim() && !selectedFile)
+                    }
+                    className="w-full h-11 bg-metanoia-orange-500 hover:bg-metanoia-orange-600 text-white font-semibold shadow-sm transition-all disabled:opacity-50"
                   >
-                    <X className="w-3.5 h-3.5" />
+                    {processingTranscription ? (
+                      <>
+                        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                        Processando transcrição...
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="w-4 h-4 mr-2" />
+                        Processar com IA
+                      </>
+                    )}
                   </Button>
+                  <p className="text-[11px] text-muted-foreground text-center mt-1.5">
+                    O assistente identificará Revelação, Significado, 3R, Progresso e Próximos
+                    Passos.
+                  </p>
                 </div>
-              )}
-            </div>
-
-            <div className="flex flex-col justify-end">
-              <Button
-                onClick={handleProcessTranscription}
-                disabled={processingTranscription || (!transcriptionText.trim() && !selectedFile)}
-                className="w-full h-11 bg-metanoia-orange-500 hover:bg-metanoia-orange-600 text-white font-semibold shadow-sm transition-all disabled:opacity-50"
-              >
-                {processingTranscription ? (
-                  <>
-                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                    Processando transcrição...
-                  </>
-                ) : (
-                  <>
-                    <Sparkles className="w-4 h-4 mr-2" />
-                    Processar com IA
-                  </>
-                )}
-              </Button>
-              <p className="text-[11px] text-muted-foreground text-center mt-1.5">
-                O assistente identificará Revelação, Significado, 3R, Progresso e Próximos Passos.
-              </p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+              </div>
+            </CardContent>
+          </Card>
+        </>
+      )}
 
       {/* Bottom Floating/Fixed Action Bar */}
       <div className="flex items-center justify-between pt-4 border-t">
