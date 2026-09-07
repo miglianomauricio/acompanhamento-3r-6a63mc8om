@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { ReportCover } from '@/components/ReportCover'
+import { ReportIndicatorsBar } from '@/components/ReportIndicatorsBar'
 import {
   getParticipantReport,
   type ReportData,
@@ -396,63 +397,9 @@ export default function JourneyTrajectory() {
           </div>
 
           {/* ========================================================================= */}
-          {/* B. FAIXA HORIZONTAL DE INDICADORES (3 CARDS COM ÍCONES)                   */}
+          {/* B. FAIXA HORIZONTAL DE INDICADORES (3 CONTADORES COMPACTOS + CONTEÚDOS)   */}
           {/* ========================================================================= */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 print:grid-cols-3 gap-3 pt-2">
-            {/* 1. Conversas realizadas */}
-            <div className="bg-stone-50/80 rounded-2xl border border-stone-200/80 p-3.5 sm:p-4 flex items-center gap-3 print:p-3 print:rounded-xl">
-              <div className="w-10 h-10 rounded-xl bg-white border border-stone-200/80 flex items-center justify-center text-stone-700 shrink-0 shadow-2xs">
-                <MessageSquare className="w-5 h-5 text-[#004538]" />
-              </div>
-              <div className="min-w-0">
-                <span className="text-[11px] font-semibold text-stone-600 block leading-tight truncate">
-                  Conversas realizadas
-                </span>
-                <span className="text-2xl font-serif font-bold text-stone-900 block mt-0.5">
-                  {indicators.conversations_count}
-                </span>
-              </div>
-            </div>
-
-            {/* 2. Descobertas registradas */}
-            <div className="bg-stone-50/80 rounded-2xl border border-stone-200/80 p-3.5 sm:p-4 flex items-center gap-3 print:p-3 print:rounded-xl">
-              <div className="w-10 h-10 rounded-xl bg-white border border-stone-200/80 flex items-center justify-center text-stone-700 shrink-0 shadow-2xs">
-                <Lightbulb className="w-5 h-5 text-[#D76B00]" />
-              </div>
-              <div className="min-w-0">
-                <span className="text-[11px] font-semibold text-stone-600 block leading-tight truncate">
-                  Descobertas registradas
-                </span>
-                <span className="text-2xl font-serif font-bold text-stone-900 block mt-0.5">
-                  {indicators.discoveries_count}
-                </span>
-              </div>
-            </div>
-
-            {/* 3. Progresso geral da jornada */}
-            <div className="bg-stone-50/80 rounded-2xl border border-stone-200/80 p-3.5 sm:p-4 flex items-center gap-3 print:p-3 print:rounded-xl">
-              <div className="w-10 h-10 rounded-xl bg-white border border-stone-200/80 flex items-center justify-center text-stone-700 shrink-0 shadow-2xs">
-                <TrendingUp className="w-5 h-5 text-[#004538]" />
-              </div>
-              <div className="min-w-0">
-                <span className="text-[11px] font-semibold text-stone-600 block leading-tight truncate">
-                  Progresso geral da jornada
-                </span>
-                <div className="flex items-baseline gap-1 mt-0.5">
-                  <span className="text-2xl font-serif font-bold text-[#004538]">
-                    {indicators.journey_average_score != null
-                      ? indicators.journey_average_score.toLocaleString('pt-BR', {
-                          minimumFractionDigits: 1,
-                          maximumFractionDigits: 1,
-                        })
-                      : '—'}
-                  </span>
-                  <span className="text-xs text-stone-500 font-medium">/10</span>
-                </div>
-                <span className="text-[10px] text-stone-400 block -mt-0.5">média da jornada</span>
-              </div>
-            </div>
-          </div>
+          <ReportIndicatorsBar indicators={indicators} mergulhos={mergulhos} />
         </section>
 
         {/* ========================================================================= */}
