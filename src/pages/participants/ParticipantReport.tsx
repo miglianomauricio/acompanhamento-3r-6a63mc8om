@@ -599,10 +599,10 @@ export default function ParticipantReport() {
                   </div>
                 </div>
 
-                {/* 4. Conteúdos para aprofundar (Podcast, Audiobook, Filmes, Livrete) */}
+                {/* 4. Conteúdos acessados (Podcast, Audiobook, Filmes, Livrete) */}
                 <div className="lg:col-span-5 print:col-span-5 bg-stone-50/80 rounded-xl border border-stone-200/80 p-2.5 flex flex-col justify-between shadow-2xs gap-1.5">
                   <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-500 block leading-tight truncate">
-                    Conteúdos para aprofundar
+                    Conteúdos acessados
                   </span>
                   <div className="grid grid-cols-2 sm:grid-cols-4 print:grid-cols-4 gap-1.5">
                     {deepenItems.map((item) => (
