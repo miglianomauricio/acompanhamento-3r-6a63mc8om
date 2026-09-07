@@ -496,13 +496,12 @@ export default function DiscoveryForm() {
             <CardTitle className="text-base sm:text-lg flex items-center gap-2 text-stone-900 font-semibold">
               <User className="w-4 h-4 text-primary" /> Experiências
             </CardTitle>
-            <CardDescription className="space-y-1">
-              <span className="text-sm font-medium text-stone-700">
-                Quais as experiências vividas até aqui? (Formação, cursos, outros trabalhos,
-                vivências durante o percurso?)
-              </span>
+            <CardDescription className="space-y-1.5">
               <span className="block text-xs text-muted-foreground leading-normal">
-                Descreva a história de vida, origens, marcos importantes e formação do cliente.
+                Formação, cursos, outros trabalhos, vivências durante o percurso?
+              </span>
+              <span className="block text-sm font-medium text-stone-700">
+                Quais as experiências vividas até aqui?
               </span>
             </CardDescription>
           </CardHeader>
