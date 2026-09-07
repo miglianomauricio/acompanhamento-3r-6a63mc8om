@@ -24,6 +24,7 @@ import {
   Loader2,
 } from 'lucide-react'
 import { RecommendedSection } from '@/components/journey/RecommendedSection'
+import { trackContentAccess } from '@/services/content-access'
 
 const CATEGORY_ICONS: Record<ContentCategory, any> = {
   livrete: BookOpen,
@@ -95,6 +96,22 @@ export default function JourneyDeepen() {
     })
     .slice(0, 4)
 
+  const handleOpenContent = async (
+    e: React.MouseEvent<HTMLButtonElement>,
+    url: string,
+    contentId: string,
+  ) => {
+    e.preventDefault()
+    if (participant?.id) {
+      try {
+        await trackContentAccess(participant.id, contentId)
+      } catch {
+        // Ignorar silenciosamente
+      }
+    }
+    window.open(url, '_blank', 'noopener,noreferrer')
+  }
+
   // Filtragem da biblioteca completa
   const filteredContents = contents.filter((item) => {
     const matchesCat = activeCategory === 'todos' || item.category === activeCategory
@@ -122,6 +139,7 @@ export default function JourneyDeepen() {
       {/* 4. SEÇÃO: RECOMENDADO PARA VOCÊ (Destaque antes da biblioteca completa) */}
       <RecommendedSection
         contents={recommendedList.length > 0 ? recommendedList : contents.slice(0, 3)}
+        participantId={participant?.id}
         title="Recomendado para você"
         subtitle="Conteúdos prioritários com base no seu programa e nas reflexões das suas conversas recentes"
       />
@@ -250,34 +268,27 @@ export default function JourneyDeepen() {
                       <Button
                         variant="default"
                         size="sm"
-                        asChild
-                        className="w-full bg-primary hover:bg-primary/90 text-white font-medium"
+                        onClick={(e) => handleOpenContent(e, item.link_url!, item.id)}
+                        className="w-full bg-primary hover:bg-primary/90 text-white font-medium flex items-center justify-center gap-1.5"
                       >
-                        <a
-                          href={item.link_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="flex items-center justify-center gap-1.5"
-                        >
-                          {item.category === 'livrete' ? (
-                            <>
-                              <BookOpen className="w-4 h-4" /> Ler livrete
-                            </>
-                          ) : item.category === 'video' ? (
-                            <>
-                              <Play className="w-4 h-4" /> Assistir vídeo
-                            </>
-                          ) : item.category === 'podcast' || item.category === 'audiobook' ? (
-                            <>
-                              <Headphones className="w-4 h-4" /> Ouvir áudio
-                            </>
-                          ) : (
-                            <>
-                              <Film className="w-4 h-4" /> Ver sobre o filme
-                            </>
-                          )}
-                          <ExternalLink className="w-3.5 h-3.5 ml-1 opacity-70" />
-                        </a>
+                        {item.category === 'livrete' ? (
+                          <>
+                            <BookOpen className="w-4 h-4" /> Ler livrete
+                          </>
+                        ) : item.category === 'video' ? (
+                          <>
+                            <Play className="w-4 h-4" /> Assistir vídeo
+                          </>
+                        ) : item.category === 'podcast' || item.category === 'audiobook' ? (
+                          <>
+                            <Headphones className="w-4 h-4" /> Ouvir áudio
+                          </>
+                        ) : (
+                          <>
+                            <Film className="w-4 h-4" /> Ver sobre o filme
+                          </>
+                        )}
+                        <ExternalLink className="w-3.5 h-3.5 ml-1 opacity-70" />
                       </Button>
                     ) : (
                       <Button variant="outline" size="sm" disabled className="w-full text-xs">

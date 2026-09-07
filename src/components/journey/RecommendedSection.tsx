@@ -4,11 +4,13 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ContentRecord, getContentCoverUrl } from '@/services/contents'
+import { trackContentAccess } from '@/services/content-access'
 
 interface RecommendedSectionProps {
   contents: ContentRecord[]
   title?: string
   subtitle?: string
+  participantId?: string | null
 }
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -31,8 +33,25 @@ export function RecommendedSection({
   contents,
   title = 'Recomendado para você',
   subtitle = 'Conteúdos selecionados com base no momento atual da sua jornada e nas suas conversas recentes',
+  participantId,
 }: RecommendedSectionProps) {
   if (!contents || contents.length === 0) return null
+
+  const handleOpenContent = async (
+    e: React.MouseEvent<HTMLElement>,
+    url: string,
+    contentId: string,
+  ) => {
+    e.preventDefault()
+    try {
+      if (participantId) {
+        await trackContentAccess(participantId, contentId)
+      }
+    } catch {
+      // Ignorar silenciosamente
+    }
+    window.open(url, '_blank', 'noopener,noreferrer')
+  }
 
   return (
     <section className="space-y-4">
@@ -109,12 +128,10 @@ export function RecommendedSection({
                   <Button
                     variant="outline"
                     size="sm"
-                    asChild
+                    onClick={(e) => handleOpenContent(e, item.link_url!, item.id)}
                     className="w-full text-xs border-stone-200 group-hover:border-primary group-hover:text-primary"
                   >
-                    <a href={item.link_url} target="_blank" rel="noopener noreferrer">
-                      Acessar {CATEGORY_LABELS[item.category] || 'Conteúdo'}
-                    </a>
+                    Acessar {CATEGORY_LABELS[item.category] || 'Conteúdo'}
                   </Button>
                 ) : (
                   <Button variant="outline" size="sm" asChild className="w-full text-xs">

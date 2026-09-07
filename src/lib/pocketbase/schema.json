@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-07T11:54:52.683Z",
+  "generatedAt": "2026-09-07T12:13:31.271Z",
   "collections": [
     {
       "name": "users",
@@ -862,6 +862,58 @@
         "CREATE UNIQUE INDEX idx_participant_programs_unique ON participant_programs (participant_id, program_id)",
         "CREATE INDEX idx_participant_programs_program ON participant_programs (program_id)",
         "CREATE INDEX idx_participant_programs_educador ON participant_programs (educador_id)"
+      ]
+    },
+    {
+      "name": "content_access",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && (@request.auth.role = 'admin' || @request.auth.role = 'educador' || @request.auth.role = 'lider' || participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
+        "view": "@request.auth.id != '' && (@request.auth.role = 'admin' || @request.auth.role = 'educador' || @request.auth.role = 'lider' || participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
+        "create": "@request.auth.id != '' && (@request.auth.role = 'admin' || @request.auth.role = 'educador' || @request.auth.role = 'lider' || participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
+        "update": "@request.auth.id != '' && (@request.auth.role = 'admin' || @request.auth.role = 'educador' || @request.auth.role = 'lider' || participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
+        "delete": "@request.auth.role = 'admin' || @request.auth.role = 'educador'"
+      },
+      "fields": [
+        {
+          "name": "participant_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "participants"
+        },
+        {
+          "name": "content_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "contents"
+        },
+        {
+          "name": "accessed_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_content_access_participant ON content_access (participant_id)",
+        "CREATE INDEX idx_content_access_content ON content_access (content_id)",
+        "CREATE INDEX idx_content_access_accessed ON content_access (participant_id, content_id, accessed_at)"
       ]
     }
   ]

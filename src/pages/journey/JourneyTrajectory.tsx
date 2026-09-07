@@ -9,6 +9,7 @@ import {
   type ReportDiscovery,
 } from '@/services/reports'
 import { getCurrentParticipant } from '@/services/journey'
+import { getMergulhosData, type MergulhosReportData } from '@/services/content-access'
 import { useAuth } from '@/hooks/use-auth'
 import pb from '@/lib/pocketbase/client'
 import {
@@ -30,6 +31,10 @@ import {
   ExternalLink,
   GraduationCap,
   Compass,
+  Waves,
+  Headphones,
+  Film,
+  BookOpen,
 } from 'lucide-react'
 import { format } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
@@ -125,6 +130,7 @@ function resolveAttachmentUrl(ev: ReportDiscovery): string | null {
 export default function JourneyTrajectory() {
   const { user } = useAuth()
   const [data, setData] = useState<ReportData | null>(null)
+  const [mergulhos, setMergulhos] = useState<MergulhosReportData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [showCoverPage, setShowCoverPage] = useState(false)
@@ -140,8 +146,12 @@ export default function JourneyTrajectory() {
           return
         }
 
-        const report = await getParticipantReport(participant.id)
+        const [report, mergulhosRes] = await Promise.all([
+          getParticipantReport(participant.id),
+          getMergulhosData(participant.id, participant.program_id),
+        ])
         setData(report)
+        setMergulhos(mergulhosRes)
       } catch (err: any) {
         console.error('Erro ao carregar Meu Percurso:', err)
         const errorMsg =
@@ -881,7 +891,109 @@ export default function JourneyTrajectory() {
         )}
 
         {/* ========================================================================= */}
-        {/* D. RECOMENDAÇÕES DO EDUCADOR (Modo Somente-Leitura para o Cliente)         */}
+        {/* D. BLOCO MERGULHOS (Conteúdos de Aprofundamento do Acervo)                */}
+        {/* ========================================================================= */}
+        {mergulhos && (
+          <section
+            aria-label="Mergulhos"
+            className="pt-8 border-t border-stone-200 space-y-4 break-inside-avoid print:pt-6 print:space-y-3"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-lg bg-emerald-50 border border-emerald-200/80 flex items-center justify-center text-[#004538] shrink-0 print:border-none print:p-0">
+                  <Waves className="w-4 h-4 text-[#004538]" />
+                </div>
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-stone-900 flex items-center gap-2">
+                    <span>Mergulhos</span>
+                  </h3>
+                  <p className="text-[11px] text-stone-500 print:hidden">
+                    Aproveitamento dos conteúdos e referências de aprofundamento do seu programa.
+                  </p>
+                </div>
+              </div>
+              <span className="text-xs text-stone-500 font-mono">
+                {mergulhos.totalAccessed} acessado(s) de {mergulhos.totalAvailable} disponível(is)
+              </span>
+            </div>
+
+            <div className="bg-stone-50/70 rounded-2xl p-5 sm:p-6 border border-stone-200/90 break-inside-avoid shadow-2xs space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {mergulhos.metrics.map((m) => {
+                  const hasAvailable = m.totalAvailable > 0
+                  const pct = m.percentage ?? 0
+
+                  const getIcon = () => {
+                    switch (m.key) {
+                      case 'podcast':
+                        return <Headphones className="w-4 h-4 text-[#004538]" />
+                      case 'filme':
+                        return <Film className="w-4 h-4 text-[#D76B00]" />
+                      case 'audiobook':
+                        return <Headphones className="w-4 h-4 text-[#004538]" />
+                      case 'livrete':
+                        return <BookOpen className="w-4 h-4 text-[#D76B00]" />
+                    }
+                  }
+
+                  const getProgressColor = () => {
+                    // Padrão Metanoia: verde #004538 e laranja #D76B00
+                    if (m.key === 'podcast' || m.key === 'audiobook') {
+                      return 'bg-[#004538]'
+                    }
+                    return 'bg-[#D76B00]'
+                  }
+
+                  return (
+                    <div
+                      key={m.key}
+                      className="bg-white rounded-xl p-4 border border-stone-200/80 shadow-2xs space-y-3 flex flex-col justify-between break-inside-avoid"
+                    >
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-stone-900 flex items-center gap-1.5">
+                            {getIcon()}
+                            {m.label}
+                          </span>
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] font-semibold text-stone-600 bg-stone-50 border-stone-200"
+                          >
+                            {hasAvailable ? `${m.accessedCount}/${m.totalAvailable}` : '—'}
+                          </Badge>
+                        </div>
+
+                        <div className="flex items-baseline justify-between pt-1">
+                          <span className="text-2xl font-serif font-bold text-stone-900">
+                            {hasAvailable ? `${pct}%` : '—'}
+                          </span>
+                          <span className="text-[11px] text-stone-500">
+                            {hasAvailable ? 'aproveitamento' : 'sem acervo'}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Barra de progresso visual */}
+                      <div className="w-full bg-stone-100 rounded-full h-2 overflow-hidden">
+                        {hasAvailable ? (
+                          <div
+                            className={`h-full ${getProgressColor()} rounded-full transition-all duration-500 print-preserve-colors`}
+                            style={{ width: `${Math.min(100, pct)}%` }}
+                          />
+                        ) : (
+                          <div className="h-full bg-stone-200 rounded-full w-0" />
+                        )}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* ========================================================================= */}
+        {/* E. RECOMENDAÇÕES DO EDUCADOR (Modo Somente-Leitura para o Cliente)         */}
         {/* ========================================================================= */}
         <section
           aria-label="Recomendações do Educador"
@@ -916,7 +1028,7 @@ export default function JourneyTrajectory() {
         </section>
 
         {/* ========================================================================= */}
-        {/* E. COMPROMISSOS DA JORNADA                                                */}
+        {/* F. COMPROMISSOS DA JORNADA                                                */}
         {/* ========================================================================= */}
         {commitments.length > 0 && (
           <div className="pt-8 border-t border-stone-200 space-y-4 break-inside-avoid">

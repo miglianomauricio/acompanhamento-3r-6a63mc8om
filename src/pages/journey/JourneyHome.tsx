@@ -308,6 +308,7 @@ export default function JourneyHome() {
       {/* 4. RECOMENDADO PARA VOCÊ (Conteúdos em Destaque) */}
       <RecommendedSection
         contents={data?.recommendedContents || []}
+        participantId={participant?.id}
         title="Recomendado para o seu momento"
         subtitle="Poucos conteúdos selecionados com foco nos temas discutidos em suas conversas mais recentes"
       />
