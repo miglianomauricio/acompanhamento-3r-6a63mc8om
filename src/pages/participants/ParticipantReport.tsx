@@ -1031,7 +1031,6 @@ export default function ParticipantReport() {
                     handleSaveRecommendations(recommendations)
                   }
                 }}
-                placeholder="Insira as recomendações pedagógicas, pontos de atenção, temas sugeridos para as próximas prosas e orientações de desenvolvimento para este participante..."
                 rows={5}
                 className="w-full text-xs sm:text-sm bg-white border-stone-300 focus-visible:ring-[#004538] focus-visible:border-[#004538] resize-y rounded-xl leading-relaxed placeholder:text-stone-400 p-3.5 shadow-2xs"
               />
