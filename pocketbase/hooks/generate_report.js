@@ -137,6 +137,7 @@ routerAdd(
         program_id: participant.getString('program_id'),
         program_name: resolvedProgramName,
         educador_name: educador ? educador.getString('name') : '',
+        educador_recommendations: participant.getString('educador_recommendations'),
       }
 
       var conversations = $app.findRecordsByFilter(

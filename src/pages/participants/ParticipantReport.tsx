@@ -10,6 +10,9 @@ import {
   type ReportMonth,
   type ReportDiscovery,
 } from '@/services/reports'
+import { updateParticipant } from '@/services/participants'
+import { useAuth } from '@/hooks/use-auth'
+import { Textarea } from '@/components/ui/textarea'
 import pb from '@/lib/pocketbase/client'
 import {
   ArrowLeft,
@@ -30,6 +33,9 @@ import {
   ChevronDown,
   ChevronUp,
   ExternalLink,
+  GraduationCap,
+  Save,
+  Check,
 } from 'lucide-react'
 import { format } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
@@ -124,15 +130,29 @@ function resolveAttachmentUrl(ev: ReportDiscovery): string | null {
 
 export default function ParticipantReport() {
   const { id } = useParams()
+  const { user } = useAuth()
   const [data, setData] = useState<ReportData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [showCoverPage, setShowCoverPage] = useState(false)
 
+  // Recomendações do Educador
+  const [recommendations, setRecommendations] = useState('')
+  const [initialRecommendations, setInitialRecommendations] = useState('')
+  const [isSavingRecommendations, setIsSavingRecommendations] = useState(false)
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saved' | 'error'>('idle')
+
+  const isEducatorOrAdmin = user?.role === 'admin' || user?.role === 'educador'
+
   useEffect(() => {
     if (!id) return
     getParticipantReport(id)
-      .then(setData)
+      .then((res) => {
+        setData(res)
+        const recText = res.participant?.educador_recommendations || ''
+        setRecommendations(recText)
+        setInitialRecommendations(recText)
+      })
       .catch((err) => {
         const errorMsg =
           err?.data?.error || err?.data?.message || err?.message || 'Erro ao gerar relatório'
@@ -140,6 +160,43 @@ export default function ParticipantReport() {
       })
       .finally(() => setLoading(false))
   }, [id])
+
+  const handleSaveRecommendations = async (valueToSave?: string) => {
+    const participantId = data?.participant?.id || id
+    if (!participantId || !isEducatorOrAdmin) return
+
+    const textToSave = valueToSave !== undefined ? valueToSave : recommendations
+    if (textToSave === initialRecommendations && saveStatus === 'saved') return
+
+    try {
+      setIsSavingRecommendations(true)
+      await updateParticipant(participantId, {
+        educador_recommendations: textToSave,
+      })
+      setInitialRecommendations(textToSave)
+      setSaveStatus('saved')
+      // Atualizar também no estado local de data.participant para consistência
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              participant: {
+                ...prev.participant,
+                educador_recommendations: textToSave,
+              },
+            }
+          : prev,
+      )
+      setTimeout(() => {
+        setSaveStatus((current) => (current === 'saved' ? 'idle' : current))
+      }, 3500)
+    } catch (saveErr) {
+      console.error('Erro ao salvar recomendações do educador:', saveErr)
+      setSaveStatus('error')
+    } finally {
+      setIsSavingRecommendations(false)
+    }
+  }
 
   if (loading) {
     return (
@@ -899,7 +956,108 @@ export default function ParticipantReport() {
         )}
 
         {/* ========================================================================= */}
-        {/* D. COMPROMISSOS DA JORNADA                                                */}
+        {/* D. RECOMENDAÇÕES DO EDUCADOR (Apenas Educador/Admin vê e edita)            */}
+        {/* ========================================================================= */}
+        {isEducatorOrAdmin && (
+          <section
+            aria-label="Recomendações do Educador"
+            className="pt-8 border-t border-stone-200 space-y-4 break-inside-avoid print:pt-6 print:space-y-3"
+          >
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-lg bg-emerald-50 border border-emerald-200/80 flex items-center justify-center text-[#004538] shrink-0 print:border-none print:p-0">
+                  <GraduationCap className="w-4 h-4 text-[#004538]" />
+                </div>
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-stone-900 flex items-center gap-2">
+                    <span>Recomendações do Educador</span>
+                    <Badge
+                      variant="outline"
+                      className="print:hidden text-[10px] font-semibold text-stone-500 border-stone-200 bg-stone-50"
+                    >
+                      Exclusivo Educador & Gestão
+                    </Badge>
+                  </h3>
+                  <p className="text-[11px] text-stone-500 print:hidden">
+                    Orientações de desenvolvimento contínuo, próximos passos sugeridos e percepções
+                    pedagógicas do educador.
+                  </p>
+                </div>
+              </div>
+
+              {/* Controles de salvamento na tela (ocultos na impressão) */}
+              <div className="flex items-center gap-2 self-end sm:self-center print:hidden">
+                {saveStatus === 'saved' && (
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200/80 transition-all">
+                    <Check className="w-3.5 h-3.5" /> Salvo ✓
+                  </span>
+                )}
+                {saveStatus === 'error' && (
+                  <span className="text-xs font-medium text-red-600 bg-red-50 px-2 py-1 rounded-md">
+                    Erro ao salvar
+                  </span>
+                )}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={isSavingRecommendations || recommendations === initialRecommendations}
+                  onClick={() => handleSaveRecommendations()}
+                  className="h-8 text-xs gap-1.5 border-stone-300 hover:bg-stone-100"
+                >
+                  {isSavingRecommendations ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" /> Salvando...
+                    </>
+                  ) : (
+                    <>
+                      <Save className="w-3.5 h-3.5" /> Salvar
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+
+            {/* Versão Interativa na Tela (Textarea com autosave onBlur) */}
+            <div className="print:hidden space-y-1.5">
+              <Textarea
+                value={recommendations}
+                onChange={(e) => {
+                  setRecommendations(e.target.value)
+                  if (saveStatus !== 'idle') setSaveStatus('idle')
+                }}
+                onBlur={() => {
+                  if (recommendations !== initialRecommendations) {
+                    handleSaveRecommendations(recommendations)
+                  }
+                }}
+                placeholder="Insira as recomendações pedagógicas, pontos de atenção, temas sugeridos para as próximas prosas e orientações de desenvolvimento para este participante..."
+                rows={5}
+                className="w-full text-xs sm:text-sm bg-white border-stone-300 focus-visible:ring-[#004538] focus-visible:border-[#004538] resize-y rounded-xl leading-relaxed placeholder:text-stone-400 p-3.5 shadow-2xs"
+              />
+              <div className="flex items-center justify-between text-[11px] text-stone-400 px-1">
+                <span>Salvamento automático ao sair do campo (onBlur) ou pelo botão Salvar.</span>
+                {recommendations && <span>{recommendations.length} caracteres</span>}
+              </div>
+            </div>
+
+            {/* Versão Impressa (Somente Leitura, estilizada como bloco nobre A4 com break-inside: avoid) */}
+            <div className="hidden print:block bg-stone-50/50 rounded-xl p-4 border border-stone-200/90 break-inside-avoid">
+              {recommendations && recommendations.trim().length > 0 ? (
+                <div className="text-xs text-stone-800 font-sans leading-relaxed whitespace-pre-wrap">
+                  {recommendations}
+                </div>
+              ) : (
+                <p className="text-xs italic text-stone-400">
+                  Nenhuma recomendação registrada pelo educador até o momento.
+                </p>
+              )}
+            </div>
+          </section>
+        )}
+
+        {/* ========================================================================= */}
+        {/* E. COMPROMISSOS DA JORNADA                                                */}
         {/* ========================================================================= */}
         {commitments.length > 0 && (
           <div className="pt-8 border-t border-stone-200 space-y-4 break-inside-avoid">

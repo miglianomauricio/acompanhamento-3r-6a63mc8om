@@ -19,6 +19,7 @@ export interface ReportParticipant {
   program_id?: string
   program_name: string
   educador_name: string
+  educador_recommendations?: string
 }
 
 export interface ReportConversation {

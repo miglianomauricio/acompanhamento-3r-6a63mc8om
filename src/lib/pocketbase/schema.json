@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-07T10:35:42.573Z",
+  "generatedAt": "2026-09-07T11:24:44.327Z",
   "collections": [
     {
       "name": "users",
@@ -257,6 +257,12 @@
           "required": false,
           "system": false,
           "collectionRef": "users"
+        },
+        {
+          "name": "educador_recommendations",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE INDEX `idx_participants_program` ON `participants` (program_id)"]
