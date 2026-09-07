@@ -493,16 +493,16 @@ export default function DiscoveryForm() {
         {/* Bloco 1: Experiências (antigo Histórico pessoal) */}
         <Card className="border-stone-200">
           <CardHeader className="pb-3 border-b border-stone-100">
-            <CardTitle className="text-base sm:text-lg flex items-center gap-2 text-stone-900">
+            <CardTitle className="text-base sm:text-lg flex items-center gap-2 text-stone-900 font-semibold">
               <User className="w-4 h-4 text-primary" /> Experiências
             </CardTitle>
             <CardDescription className="space-y-1">
-              <span>
-                Trajetória de vida, momentos marcantes, formação e vivências fundamentais do
-                participante.
+              <span className="text-sm font-medium text-stone-700">
+                Quais as experiências vividas até aqui? (Formação, cursos, outros trabalhos,
+                vivências durante o percurso?)
               </span>
-              <span className="block text-stone-600 text-xs">
-                Descreva a história de vida, origens, marcos importantes e formação do cliente...
+              <span className="block text-xs text-muted-foreground leading-normal">
+                Descreva a história de vida, origens, marcos importantes e formação do cliente.
               </span>
             </CardDescription>
           </CardHeader>
@@ -519,17 +519,17 @@ export default function DiscoveryForm() {
         {/* Bloco 2: Empresa & Negócio (antigo Contexto da Empresa e Negócio) */}
         <Card className="border-stone-200">
           <CardHeader className="pb-3 border-b border-stone-100">
-            <CardTitle className="text-base sm:text-lg flex items-center gap-2 text-stone-900">
+            <CardTitle className="text-base sm:text-lg flex items-center gap-2 text-stone-900 font-semibold">
               <Building2 className="w-4 h-4 text-primary" /> Empresa & Negócio
             </CardTitle>
-            <CardDescription>
+            <CardDescription className="text-sm text-stone-600">
               Informações sobre a organização em que o participante atua e seus desafios.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4 pt-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label className="font-semibold text-stone-800">
+                <Label className="text-sm font-semibold text-stone-800">
                   Nome da empresa em que trabalha
                 </Label>
                 <Input
@@ -540,7 +540,9 @@ export default function DiscoveryForm() {
               </div>
 
               <div className="space-y-2">
-                <Label className="font-semibold text-stone-800">Qual o negócio da empresa?</Label>
+                <Label className="text-sm font-semibold text-stone-800">
+                  Qual o negócio da empresa?
+                </Label>
                 <Input
                   value={formData.company_business}
                   onChange={(e) => handleChange('company_business', e.target.value)}
@@ -550,10 +552,12 @@ export default function DiscoveryForm() {
             </div>
 
             <div className="space-y-2">
-              <Label className="font-semibold text-stone-800">Qual o desafio da empresa?</Label>
-              <p className="text-xs text-stone-600">
+              <Label className="text-sm font-semibold text-stone-800">
+                Qual o desafio da empresa?
+              </Label>
+              <p className="text-xs text-muted-foreground leading-normal">
                 Descreva os principais desafios estratégicos, de mercado, cultura ou crescimento
-                enfrentados pela organização...
+                enfrentados pela organização.
               </p>
               <Textarea
                 rows={3}
@@ -568,23 +572,18 @@ export default function DiscoveryForm() {
         {/* Bloco 3: Desafios, Valores & Desejos pessoais (antigo Desafios, Valores e Desejos) */}
         <Card className="border-stone-200">
           <CardHeader className="pb-3 border-b border-stone-100">
-            <CardTitle className="text-base sm:text-lg flex items-center gap-2 text-stone-900">
+            <CardTitle className="text-base sm:text-lg flex items-center gap-2 text-stone-900 font-semibold">
               <Target className="w-4 h-4 text-metanoia-orange-500" /> Desafios, Valores & Desejos
               pessoais
             </CardTitle>
-            <CardDescription>
-              O que move o cliente, seus maiores objetivos e prioridades inegociáveis.
+            <CardDescription className="text-sm font-medium text-stone-700">
+              Quais obstáculos quer superar, seus valores e o que o move?
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-5 pt-4">
-            <div className="space-y-2">
-              <Label className="font-semibold text-stone-800 flex items-center gap-1.5">
-                <span>Qual o seu desafio?</span>
-                <span className="text-xs text-muted-foreground font-normal">
-                  (Desafio pessoal / de liderança)
-                </span>
-              </Label>
-              <p className="text-xs text-stone-600">
+            <div className="space-y-1.5">
+              <Label className="text-sm font-semibold text-stone-800">Qual o seu desafio?</Label>
+              <p className="text-xs text-muted-foreground leading-normal">
                 Qual o maior desafio individual ou de liderança que o participante vivencia no
                 momento?
               </p>
@@ -592,43 +591,35 @@ export default function DiscoveryForm() {
                 rows={3}
                 value={formData.personal_challenge}
                 onChange={(e) => handleChange('personal_challenge', e.target.value)}
-                className="bg-white leading-relaxed"
+                className="bg-white leading-relaxed mt-1"
               />
             </div>
 
-            <div className="space-y-2">
-              <Label className="font-semibold text-stone-800 flex items-center gap-1.5">
-                <span>O que é indispensável para você?</span>
-                <span className="text-xs text-muted-foreground font-normal">
-                  (Valores inegociáveis e prioridades essenciais)
-                </span>
+            <div className="space-y-1.5">
+              <Label className="text-sm font-semibold text-stone-800">
+                O que é indispensável para você?
               </Label>
-              <p className="text-xs text-stone-600">
-                Valores, princípios, momentos com família, tempo de estudo, rituais sagrados...
+              <p className="text-xs text-muted-foreground leading-normal">
+                Valores, princípios, momentos com família, tempo de estudo, rituais sagrados.
               </p>
               <Textarea
                 rows={3}
                 value={formData.indispensable}
                 onChange={(e) => handleChange('indispensable', e.target.value)}
-                className="bg-white leading-relaxed"
+                className="bg-white leading-relaxed mt-1"
               />
             </div>
 
-            <div className="space-y-2">
-              <Label className="font-semibold text-stone-800 flex items-center gap-1.5">
-                <span>Quais os seus desejos?</span>
-                <span className="text-xs text-muted-foreground font-normal">
-                  (Sonhos, aspirações futuras e realizações buscadas)
-                </span>
-              </Label>
-              <p className="text-xs text-stone-600">
-                Sonhos para a carreira, vida pessoal, impacto legado e aspirações futuras...
+            <div className="space-y-1.5">
+              <Label className="text-sm font-semibold text-stone-800">Quais os seus desejos?</Label>
+              <p className="text-xs text-muted-foreground leading-normal">
+                Sonhos para a carreira, vida pessoal, impacto legado e aspirações futuras.
               </p>
               <Textarea
                 rows={3}
                 value={formData.desires}
                 onChange={(e) => handleChange('desires', e.target.value)}
-                className="bg-white leading-relaxed"
+                className="bg-white leading-relaxed mt-1"
               />
             </div>
           </CardContent>
@@ -637,9 +628,12 @@ export default function DiscoveryForm() {
         {/* Bloco 4: Outras informações importantes (antigo Saúde e Cuidados Especiais) */}
         <Card className="border-stone-200">
           <CardHeader className="pb-3 border-b border-stone-100">
-            <CardTitle className="text-base sm:text-lg flex items-center gap-2 text-stone-900">
+            <CardTitle className="text-base sm:text-lg flex items-center gap-2 text-stone-900 font-semibold">
               <Heart className="w-4 h-4 text-red-500" /> Outras informações importantes
             </CardTitle>
+            <CardDescription className="text-xs text-muted-foreground leading-normal">
+              Restrições de saúde, preferências, observações de apoio ou cuidados especiais.
+            </CardDescription>
           </CardHeader>
           <CardContent className="pt-4">
             <div className="space-y-2">
@@ -656,10 +650,10 @@ export default function DiscoveryForm() {
         {/* Bloco 5: Anexo (Imagem ou PDF) */}
         <Card className="border-stone-200">
           <CardHeader className="pb-3 border-b border-stone-100">
-            <CardTitle className="text-base sm:text-lg flex items-center gap-2 text-stone-900">
+            <CardTitle className="text-base sm:text-lg flex items-center gap-2 text-stone-900 font-semibold">
               <Paperclip className="w-4 h-4 text-primary" /> Anexo (Imagem ou PDF)
             </CardTitle>
-            <CardDescription>
+            <CardDescription className="text-xs text-muted-foreground leading-normal">
               Anexe um documento ou imagem que fará parte desta descoberta no histórico do cliente.
               Tamanho máximo: 10 MB.
             </CardDescription>
