@@ -490,20 +490,24 @@ export default function DiscoveryForm() {
 
       {/* Formulário de Descobertas: Campos solicitados */}
       <div className="space-y-6">
-        {/* Bloco 1: Histórico Pessoal */}
+        {/* Bloco 1: Experiências (antigo Histórico pessoal) */}
         <Card className="border-stone-200">
           <CardHeader className="pb-3 border-b border-stone-100">
             <CardTitle className="text-base sm:text-lg flex items-center gap-2 text-stone-900">
-              <User className="w-4 h-4 text-primary" /> Histórico pessoal
+              <User className="w-4 h-4 text-primary" /> Experiências
             </CardTitle>
-            <CardDescription>
-              Trajetória de vida, momentos marcantes, formação e vivências fundamentais do
-              participante.
+            <CardDescription className="space-y-1">
+              <span>
+                Trajetória de vida, momentos marcantes, formação e vivências fundamentais do
+                participante.
+              </span>
+              <span className="block text-stone-600 text-xs">
+                Descreva a história de vida, origens, marcos importantes e formação do cliente...
+              </span>
             </CardDescription>
           </CardHeader>
           <CardContent className="pt-4">
             <Textarea
-              placeholder="Descreva a história de vida, origens, marcos importantes e formação do cliente..."
               rows={4}
               value={formData.personal_history}
               onChange={(e) => handleChange('personal_history', e.target.value)}
@@ -512,11 +516,11 @@ export default function DiscoveryForm() {
           </CardContent>
         </Card>
 
-        {/* Bloco 2: Contexto da Empresa & Negócio */}
+        {/* Bloco 2: Empresa & Negócio (antigo Contexto da Empresa e Negócio) */}
         <Card className="border-stone-200">
           <CardHeader className="pb-3 border-b border-stone-100">
             <CardTitle className="text-base sm:text-lg flex items-center gap-2 text-stone-900">
-              <Building2 className="w-4 h-4 text-primary" /> Contexto da Empresa & Negócio
+              <Building2 className="w-4 h-4 text-primary" /> Empresa & Negócio
             </CardTitle>
             <CardDescription>
               Informações sobre a organização em que o participante atua e seus desafios.
@@ -529,7 +533,6 @@ export default function DiscoveryForm() {
                   Nome da empresa em que trabalha
                 </Label>
                 <Input
-                  placeholder="Ex: Grupo Metanoia, Acrópole..."
                   value={formData.company_name}
                   onChange={(e) => handleChange('company_name', e.target.value)}
                   className="bg-white"
@@ -539,7 +542,6 @@ export default function DiscoveryForm() {
               <div className="space-y-2">
                 <Label className="font-semibold text-stone-800">Qual o negócio da empresa?</Label>
                 <Input
-                  placeholder="Ex: Consultoria estratégica, Indústria têxtil..."
                   value={formData.company_business}
                   onChange={(e) => handleChange('company_business', e.target.value)}
                   className="bg-white"
@@ -549,8 +551,11 @@ export default function DiscoveryForm() {
 
             <div className="space-y-2">
               <Label className="font-semibold text-stone-800">Qual o desafio da empresa?</Label>
+              <p className="text-xs text-stone-600">
+                Descreva os principais desafios estratégicos, de mercado, cultura ou crescimento
+                enfrentados pela organização...
+              </p>
               <Textarea
-                placeholder="Descreva os principais desafios estratégicos, de mercado, cultura ou crescimento enfrentados pela organização..."
                 rows={3}
                 value={formData.company_challenge}
                 onChange={(e) => handleChange('company_challenge', e.target.value)}
@@ -560,11 +565,12 @@ export default function DiscoveryForm() {
           </CardContent>
         </Card>
 
-        {/* Bloco 3: Desafios Pessoais, Indispensáveis e Desejos */}
+        {/* Bloco 3: Desafios, Valores & Desejos pessoais (antigo Desafios, Valores e Desejos) */}
         <Card className="border-stone-200">
           <CardHeader className="pb-3 border-b border-stone-100">
             <CardTitle className="text-base sm:text-lg flex items-center gap-2 text-stone-900">
-              <Target className="w-4 h-4 text-metanoia-orange-500" /> Desafios, Valores e Desejos
+              <Target className="w-4 h-4 text-metanoia-orange-500" /> Desafios, Valores & Desejos
+              pessoais
             </CardTitle>
             <CardDescription>
               O que move o cliente, seus maiores objetivos e prioridades inegociáveis.
@@ -578,8 +584,11 @@ export default function DiscoveryForm() {
                   (Desafio pessoal / de liderança)
                 </span>
               </Label>
+              <p className="text-xs text-stone-600">
+                Qual o maior desafio individual ou de liderança que o participante vivencia no
+                momento?
+              </p>
               <Textarea
-                placeholder="Qual o maior desafio individual ou de liderança que o participante vivencia no momento?"
                 rows={3}
                 value={formData.personal_challenge}
                 onChange={(e) => handleChange('personal_challenge', e.target.value)}
@@ -594,8 +603,10 @@ export default function DiscoveryForm() {
                   (Valores inegociáveis e prioridades essenciais)
                 </span>
               </Label>
+              <p className="text-xs text-stone-600">
+                Valores, princípios, momentos com família, tempo de estudo, rituais sagrados...
+              </p>
               <Textarea
-                placeholder="Valores, princípios, momentos com família, tempo de estudo, rituais sagrados..."
                 rows={3}
                 value={formData.indispensable}
                 onChange={(e) => handleChange('indispensable', e.target.value)}
@@ -610,8 +621,10 @@ export default function DiscoveryForm() {
                   (Sonhos, aspirações futuras e realizações buscadas)
                 </span>
               </Label>
+              <p className="text-xs text-stone-600">
+                Sonhos para a carreira, vida pessoal, impacto legado e aspirações futuras...
+              </p>
               <Textarea
-                placeholder="Sonhos para a carreira, vida pessoal, impacto legado e aspirações futuras..."
                 rows={3}
                 value={formData.desires}
                 onChange={(e) => handleChange('desires', e.target.value)}
@@ -621,24 +634,16 @@ export default function DiscoveryForm() {
           </CardContent>
         </Card>
 
-        {/* Bloco 4: Restrições de Saúde e Cuidados Especiais */}
+        {/* Bloco 4: Outras informações importantes (antigo Saúde e Cuidados Especiais) */}
         <Card className="border-stone-200">
           <CardHeader className="pb-3 border-b border-stone-100">
             <CardTitle className="text-base sm:text-lg flex items-center gap-2 text-stone-900">
-              <Heart className="w-4 h-4 text-red-500" /> Saúde e Cuidados Especiais
+              <Heart className="w-4 h-4 text-red-500" /> Outras informações importantes
             </CardTitle>
-            <CardDescription>
-              Atenção com restrições alimentares, alergias e cuidados específicos para encontros
-              presenciais e imersões.
-            </CardDescription>
           </CardHeader>
           <CardContent className="pt-4">
             <div className="space-y-2">
-              <Label className="font-semibold text-stone-800">
-                Alguma restrição de saúde, alergias, etc?
-              </Label>
               <Textarea
-                placeholder="Alergias alimentares (glúten, lactose, frutos do mar), restrições médicas, preferências de ambiente..."
                 rows={3}
                 value={formData.health_restrictions}
                 onChange={(e) => handleChange('health_restrictions', e.target.value)}
