@@ -422,7 +422,7 @@ routerAdd(
                 '• Descoberta ' + (didx + 1) + ' - ' + dTitle + ' (Data: ' + dDate + '):',
               )
               if (dItem.personal_history)
-                promptLines.push('  - Histórico pessoal: ' + dItem.personal_history)
+                promptLines.push('  - Experiências: ' + dItem.personal_history)
               if (dItem.company_name)
                 promptLines.push('  - Empresa / Unidade: ' + dItem.company_name)
               if (dItem.company_business)
@@ -435,7 +435,7 @@ routerAdd(
                 promptLines.push('  - Indispensável / Valores: ' + dItem.indispensable)
               if (dItem.desires) promptLines.push('  - Desejos e aspirações: ' + dItem.desires)
               if (dItem.health_restrictions)
-                promptLines.push('  - Cuidados / Saúde: ' + dItem.health_restrictions)
+                promptLines.push('  - Outras informações importantes: ' + dItem.health_restrictions)
               if (dItem.attachment) {
                 var isImg = /\.(png|jpe?g|webp|gif|svg|avif)$/i.test(dItem.attachment)
                 promptLines.push(

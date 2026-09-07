@@ -725,12 +725,12 @@ function DiscoveryTimelineCard({ discovery }: { discovery: DiaryDiscovery }) {
       </CardHeader>
 
       <CardContent className="p-6 space-y-4">
-        {/* Histórico Pessoal */}
+        {/* Experiências */}
         {disc.personal_history && (
           <div className="p-3.5 bg-stone-50/80 rounded-lg border border-stone-200/80 space-y-1">
             <div className="flex items-center gap-1.5 text-stone-900 font-semibold text-xs sm:text-sm">
               <User className="w-4 h-4 text-primary shrink-0" />
-              <span>Histórico Pessoal</span>
+              <span>Experiências</span>
             </div>
             <p className="text-xs sm:text-sm text-stone-700 whitespace-pre-wrap leading-relaxed">
               {disc.personal_history}
@@ -743,7 +743,7 @@ function DiscoveryTimelineCard({ discovery }: { discovery: DiaryDiscovery }) {
           <div className="p-3.5 bg-stone-50/80 rounded-lg border border-stone-200/80 space-y-2">
             <div className="flex items-center gap-1.5 text-stone-900 font-semibold text-xs sm:text-sm">
               <Building2 className="w-4 h-4 text-primary shrink-0" />
-              <span>Contexto da Empresa</span>
+              <span>Empresa & Negócio</span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs sm:text-sm">
               {disc.company_name && (
@@ -836,12 +836,12 @@ function DiscoveryTimelineCard({ discovery }: { discovery: DiaryDiscovery }) {
           </div>
         )}
 
-        {/* Restrições de Saúde */}
+        {/* Outras informações importantes */}
         {disc.health_restrictions && (
           <div className="p-3 bg-red-50/40 rounded-lg border border-red-200/80 space-y-1">
             <div className="flex items-center gap-1.5 text-red-950 font-semibold text-xs sm:text-sm">
               <Heart className="w-3.5 h-3.5 text-red-600 shrink-0" />
-              <span>Restrições de Saúde / Cuidados</span>
+              <span>Outras informações importantes</span>
             </div>
             <p className="text-xs sm:text-sm text-stone-700 whitespace-pre-wrap leading-relaxed">
               {disc.health_restrictions}

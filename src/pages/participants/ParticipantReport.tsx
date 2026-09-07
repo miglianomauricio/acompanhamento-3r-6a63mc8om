@@ -843,7 +843,7 @@ export default function ParticipantReport() {
                                           {ev.personal_history && (
                                             <p className="leading-relaxed whitespace-pre-wrap">
                                               <strong className="text-stone-900 font-semibold">
-                                                Histórico:
+                                                Experiências:
                                               </strong>{' '}
                                               {ev.personal_history}
                                             </p>
