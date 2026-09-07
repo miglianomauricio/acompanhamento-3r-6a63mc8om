@@ -11,6 +11,7 @@ import {
   type ReportDiscovery,
 } from '@/services/reports'
 import { updateParticipant } from '@/services/participants'
+import { getMergulhosData, type MergulhosReportData } from '@/services/content-access'
 import { useAuth } from '@/hooks/use-auth'
 import { Textarea } from '@/components/ui/textarea'
 import pb from '@/lib/pocketbase/client'
@@ -132,6 +133,7 @@ export default function ParticipantReport() {
   const { id } = useParams()
   const { user } = useAuth()
   const [data, setData] = useState<ReportData | null>(null)
+  const [mergulhos, setMergulhos] = useState<MergulhosReportData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [showCoverPage, setShowCoverPage] = useState(false)
@@ -146,12 +148,28 @@ export default function ParticipantReport() {
 
   useEffect(() => {
     if (!id) return
+    setLoading(true)
+    setError('')
     getParticipantReport(id)
-      .then((res) => {
+      .then(async (res) => {
         setData(res)
         const recText = res.participant?.educador_recommendations || ''
         setRecommendations(recText)
         setInitialRecommendations(recText)
+
+        const participantRecordId = res.participant?.id || id
+        const programId = res.participant?.program_id || null
+        if (participantRecordId) {
+          try {
+            const mData = await getMergulhosData(participantRecordId, programId)
+            setMergulhos(mData)
+          } catch (mErr) {
+            console.error('Erro ao carregar dados de aprofundamentos:', mErr)
+            setMergulhos(null)
+          }
+        } else {
+          setMergulhos(null)
+        }
       })
       .catch((err) => {
         const errorMsg =
@@ -237,7 +255,23 @@ export default function ParticipantReport() {
                 setLoading(true)
                 if (id) {
                   getParticipantReport(id)
-                    .then(setData)
+                    .then(async (res) => {
+                      setData(res)
+                      const recText = res.participant?.educador_recommendations || ''
+                      setRecommendations(recText)
+                      setInitialRecommendations(recText)
+                      const participantRecordId = res.participant?.id || id
+                      const programId = res.participant?.program_id || null
+                      if (participantRecordId) {
+                        try {
+                          const mData = await getMergulhosData(participantRecordId, programId)
+                          setMergulhos(mData)
+                        } catch (mErr) {
+                          console.error('Erro ao carregar dados de aprofundamentos:', mErr)
+                          setMergulhos(null)
+                        }
+                      }
+                    })
                     .catch((err) =>
                       setError(err?.data?.error || err?.message || 'Erro ao gerar relatório'),
                     )
@@ -456,63 +490,139 @@ export default function ParticipantReport() {
           </div>
 
           {/* ========================================================================= */}
-          {/* B. FAIXA HORIZONTAL DE INDICADORES (3 CARDS COM ÍCONES)                   */}
+          {/* B. FAIXA HORIZONTAL DE INDICADORES (3 CONTADORES COMPACTOS + CONTEÚDOS)   */}
           {/* ========================================================================= */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 print:grid-cols-3 gap-3 pt-2">
-            {/* 1. Conversas realizadas */}
-            <div className="bg-stone-50/80 rounded-2xl border border-stone-200/80 p-3.5 sm:p-4 flex items-center gap-3 print:p-3 print:rounded-xl">
-              <div className="w-10 h-10 rounded-xl bg-white border border-stone-200/80 flex items-center justify-center text-stone-700 shrink-0 shadow-2xs">
-                <MessageSquare className="w-5 h-5 text-[#004538]" />
-              </div>
-              <div className="min-w-0">
-                <span className="text-[11px] font-semibold text-stone-600 block leading-tight truncate">
-                  Conversas realizadas
-                </span>
-                <span className="text-2xl font-serif font-bold text-stone-900 block mt-0.5">
-                  {indicators.conversations_count}
-                </span>
-              </div>
-            </div>
+          {(() => {
+            // Mapeamento das 4 etiquetas exatas solicitadas: Podcast, Audiobook, Filmes, Livrete
+            const deepenItems: Array<{
+              key: 'podcast' | 'audiobook' | 'filmes' | 'livrete'
+              label: string
+              percentageStr: string
+            }> = [
+              { key: 'podcast', label: 'Podcast', percentageStr: '—' },
+              { key: 'audiobook', label: 'Audiobook', percentageStr: '—' },
+              { key: 'filmes', label: 'Filmes', percentageStr: '—' },
+              { key: 'livrete', label: 'Livrete', percentageStr: '—' },
+            ]
 
-            {/* 2. Descobertas registradas */}
-            <div className="bg-stone-50/80 rounded-2xl border border-stone-200/80 p-3.5 sm:p-4 flex items-center gap-3 print:p-3 print:rounded-xl">
-              <div className="w-10 h-10 rounded-xl bg-white border border-stone-200/80 flex items-center justify-center text-stone-700 shrink-0 shadow-2xs">
-                <Lightbulb className="w-5 h-5 text-[#D76B00]" />
-              </div>
-              <div className="min-w-0">
-                <span className="text-[11px] font-semibold text-stone-600 block leading-tight truncate">
-                  Descobertas registradas
-                </span>
-                <span className="text-2xl font-serif font-bold text-stone-900 block mt-0.5">
-                  {indicators.discoveries_count}
-                </span>
-              </div>
-            </div>
+            if (mergulhos && mergulhos.metrics) {
+              const metricsMap = new Map(mergulhos.metrics.map((m) => [m.key, m]))
+              const podcastMetric = metricsMap.get('podcast')
+              const audiobookMetric = metricsMap.get('audiobook')
+              const filmeMetric = metricsMap.get('filme')
+              const livreteMetric = metricsMap.get('livrete')
 
-            {/* 3. Progresso geral da jornada */}
-            <div className="bg-stone-50/80 rounded-2xl border border-stone-200/80 p-3.5 sm:p-4 flex items-center gap-3 print:p-3 print:rounded-xl">
-              <div className="w-10 h-10 rounded-xl bg-white border border-stone-200/80 flex items-center justify-center text-stone-700 shrink-0 shadow-2xs">
-                <TrendingUp className="w-5 h-5 text-[#004538]" />
-              </div>
-              <div className="min-w-0">
-                <span className="text-[11px] font-semibold text-stone-600 block leading-tight truncate">
-                  Progresso geral da jornada
-                </span>
-                <div className="flex items-baseline gap-1 mt-0.5">
-                  <span className="text-2xl font-serif font-bold text-[#004538]">
-                    {indicators.journey_average_score != null
-                      ? indicators.journey_average_score.toLocaleString('pt-BR', {
-                          minimumFractionDigits: 1,
-                          maximumFractionDigits: 1,
-                        })
-                      : '—'}
-                  </span>
-                  <span className="text-xs text-stone-500 font-medium">/10</span>
+              deepenItems[0].percentageStr =
+                podcastMetric &&
+                podcastMetric.totalAvailable > 0 &&
+                podcastMetric.percentage != null
+                  ? `${podcastMetric.percentage}%`
+                  : '—'
+
+              deepenItems[1].percentageStr =
+                audiobookMetric &&
+                audiobookMetric.totalAvailable > 0 &&
+                audiobookMetric.percentage != null
+                  ? `${audiobookMetric.percentage}%`
+                  : '—'
+
+              deepenItems[2].percentageStr =
+                filmeMetric && filmeMetric.totalAvailable > 0 && filmeMetric.percentage != null
+                  ? `${filmeMetric.percentage}%`
+                  : '—'
+
+              deepenItems[3].percentageStr =
+                livreteMetric &&
+                livreteMetric.totalAvailable > 0 &&
+                livreteMetric.percentage != null
+                  ? `${livreteMetric.percentage}%`
+                  : '—'
+            }
+
+            return (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 print:grid-cols-12 gap-2.5 pt-1">
+                {/* 1. Conversas realizadas */}
+                <div className="lg:col-span-2 print:col-span-2 bg-stone-50/80 rounded-xl border border-stone-200/80 p-2.5 flex items-center gap-2.5 shadow-2xs">
+                  <div className="w-8 h-8 rounded-lg bg-white border border-stone-200/80 flex items-center justify-center text-stone-700 shrink-0 shadow-2xs">
+                    <MessageSquare className="w-4 h-4 text-[#004538]" />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="text-[10px] font-semibold text-stone-500 block leading-tight truncate">
+                      Conversas realizadas
+                    </span>
+                    <span className="text-lg font-serif font-bold text-stone-900 block leading-tight mt-0.5">
+                      {indicators.conversations_count}
+                    </span>
+                  </div>
                 </div>
-                <span className="text-[10px] text-stone-400 block -mt-0.5">média da jornada</span>
+
+                {/* 2. Descobertas registradas */}
+                <div className="lg:col-span-2 print:col-span-2 bg-stone-50/80 rounded-xl border border-stone-200/80 p-2.5 flex items-center gap-2.5 shadow-2xs">
+                  <div className="w-8 h-8 rounded-lg bg-white border border-stone-200/80 flex items-center justify-center text-stone-700 shrink-0 shadow-2xs">
+                    <Lightbulb className="w-4 h-4 text-[#D76B00]" />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="text-[10px] font-semibold text-stone-500 block leading-tight truncate">
+                      Descobertas registradas
+                    </span>
+                    <span className="text-lg font-serif font-bold text-stone-900 block leading-tight mt-0.5">
+                      {indicators.discoveries_count}
+                    </span>
+                  </div>
+                </div>
+
+                {/* 3. Progresso geral da jornada */}
+                <div className="lg:col-span-3 print:col-span-3 bg-stone-50/80 rounded-xl border border-stone-200/80 p-2.5 flex items-center gap-2.5 shadow-2xs">
+                  <div className="w-8 h-8 rounded-lg bg-white border border-stone-200/80 flex items-center justify-center text-stone-700 shrink-0 shadow-2xs">
+                    <TrendingUp className="w-4 h-4 text-[#004538]" />
+                  </div>
+                  <div className="min-w-0">
+                    <span className="text-[10px] font-semibold text-stone-500 block leading-tight truncate">
+                      Progresso geral da jornada
+                    </span>
+                    <div className="flex items-baseline gap-1 leading-tight mt-0.5">
+                      <span className="text-lg font-serif font-bold text-[#004538] leading-none">
+                        {indicators.journey_average_score != null
+                          ? indicators.journey_average_score.toLocaleString('pt-BR', {
+                              minimumFractionDigits: 1,
+                              maximumFractionDigits: 1,
+                            })
+                          : '—'}
+                      </span>
+                      <span className="text-[10px] text-stone-400 font-medium leading-none">
+                        /10
+                      </span>
+                      <span className="text-[9px] text-stone-400 truncate leading-none ml-1">
+                        média da jornada
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 4. Conteúdos para aprofundar (Podcast, Audiobook, Filmes, Livrete) */}
+                <div className="lg:col-span-5 print:col-span-5 bg-stone-50/80 rounded-xl border border-stone-200/80 p-2.5 flex flex-col justify-between shadow-2xs gap-1.5">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-500 block leading-tight truncate">
+                    Conteúdos para aprofundar
+                  </span>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 print:grid-cols-4 gap-1.5">
+                    {deepenItems.map((item) => (
+                      <div
+                        key={item.key}
+                        className="bg-white rounded-lg border border-stone-200/90 px-2 py-1 flex items-center justify-between gap-1 shadow-2xs"
+                      >
+                        <span className="text-[11px] font-medium text-stone-700 truncate">
+                          {item.label}
+                        </span>
+                        <span className="text-[11px] font-bold font-mono text-[#004538] shrink-0">
+                          {item.percentageStr}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
+            )
+          })()}
         </section>
 
         {/* ========================================================================= */}
