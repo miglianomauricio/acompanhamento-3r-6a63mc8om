@@ -325,7 +325,7 @@ routerAdd(
         promptLines.push(
           'Analise ESTRITAMENTE os registros mensais documentados do participante: ' +
             participantData.name +
-            ' (Empresa: ' +
+            ' (Obra: ' +
             (participantData.company || 'N/A') +
             ', Cargo: ' +
             (participantData.role || 'N/A') +
@@ -371,7 +371,7 @@ routerAdd(
           '9. "regiao_de_lucro": ARRAY DE STRINGS contendo APENAS oportunidades ou definições de região de lucro registradas no mês. Se não houver nada registrado a respeito, retorne EXATAMENTE ["Não identificado neste período."].',
         )
         promptLines.push(
-          '10. Utilize as Descobertas e Evidências do mês apenas se elas contiverem texto ou informações concretas (como desafios, empresa ou anexo visual comprovado).',
+          '10. Utilize as Descobertas e Evidências do mês apenas se elas contiverem texto ou informações concretas (como desafios, obra ou anexo visual comprovado).',
         )
         promptLines.push('')
         promptLines.push(
@@ -424,12 +424,11 @@ routerAdd(
               )
               if (dItem.personal_history)
                 promptLines.push('  - Experiências: ' + dItem.personal_history)
-              if (dItem.company_name)
-                promptLines.push('  - Empresa / Unidade: ' + dItem.company_name)
+              if (dItem.company_name) promptLines.push('  - Obra / Unidade: ' + dItem.company_name)
               if (dItem.company_business)
-                promptLines.push('  - Negócio da empresa: ' + dItem.company_business)
+                promptLines.push('  - Negócio da obra: ' + dItem.company_business)
               if (dItem.company_challenge)
-                promptLines.push('  - Desafio da empresa: ' + dItem.company_challenge)
+                promptLines.push('  - Desafio da obra: ' + dItem.company_challenge)
               if (dItem.personal_challenge)
                 promptLines.push('  - Desafio pessoal: ' + dItem.personal_challenge)
               if (dItem.indispensable)

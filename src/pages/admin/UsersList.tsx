@@ -329,7 +329,7 @@ export default function UsersList() {
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar por nome, e-mail ou empresa..."
+            placeholder="Buscar por nome, e-mail ou obra..."
             className="pl-9"
           />
         </div>

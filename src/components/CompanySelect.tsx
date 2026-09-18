@@ -51,7 +51,7 @@ export function CompanySelect({
   const [creating, setCreating] = useState(false)
   const { toast } = useToast()
 
-  // Encontrar empresa selecionada tanto por id quanto por nome
+  // Encontrar obra selecionada tanto por id quanto por nome
   const selectedCompany = companies.find(
     (c) =>
       (companyId && c.id === companyId) || (value && c.name.toLowerCase() === value.toLowerCase()),
@@ -72,7 +72,7 @@ export function CompanySelect({
   const handleCreateCompany = async () => {
     const trimmed = newCompanyName.trim()
     if (!trimmed) {
-      toast({ description: 'Nome da empresa é obrigatório.', variant: 'destructive' })
+      toast({ description: 'Nome da obra é obrigatório.', variant: 'destructive' })
       return
     }
 
@@ -83,7 +83,7 @@ export function CompanySelect({
         contact: newCompanyContact.trim(),
         notes: newCompanyNotes.trim(),
       })
-      toast({ description: `Empresa "${created.name}" cadastrada com sucesso!` })
+      toast({ description: `Obra "${created.name}" cadastrada com sucesso!` })
       if (onCompanyCreated) {
         onCompanyCreated(created)
       }
@@ -95,7 +95,7 @@ export function CompanySelect({
       setOpen(false)
     } catch (err: any) {
       toast({
-        description: err?.message || 'Erro ao cadastrar nova empresa.',
+        description: err?.message || 'Erro ao cadastrar nova obra.',
         variant: 'destructive',
       })
     } finally {
@@ -115,16 +115,16 @@ export function CompanySelect({
             className={cn('w-full justify-between font-normal text-left h-10', className)}
           >
             <span className={cn('truncate', !selectedCompany && !value && 'text-muted-foreground')}>
-              {selectedCompany ? selectedCompany.name : value || 'Selecione uma empresa...'}
+              {selectedCompany ? selectedCompany.name : value || 'Selecione uma obra...'}
             </span>
             <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-[300px] sm:w-[350px] p-0" align="start">
           <Command>
-            <CommandInput placeholder="Buscar empresa..." />
+            <CommandInput placeholder="Buscar obra..." />
             <CommandList>
-              <CommandEmpty>Nenhuma empresa encontrada.</CommandEmpty>
+              <CommandEmpty>Nenhuma obra encontrada.</CommandEmpty>
               <CommandGroup>
                 <CommandItem
                   value="__none__"
@@ -137,7 +137,7 @@ export function CompanySelect({
                       !selectedCompany && !value ? 'opacity-100' : 'opacity-0',
                     )}
                   />
-                  Sem empresa vinculada
+                  Sem obra vinculada
                 </CommandItem>
                 {companies.map((company) => {
                   const isSelected =
@@ -168,7 +168,7 @@ export function CompanySelect({
                   }}
                 >
                   <Plus className="mr-2 h-3.5 w-3.5" />
-                  Cadastrar nova empresa
+                  Cadastrar nova obra
                 </Button>
               </div>
             </CommandList>
@@ -179,11 +179,11 @@ export function CompanySelect({
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>
-            <DialogTitle>Nova Empresa</DialogTitle>
+            <DialogTitle>Nova Obra</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-2">
-              <Label htmlFor="company-name">Nome da Empresa *</Label>
+              <Label htmlFor="company-name">Nome da Obra *</Label>
               <Input
                 id="company-name"
                 value={newCompanyName}
@@ -207,7 +207,7 @@ export function CompanySelect({
                 rows={3}
                 value={newCompanyNotes}
                 onChange={(e) => setNewCompanyNotes(e.target.value)}
-                placeholder="Notas internas sobre a empresa, setor, filial..."
+                placeholder="Notas internas sobre a obra, setor, filial..."
               />
             </div>
           </div>
@@ -217,7 +217,7 @@ export function CompanySelect({
             </Button>
             <Button onClick={handleCreateCompany} disabled={creating}>
               {creating && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Salvar Empresa
+              Salvar Obra
             </Button>
           </DialogFooter>
         </DialogContent>

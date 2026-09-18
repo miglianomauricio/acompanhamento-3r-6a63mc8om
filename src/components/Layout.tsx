@@ -61,8 +61,8 @@ export default function Layout() {
       icon: Users,
     },
     {
-      label: 'Empresas',
-      path: '/empresas',
+      label: 'Obras',
+      path: '/obras',
       icon: Building2,
     },
     { label: 'Conversas', path: '/conversations', icon: MessageCircle },

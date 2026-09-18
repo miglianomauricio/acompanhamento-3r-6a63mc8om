@@ -340,7 +340,7 @@ export function UpcomingBirthdays({ participants, users, loading }: UpcomingBirt
                 <TableRow className="bg-stone-50/40">
                   <TableHead className="w-[300px]">Nome</TableHead>
                   <TableHead>Tipo</TableHead>
-                  <TableHead>Programa / Empresa</TableHead>
+                  <TableHead>Programa / Obra</TableHead>
                   <TableHead>Data de Aniversário</TableHead>
                   <TableHead className="text-right">Proximidade</TableHead>
                 </TableRow>

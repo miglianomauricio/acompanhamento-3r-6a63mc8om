@@ -504,14 +504,14 @@ export default function ParticipantDetail() {
             <Building className="w-5 h-5 text-primary" /> Informações Profissionais & Programa
           </CardTitle>
           <CardDescription>
-            Empresa, cargo, equipe e programa Metanoia vinculado ao cliente.
+            Obra, cargo, equipe e programa Metanoia vinculado ao cliente.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4 pt-5">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-2">
               <Label className="flex items-center gap-1.5">
-                <Building className="w-3.5 h-3.5 text-muted-foreground" /> Empresa
+                <Building className="w-3.5 h-3.5 text-muted-foreground" /> Obra
               </Label>
               <CompanySelect
                 companies={companiesList}

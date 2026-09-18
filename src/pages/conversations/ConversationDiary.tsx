@@ -831,30 +831,30 @@ function DiscoveryTimelineCard({ discovery }: { discovery: DiaryDiscovery }) {
           </div>
         )}
 
-        {/* Empresa & Negócio */}
+        {/* Obra & Negócio */}
         {(disc.company_name || disc.company_business || disc.company_challenge) && (
           <div className="p-3.5 bg-stone-50/80 rounded-lg border border-stone-200/80 space-y-2">
             <div className="flex items-center gap-1.5 text-stone-900 font-semibold text-xs sm:text-sm">
               <Building2 className="w-4 h-4 text-primary shrink-0" />
-              <span>Empresa & Negócio</span>
+              <span>Obra & Negócio</span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs sm:text-sm">
               {disc.company_name && (
                 <div>
-                  <span className="font-semibold text-stone-700 block">Empresa:</span>
+                  <span className="font-semibold text-stone-700 block">Obra:</span>
                   <span className="text-stone-600">{disc.company_name}</span>
                 </div>
               )}
               {disc.company_business && (
                 <div>
-                  <span className="font-semibold text-stone-700 block">Negócio da empresa:</span>
+                  <span className="font-semibold text-stone-700 block">Negócio da obra:</span>
                   <span className="text-stone-600">{disc.company_business}</span>
                 </div>
               )}
             </div>
             {disc.company_challenge && (
               <div className="pt-1 text-xs sm:text-sm">
-                <span className="font-semibold text-stone-700 block">Desafio da empresa:</span>
+                <span className="font-semibold text-stone-700 block">Desafio da obra:</span>
                 <p className="text-stone-600 whitespace-pre-wrap leading-relaxed">
                   {disc.company_challenge}
                 </p>

@@ -69,12 +69,12 @@ export default function Companies() {
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
 
-  // Empresa selecionada para ver membros e indicadores
+  // Obra selecionada para ver membros e indicadores
   const [selectedCompany, setSelectedCompany] = useState<CompanyRecord | null>(null)
   const [members, setMembers] = useState<CompanyMemberMetrics[]>([])
   const [loadingMembers, setLoadingMembers] = useState(false)
 
-  // Modal de criação / edição de empresa
+  // Modal de criação / edição de obra
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingCompany, setEditingCompany] = useState<CompanyRecord | null>(null)
   const [formName, setFormName] = useState('')
@@ -95,7 +95,7 @@ export default function Companies() {
         pb.collection('participants').getFullList({ fields: 'id,company,company_id' }),
       ])
 
-      // Contagem de participantes por company_id ou por nome da empresa
+      // Contagem de participantes por company_id ou por nome da obra
       const countMap = new Map<string, number>()
       for (const p of allParticipants) {
         if (p.company_id) {
@@ -121,7 +121,7 @@ export default function Companies() {
       }
     } catch (err) {
       console.error(err)
-      toast({ description: 'Erro ao carregar lista de empresas.', variant: 'destructive' })
+      toast({ description: 'Erro ao carregar lista de obras.', variant: 'destructive' })
     } finally {
       setLoading(false)
     }
@@ -131,7 +131,7 @@ export default function Companies() {
     loadCompaniesData()
   }, [])
 
-  // Carregar membros quando a empresa selecionada mudar
+  // Carregar membros quando a obra selecionada mudar
   useEffect(() => {
     if (!selectedCompany) {
       setMembers([])
@@ -148,7 +148,7 @@ export default function Companies() {
       .catch((err) => {
         console.error(err)
         if (!cancelled) {
-          toast({ description: 'Erro ao carregar membros da empresa.', variant: 'destructive' })
+          toast({ description: 'Erro ao carregar membros da obra.', variant: 'destructive' })
         }
       })
       .finally(() => {
@@ -160,7 +160,7 @@ export default function Companies() {
     }
   }, [selectedCompany])
 
-  // Filtro de busca de empresas
+  // Filtro de busca de obras
   const filteredCompanies = useMemo(() => {
     const q = search.trim().toLowerCase()
     if (!q) return companies
@@ -192,7 +192,7 @@ export default function Companies() {
   const handleSaveCompany = async () => {
     const trimmed = formName.trim()
     if (!trimmed) {
-      toast({ description: 'O nome da empresa é obrigatório.', variant: 'destructive' })
+      toast({ description: 'O nome da obra é obrigatório.', variant: 'destructive' })
       return
     }
 
@@ -204,7 +204,7 @@ export default function Companies() {
           contact: formContact.trim(),
           notes: formNotes.trim(),
         })
-        toast({ description: 'Empresa atualizada com sucesso.' })
+        toast({ description: 'Obra atualizada com sucesso.' })
         setCompanies((prev) =>
           prev
             .map((c) => (c.id === updated.id ? updated : c))
@@ -219,7 +219,7 @@ export default function Companies() {
           contact: formContact.trim(),
           notes: formNotes.trim(),
         })
-        toast({ description: 'Empresa cadastrada com sucesso!' })
+        toast({ description: 'Obra cadastrada com sucesso!' })
         setCompanies((prev) =>
           [...prev, created].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
         )
@@ -229,7 +229,7 @@ export default function Companies() {
     } catch (err: any) {
       console.error(err)
       toast({
-        description: err?.message || 'Erro ao salvar empresa.',
+        description: err?.message || 'Erro ao salvar obra.',
         variant: 'destructive',
       })
     } finally {
@@ -241,7 +241,7 @@ export default function Companies() {
     setDeletingId(companyId)
     try {
       await deleteCompany(companyId)
-      toast({ description: 'Empresa excluída com sucesso.' })
+      toast({ description: 'Obra excluída com sucesso.' })
       setCompanies((prev) => prev.filter((c) => c.id !== companyId))
       if (selectedCompany?.id === companyId) {
         setSelectedCompany(null)
@@ -249,7 +249,7 @@ export default function Companies() {
     } catch (err: any) {
       console.error(err)
       toast({
-        description: err?.message || 'Erro ao excluir empresa.',
+        description: err?.message || 'Erro ao excluir obra.',
         variant: 'destructive',
       })
     } finally {
@@ -285,7 +285,7 @@ export default function Companies() {
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-3xl font-serif font-bold text-primary flex items-center gap-2.5">
-            <Building2 className="w-8 h-8 text-primary" /> Empresas
+            <Building2 className="w-8 h-8 text-primary" /> Obras
           </h1>
           <p className="text-muted-foreground mt-0.5">
             Cadastro institucional, carteira corporativa e acompanhamento lado a lado dos membros da
@@ -294,21 +294,21 @@ export default function Companies() {
         </div>
         {isEducatorOrAdmin && (
           <Button onClick={openCreateDialog} className="bg-primary hover:bg-primary/90 font-medium">
-            <Plus className="w-4 h-4 mr-2" /> Nova Empresa
+            <Plus className="w-4 h-4 mr-2" /> Nova Obra
           </Button>
         )}
       </div>
 
-      {/* Grid Principal: Lista de Empresas (Esquerda) + Membros & Indicadores Lado a Lado (Direita) */}
+      {/* Grid Principal: Lista de Obras (Esquerda) + Membros & Indicadores Lado a Lado (Direita) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Painel Esquerdo: Lista de Empresas */}
+        {/* Painel Esquerdo: Lista de Obras */}
         <div className="lg:col-span-5 space-y-4">
           <Card className="shadow-sm">
             <CardHeader className="pb-3 border-b">
               <div className="flex items-center justify-between">
                 <CardTitle className="text-base font-semibold">Organizações Cadastradas</CardTitle>
                 <Badge variant="secondary" className="font-mono text-xs">
-                  {companies.length} {companies.length === 1 ? 'empresa' : 'empresas'}
+                  {companies.length} {companies.length === 1 ? 'obra' : 'obras'}
                 </Badge>
               </div>
               <div className="relative pt-2">
@@ -316,7 +316,7 @@ export default function Companies() {
                 <Input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Buscar empresa por nome ou contato..."
+                  placeholder="Buscar obra por nome ou contato..."
                   className="pl-9 h-9 text-sm"
                 />
               </div>
@@ -330,7 +330,7 @@ export default function Companies() {
                 </div>
               ) : filteredCompanies.length === 0 ? (
                 <div className="text-center py-12 text-sm text-muted-foreground">
-                  Nenhuma empresa encontrada.
+                  Nenhuma obra encontrada.
                 </div>
               ) : (
                 filteredCompanies.map((comp) => {
@@ -380,7 +380,7 @@ export default function Companies() {
                               size="icon"
                               className="h-7 w-7 text-stone-500 hover:text-stone-900"
                               onClick={(e) => openEditDialog(comp, e)}
-                              title="Editar empresa"
+                              title="Editar obra"
                             >
                               <Pencil className="w-3.5 h-3.5" />
                             </Button>
@@ -391,18 +391,18 @@ export default function Companies() {
                                   size="icon"
                                   className="h-7 w-7 text-stone-400 hover:text-red-600"
                                   onClick={(e) => e.stopPropagation()}
-                                  title="Excluir empresa"
+                                  title="Excluir obra"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </Button>
                               </AlertDialogTrigger>
                               <AlertDialogContent onClick={(e) => e.stopPropagation()}>
                                 <AlertDialogHeader>
-                                  <AlertDialogTitle>Excluir Empresa</AlertDialogTitle>
+                                  <AlertDialogTitle>Excluir Obra</AlertDialogTitle>
                                   <AlertDialogDescription>
                                     Tem certeza que deseja excluir o cadastro de{' '}
                                     <strong>{comp.name}</strong>? Os clientes continuarão no
-                                    sistema, mas o vínculo com a empresa será desassociado.
+                                    sistema, mas o vínculo com a obra será desassociado.
                                   </AlertDialogDescription>
                                 </AlertDialogHeader>
                                 <AlertDialogFooter>
@@ -436,7 +436,7 @@ export default function Companies() {
           </Card>
         </div>
 
-        {/* Painel Direito: Detalhe da Empresa + Membros com Indicadores Lado a Lado */}
+        {/* Painel Direito: Detalhe da Obra + Membros com Indicadores Lado a Lado */}
         <div className="lg:col-span-7 space-y-4">
           {selectedCompany ? (
             <Card className="shadow-sm">
@@ -490,9 +490,9 @@ export default function Companies() {
                 ) : members.length === 0 ? (
                   <div className="text-center py-12 border rounded-lg bg-stone-50/50 text-muted-foreground text-sm">
                     <Building className="w-8 h-8 text-stone-400 mx-auto mb-2" />
-                    <p className="font-medium">Nenhum membro vinculado a esta empresa ainda.</p>
+                    <p className="font-medium">Nenhum membro vinculado a esta obra ainda.</p>
                     <p className="text-xs text-stone-500 mt-1">
-                      Edite o cadastro de uma pessoa em "Nossas pessoas" e selecione esta empresa no
+                      Edite o cadastro de uma pessoa em "Nossas pessoas" e selecione esta obra no
                       dropdown.
                     </p>
                   </div>
@@ -631,11 +631,11 @@ export default function Companies() {
               <CardContent className="py-20 text-center text-muted-foreground flex flex-col items-center justify-center">
                 <Building2 className="w-12 h-12 text-stone-300 mb-3" />
                 <h3 className="text-lg font-serif font-semibold text-stone-800">
-                  Nenhuma empresa selecionada
+                  Nenhuma obra selecionada
                 </h3>
                 <p className="text-sm text-stone-500 max-w-sm mt-1">
-                  Clique em uma empresa à esquerda para ver seus dados institucionais e os membros
-                  da equipe com seus indicadores lado a lado.
+                  Clique em uma obra à esquerda para ver seus dados institucionais e os membros da
+                  equipe com seus indicadores lado a lado.
                 </p>
               </CardContent>
             </Card>
@@ -643,22 +643,20 @@ export default function Companies() {
         </div>
       </div>
 
-      {/* Modal de Criação / Edição de Empresa */}
+      {/* Modal de Criação / Edição de Obra */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="sm:max-w-[480px]">
           <DialogHeader>
-            <DialogTitle>
-              {editingCompany ? 'Editar Empresa' : 'Cadastrar Nova Empresa'}
-            </DialogTitle>
+            <DialogTitle>{editingCompany ? 'Editar Obra' : 'Cadastrar Nova Obra'}</DialogTitle>
             <DialogDescription>
               {editingCompany
-                ? 'Atualize os dados institucionais da empresa.'
-                : 'Adicione uma nova empresa à carteira do Acompanhamento 3R.'}
+                ? 'Atualize os dados institucionais da obra.'
+                : 'Adicione uma nova obra à carteira do Acompanhamento 3R.'}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-2">
-              <Label htmlFor="form-company-name">Nome da Empresa *</Label>
+              <Label htmlFor="form-company-name">Nome da Obra *</Label>
               <Input
                 id="form-company-name"
                 value={formName}
@@ -692,7 +690,7 @@ export default function Companies() {
             </Button>
             <Button onClick={handleSaveCompany} disabled={saving}>
               {saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              {editingCompany ? 'Salvar Alterações' : 'Cadastrar Empresa'}
+              {editingCompany ? 'Salvar Alterações' : 'Cadastrar Obra'}
             </Button>
           </DialogFooter>
         </DialogContent>

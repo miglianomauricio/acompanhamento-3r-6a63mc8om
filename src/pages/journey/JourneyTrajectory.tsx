@@ -337,7 +337,7 @@ export default function JourneyTrajectory() {
           className="report-executive-header border-b border-stone-200 pb-8 space-y-6 break-inside-avoid print:block"
         >
           <div className="flex flex-col md:flex-row md:items-start justify-between gap-6 print:flex-row print:items-start print:justify-between">
-            {/* Esquerda: Nome do cliente em destaque + Empresa e Programa */}
+            {/* Esquerda: Nome do cliente em destaque + Obra e Programa */}
             <div className="flex-1 text-left space-y-1">
               <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-stone-500 block">
                 RELATÓRIO DA JORNADA
@@ -348,7 +348,7 @@ export default function JourneyTrajectory() {
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-stone-700 pt-0.5">
                 {p.company && (
                   <span className="font-semibold text-stone-900">
-                    Empresa: <span className="font-normal text-stone-700">{p.company}</span>
+                    Obra: <span className="font-normal text-stone-700">{p.company}</span>
                   </span>
                 )}
                 {p.company && p.program_name && <span className="text-stone-300">|</span>}
@@ -790,7 +790,7 @@ export default function JourneyTrajectory() {
                                           {ev.company_challenge && (
                                             <p className="leading-relaxed">
                                               <strong className="text-stone-900 font-semibold">
-                                                Desafio da empresa:
+                                                Desafio da obra:
                                               </strong>{' '}
                                               {ev.company_challenge}
                                             </p>

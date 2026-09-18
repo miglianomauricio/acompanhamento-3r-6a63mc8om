@@ -512,21 +512,21 @@ export default function DiscoveryForm() {
           </CardContent>
         </Card>
 
-        {/* Bloco 2: Empresa & Negócio (antigo Contexto da Empresa e Negócio) */}
+        {/* Bloco 2: Obra & Negócio (antigo Contexto da Empresa e Negócio) */}
         <Card className="border-stone-200">
           <CardHeader className="pb-3 border-b border-stone-100">
             <CardTitle className="text-base sm:text-lg flex items-center gap-2 text-stone-900 font-semibold">
-              <Building2 className="w-4 h-4 text-primary" /> Empresa & Negócio
+              <Building2 className="w-4 h-4 text-primary" /> Obra & Negócio
             </CardTitle>
             <CardDescription className="text-sm text-stone-600">
-              Informações sobre a organização em que o participante atua e seus desafios.
+              Informações sobre a obra em que o participante atua e seus desafios.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4 pt-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
                 <Label className="text-sm font-semibold text-stone-800">
-                  Nome da empresa em que trabalha
+                  Nome da obra em que trabalha
                 </Label>
                 <Input
                   value={formData.company_name}
@@ -537,7 +537,7 @@ export default function DiscoveryForm() {
 
               <div className="space-y-2">
                 <Label className="text-sm font-semibold text-stone-800">
-                  Qual o negócio da empresa?
+                  Qual o negócio da obra?
                 </Label>
                 <Input
                   value={formData.company_business}
@@ -549,11 +549,11 @@ export default function DiscoveryForm() {
 
             <div className="space-y-2">
               <Label className="text-sm font-semibold text-stone-800">
-                Qual o desafio da empresa?
+                Qual o desafio da obra?
               </Label>
               <p className="text-xs text-muted-foreground leading-normal">
                 Descreva os principais desafios estratégicos, de mercado, cultura ou crescimento
-                enfrentados pela organização.
+                enfrentados pela obra.
               </p>
               <Textarea
                 rows={3}

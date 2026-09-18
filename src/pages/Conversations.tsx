@@ -217,7 +217,7 @@ export default function Conversations() {
         onDateFromChange={setDateFrom}
         onDateToChange={setDateTo}
         onClear={handleClear}
-        searchPlaceholder="Buscar cliente por nome ou empresa..."
+        searchPlaceholder="Buscar cliente por nome ou obra..."
         dateLabel="Última conversa"
       />
 
