@@ -21,6 +21,7 @@ import {
   LogOut,
   Sparkles,
   Compass,
+  Building2,
 } from 'lucide-react'
 import { isMetanoiaProgram } from '@/lib/program-utils'
 import { ProgramName } from '@/components/ProgramName'
@@ -58,6 +59,11 @@ export default function Layout() {
       label: 'Nossas pessoas',
       path: '/usuarios',
       icon: Users,
+    },
+    {
+      label: 'Empresas',
+      path: '/empresas',
+      icon: Building2,
     },
     { label: 'Conversas', path: '/conversations', icon: MessageCircle },
     { label: 'Compromissos', path: '/commitments', icon: CheckSquare },

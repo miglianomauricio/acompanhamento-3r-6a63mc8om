@@ -25,6 +25,7 @@ import AddUser from './pages/admin/AddUser'
 import UsersList from './pages/admin/UsersList'
 import UserDetail from './pages/admin/UserDetail'
 import ContentsAdmin from './pages/admin/ContentsAdmin'
+import Companies from './pages/Companies'
 import JourneyHome from './pages/journey/JourneyHome'
 import JourneyConversations from './pages/journey/JourneyConversations'
 import JourneyDeepen from './pages/journey/JourneyDeepen'
@@ -110,6 +111,8 @@ const App = () => (
             <Route path="/usuarios/new" element={<AddUser />} />
             <Route path="/usuarios/:id" element={<UserDetail />} />
             <Route path="/admin/add-user" element={<Navigate to="/usuarios/new" replace />} />
+            <Route path="/empresas" element={<Companies />} />
+            <Route path="/companies" element={<Navigate to="/empresas" replace />} />
             <Route path="/meu-perfil" element={<Settings />} />
             <Route path="/settings" element={<Navigate to="/meu-perfil" replace />} />
           </Route>

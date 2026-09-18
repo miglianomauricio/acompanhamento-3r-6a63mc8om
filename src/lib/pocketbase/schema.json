@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-07T12:29:41.674Z",
+  "generatedAt": "2026-09-18T16:56:02.779Z",
   "collections": [
     {
       "name": "users",
@@ -263,9 +263,19 @@
           "type": "text",
           "required": false,
           "system": false
+        },
+        {
+          "name": "company_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "companies"
         }
       ],
-      "indexes": ["CREATE INDEX `idx_participants_program` ON `participants` (program_id)"]
+      "indexes": [
+        "CREATE INDEX `idx_participants_program` ON `participants` (program_id)",
+        "CREATE INDEX `idx_participants_company_id` ON `participants` (company_id)"
+      ]
     },
     {
       "name": "conversations",
@@ -915,6 +925,52 @@
         "CREATE INDEX idx_content_access_content ON content_access (content_id)",
         "CREATE INDEX idx_content_access_accessed ON content_access (participant_id, content_id, accessed_at)"
       ]
+    },
+    {
+      "name": "companies",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "delete": "@request.auth.role = 'admin' || @request.auth.role = 'educador'"
+      },
+      "fields": [
+        {
+          "name": "name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "contact",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE UNIQUE INDEX idx_companies_name ON companies (name)"]
     }
   ]
 }

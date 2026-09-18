@@ -27,6 +27,8 @@ import { ProgramName, ProgramBadge } from '@/components/ProgramName'
 import { ParticipantAvatar } from '@/components/ParticipantAvatar'
 import { getUsers } from '@/services/users'
 import { syncParticipantPrograms } from '@/services/participant-programs'
+import { CompanySelect } from '@/components/CompanySelect'
+import { getCompanies, type CompanyRecord } from '@/services/companies'
 
 export default function AddUser() {
   const { user } = useAuth()
@@ -48,6 +50,7 @@ export default function AddUser() {
     celular: '',
     email: '',
     company: '',
+    company_id: '',
     role: '',
     program_id: '',
     team: '',
@@ -64,6 +67,7 @@ export default function AddUser() {
     Array<{ program_id: string; educador_id?: string; status?: 'ativo' | 'concluido' | 'pausado' }>
   >([])
   const [educatorsList, setEducatorsList] = useState<any[]>([])
+  const [companiesList, setCompaniesList] = useState<CompanyRecord[]>([])
 
   // Educador / Admin Form Data
   const [standardFormData, setStandardFormData] = useState({
@@ -81,6 +85,9 @@ export default function AddUser() {
       .catch(() => {})
     getUsers("role = 'educador' || role = 'admin'")
       .then((edus) => setEducatorsList(edus))
+      .catch(() => {})
+    getCompanies()
+      .then((comps) => setCompaniesList(comps))
       .catch(() => {})
   }, [])
 
@@ -172,6 +179,9 @@ export default function AddUser() {
         fd.append('celular', clientFormData.celular.trim())
         fd.append('email', clientFormData.email.trim())
         fd.append('company', clientFormData.company.trim())
+        if (clientFormData.company_id) {
+          fd.append('company_id', clientFormData.company_id)
+        }
         fd.append('role', clientFormData.role.trim())
         fd.append('program_id', primaryProgramId)
         fd.append('team', clientFormData.team.trim())
@@ -408,10 +418,18 @@ export default function AddUser() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>Empresa</Label>
-                  <Input
+                  <CompanySelect
+                    companies={companiesList}
                     value={clientFormData.company}
-                    onChange={(e) => handleClientChange('company', e.target.value)}
-                    placeholder="Nome da empresa"
+                    companyId={clientFormData.company_id}
+                    onChange={(cId, cName) => {
+                      setClientFormData((prev) => ({ ...prev, company_id: cId, company: cName }))
+                    }}
+                    onCompanyCreated={(newComp) => {
+                      setCompaniesList((prev) =>
+                        [...prev, newComp].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
+                      )
+                    }}
                   />
                 </div>
                 <div className="space-y-2">

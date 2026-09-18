@@ -53,6 +53,8 @@ import {
 } from '@/services/educator-programs'
 import { getParticipantPrograms, syncParticipantPrograms } from '@/services/participant-programs'
 import { getUsers } from '@/services/users'
+import { CompanySelect } from '@/components/CompanySelect'
+import { getCompanies, type CompanyRecord } from '@/services/companies'
 
 export default function UserDetail() {
   const { id } = useParams<{ id: string }>()
@@ -91,6 +93,8 @@ export default function UserDetail() {
 
   // Campos específicos de Cliente / Participante
   const [company, setCompany] = useState('')
+  const [companyId, setCompanyId] = useState('')
+  const [companiesList, setCompaniesList] = useState<CompanyRecord[]>([])
   const [clientRole, setClientRole] = useState('')
   const [programId, setProgramId] = useState('')
   const [team, setTeam] = useState('')
@@ -117,6 +121,9 @@ export default function UserDetail() {
         setPrograms(allProgs)
         getUsers("role = 'educador' || role = 'admin'")
           .then((edus) => setEducatorsList(edus))
+          .catch(() => {})
+        getCompanies()
+          .then((comps) => setCompaniesList(comps))
           .catch(() => {})
 
         let userRecord: any = null
@@ -217,6 +224,7 @@ export default function UserDetail() {
 
         if (pRec) {
           setCompany(pRec.company || '')
+          setCompanyId(pRec.company_id || '')
           setClientRole(pRec.role || '')
           setProgramId(pRec.program_id || '')
           setTeam(pRec.team || '')
@@ -548,6 +556,11 @@ export default function UserDetail() {
         participantFd.append('celular', celular.trim())
         participantFd.append('birth_date', formattedBirthDate)
         participantFd.append('company', company.trim())
+        if (companyId) {
+          participantFd.append('company_id', companyId)
+        } else {
+          participantFd.append('company_id', '')
+        }
         participantFd.append('role', clientRole.trim())
         participantFd.append('program_id', primaryProgramId)
         if (primaryEducatorId) {
@@ -866,11 +879,20 @@ export default function UserDetail() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>Empresa</Label>
-                  <Input
-                    disabled={!isEditable}
+                  <CompanySelect
+                    companies={companiesList}
                     value={company}
-                    onChange={(e) => setCompany(e.target.value)}
-                    placeholder="Nome da empresa"
+                    companyId={companyId}
+                    disabled={!isEditable}
+                    onChange={(cId, cName) => {
+                      setCompanyId(cId)
+                      setCompany(cName)
+                    }}
+                    onCompanyCreated={(newComp) => {
+                      setCompaniesList((prev) =>
+                        [...prev, newComp].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
+                      )
+                    }}
                   />
                 </div>
                 <div className="space-y-2">

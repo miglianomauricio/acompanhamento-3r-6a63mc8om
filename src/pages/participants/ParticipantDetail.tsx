@@ -55,6 +55,8 @@ import {
 } from '@/services/participant-programs'
 import { getUsers } from '@/services/users'
 import { Checkbox } from '@/components/ui/checkbox'
+import { CompanySelect } from '@/components/CompanySelect'
+import { getCompanies, type CompanyRecord } from '@/services/companies'
 
 interface SelectedProgramConfig {
   program_id: string
@@ -75,6 +77,7 @@ export default function ParticipantDetail() {
   const [participant, setParticipant] = useState<any>(null)
   const [programs, setPrograms] = useState<any[]>([])
   const [educatorsList, setEducatorsList] = useState<any[]>([])
+  const [companiesList, setCompaniesList] = useState<CompanyRecord[]>([])
   const [participantPrograms, setParticipantPrograms] = useState<SelectedProgramConfig[]>([])
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [formData, setFormData] = useState({
@@ -83,6 +86,7 @@ export default function ParticipantDetail() {
     celular: '',
     email: '',
     company: '',
+    company_id: '',
     role: '',
     program_id: '',
     educador_id: '',
@@ -102,6 +106,9 @@ export default function ParticipantDetail() {
     getUsers("role = 'educador' || role = 'admin'")
       .then((edus) => setEducatorsList(edus))
       .catch(() => {})
+    getCompanies()
+      .then((comps) => setCompaniesList(comps))
+      .catch(() => {})
   }, [])
 
   const loadData = async () => {
@@ -118,6 +125,7 @@ export default function ParticipantDetail() {
         celular: data.celular || '',
         email: data.email || '',
         company: data.company || '',
+        company_id: data.company_id || '',
         role: data.role || '',
         program_id: data.program_id || '',
         educador_id: data.educador_id || '',
@@ -210,6 +218,11 @@ export default function ParticipantDetail() {
       fd.append('celular', formData.celular)
       fd.append('email', formData.email)
       fd.append('company', formData.company)
+      if (formData.company_id) {
+        fd.append('company_id', formData.company_id)
+      } else {
+        fd.append('company_id', '')
+      }
       fd.append('role', formData.role)
       fd.append('program_id', primaryProgramId)
       if (primaryEducatorId) {
@@ -500,11 +513,19 @@ export default function ParticipantDetail() {
               <Label className="flex items-center gap-1.5">
                 <Building className="w-3.5 h-3.5 text-muted-foreground" /> Empresa
               </Label>
-              <Input
-                disabled={!isEditable}
+              <CompanySelect
+                companies={companiesList}
                 value={formData.company}
-                onChange={(e) => handleChange('company', e.target.value)}
-                placeholder="Nome da empresa"
+                companyId={formData.company_id}
+                disabled={!isEditable}
+                onChange={(cId, cName) => {
+                  setFormData((prev) => ({ ...prev, company_id: cId, company: cName }))
+                }}
+                onCompanyCreated={(newComp) => {
+                  setCompaniesList((prev) =>
+                    [...prev, newComp].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
+                  )
+                }}
               />
             </div>
             <div className="space-y-2">
