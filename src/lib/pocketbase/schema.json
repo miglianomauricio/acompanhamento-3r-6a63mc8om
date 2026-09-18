@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-18T17:15:00.346Z",
+  "generatedAt": "2026-09-18T17:39:42.126Z",
   "collections": [
     {
       "name": "users",
@@ -968,9 +968,198 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "razao_social",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cnpj",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "billing_address",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "financial_contact_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "financial_contact_email",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "financial_contact_phone",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "payment_terms",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE UNIQUE INDEX idx_companies_name ON companies (name)"]
+    },
+    {
+      "name": "contracts",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "delete": "@request.auth.role = 'admin' || @request.auth.role = 'educador'"
+      },
+      "fields": [
+        {
+          "name": "company_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "companies"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "total_amount",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "installments_count",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "start_date",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_contracts_company_id ON contracts (company_id)"]
+    },
+    {
+      "name": "contract_installments",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "delete": "@request.auth.role = 'admin' || @request.auth.role = 'educador'"
+      },
+      "fields": [
+        {
+          "name": "contract_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "contracts"
+        },
+        {
+          "name": "installment_number",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "amount",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "due_date",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["pago", "pendente", "vencido"]
+        },
+        {
+          "name": "paid_date",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "payment_method",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_installments_contract_id ON contract_installments (contract_id)",
+        "CREATE INDEX idx_installments_due_date ON contract_installments (due_date)",
+        "CREATE INDEX idx_installments_status ON contract_installments (status)"
+      ]
     }
   ]
 }

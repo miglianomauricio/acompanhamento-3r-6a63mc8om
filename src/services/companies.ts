@@ -5,6 +5,13 @@ export interface CompanyRecord {
   name: string
   contact?: string
   notes?: string
+  razao_social?: string
+  cnpj?: string
+  billing_address?: string
+  financial_contact_name?: string
+  financial_contact_email?: string
+  financial_contact_phone?: string
+  payment_terms?: string
   created?: string
   updated?: string
 }
@@ -39,6 +46,13 @@ export const createCompany = async (data: {
   name: string
   contact?: string
   notes?: string
+  razao_social?: string
+  cnpj?: string
+  billing_address?: string
+  financial_contact_name?: string
+  financial_contact_email?: string
+  financial_contact_phone?: string
+  payment_terms?: string
 }): Promise<CompanyRecord> => {
   return await pb.collection('companies').create<CompanyRecord>(data)
 }
@@ -49,6 +63,13 @@ export const updateCompany = async (
     name?: string
     contact?: string
     notes?: string
+    razao_social?: string
+    cnpj?: string
+    billing_address?: string
+    financial_contact_name?: string
+    financial_contact_email?: string
+    financial_contact_phone?: string
+    payment_terms?: string
   },
 ): Promise<CompanyRecord> => {
   return await pb.collection('companies').update<CompanyRecord>(id, data)

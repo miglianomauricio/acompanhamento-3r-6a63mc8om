@@ -6,11 +6,15 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Users, UserCheck, MessageCircle } from 'lucide-react'
 import { ProgramPerceptionBars } from '@/components/ProgramPerceptionBars'
 import { UpcomingBirthdays } from '@/components/UpcomingBirthdays'
+import { FinancialReceivablesOverview } from '@/components/FinancialReceivablesOverview'
 import { getPrograms } from '@/services/programs'
 import { getPerceptionStats } from '@/services/conversations'
+import { getFinancialOverview, type FinancialOverviewSummary } from '@/services/contracts'
 
 export default function Dashboard() {
   const { user } = useAuth()
+  const isEducatorOrAdmin = user?.role === 'educador' || user?.role === 'admin'
+
   const [stats, setStats] = useState({
     registeredParticipants: 0,
     activeParticipants: 0,
@@ -21,6 +25,8 @@ export default function Dashboard() {
   const [allUsers, setAllUsers] = useState<any[]>([])
   const [perceptionConversations, setPerceptionConversations] = useState<any[]>([])
   const [loadingPerception, setLoadingPerception] = useState(true)
+  const [financialSummary, setFinancialSummary] = useState<FinancialOverviewSummary | null>(null)
+  const [loadingFinancial, setLoadingFinancial] = useState(true)
 
   const loadData = async () => {
     try {
@@ -29,22 +35,29 @@ export default function Dashboard() {
       // 3. Fetch user accessible conversations (for educator's myConversations stat)
       // 4. Fetch perception stats (all programs aggregated perception index)
       // 5. Fetch all users (for educator/team birthdays)
-      const [participantsSettled, progsSettled, convsSettled, perceptionSettled, usersSettled] =
-        await Promise.allSettled([
-          pb.collection('participants').getFullList({
-            sort: 'name',
-            expand: 'program_id,educador_id',
-          }),
-          getPrograms(),
-          pb.collection('conversations').getFullList({
-            expand: 'participant_id',
-            sort: '-date',
-          }),
-          getPerceptionStats(),
-          pb.collection('users').getFullList({
-            sort: 'name',
-          }),
-        ])
+      const [
+        participantsSettled,
+        progsSettled,
+        convsSettled,
+        perceptionSettled,
+        usersSettled,
+        financialSettled,
+      ] = await Promise.allSettled([
+        pb.collection('participants').getFullList({
+          sort: 'name',
+          expand: 'program_id,educador_id',
+        }),
+        getPrograms(),
+        pb.collection('conversations').getFullList({
+          expand: 'participant_id',
+          sort: '-date',
+        }),
+        getPerceptionStats(),
+        pb.collection('users').getFullList({
+          sort: 'name',
+        }),
+        isEducatorOrAdmin ? getFinancialOverview() : Promise.resolve(null),
+      ])
 
       const participants =
         participantsSettled.status === 'fulfilled' ? participantsSettled.value : []
@@ -61,6 +74,11 @@ export default function Dashboard() {
       setAllUsers(usersList)
       setPerceptionConversations(perceptionConvs)
       setLoadingPerception(false)
+
+      if (financialSettled.status === 'fulfilled' && financialSettled.value) {
+        setFinancialSummary(financialSettled.value)
+      }
+      setLoadingFinancial(false)
 
       // Calculate stats:
       // - "Participantes registrados" = total de clientes cadastrados (todos os participantes)
@@ -105,6 +123,8 @@ export default function Dashboard() {
   useRealtime('conversations', () => loadData())
   useRealtime('programs', () => loadData())
   useRealtime('users', () => loadData())
+  useRealtime('contracts', () => loadData())
+  useRealtime('contract_installments', () => loadData())
 
   return (
     <div className="space-y-6">
@@ -141,6 +161,11 @@ export default function Dashboard() {
           bg="bg-metanoia-green-50"
         />
       </div>
+
+      {/* Bloco de Recebíveis das Obras (Educador / Admin) */}
+      {isEducatorOrAdmin && (
+        <FinancialReceivablesOverview data={financialSummary} loading={loadingFinancial} />
+      )}
 
       {/* Bloco de Próximos Aniversariantes */}
       <UpcomingBirthdays

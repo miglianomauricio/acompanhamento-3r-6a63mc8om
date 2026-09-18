@@ -42,8 +42,12 @@ import {
   Loader2,
   Building,
   Target,
-  ArrowRight,
   BookOpen,
+  DollarSign,
+  FileSpreadsheet,
+  Mail,
+  Phone,
+  MapPin,
 } from 'lucide-react'
 import { ParticipantAvatar } from '@/components/ParticipantAvatar'
 import { useToast } from '@/hooks/use-toast'
@@ -56,6 +60,12 @@ import {
   type CompanyRecord,
   type CompanyMemberMetrics,
 } from '@/services/companies'
+import {
+  getContractsWithInstallmentsByCompany,
+  type ContractWithInstallments,
+} from '@/services/contracts'
+import { CompanyFinancialSection } from '@/components/CompanyFinancialSection'
+import { formatCNPJ, isValidCNPJ } from '@/lib/fiscal-utils'
 import pb from '@/lib/pocketbase/client'
 
 export default function Companies() {
@@ -74,12 +84,28 @@ export default function Companies() {
   const [members, setMembers] = useState<CompanyMemberMetrics[]>([])
   const [loadingMembers, setLoadingMembers] = useState(false)
 
+  // Contratos & Financeiro da Obra selecionada
+  const [contracts, setContracts] = useState<ContractWithInstallments[]>([])
+  const [loadingContracts, setLoadingContracts] = useState(false)
+  const [activeTab, setActiveTab] = useState<'membros' | 'financeiro'>('membros')
+
   // Modal de criação / edição de obra
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingCompany, setEditingCompany] = useState<CompanyRecord | null>(null)
   const [formName, setFormName] = useState('')
   const [formContact, setFormContact] = useState('')
   const [formNotes, setFormNotes] = useState('')
+
+  // Campos fiscais & financeiros
+  const [formRazaoSocial, setFormRazaoSocial] = useState('')
+  const [formCnpj, setFormCnpj] = useState('')
+  const [formBillingAddress, setFormBillingAddress] = useState('')
+  const [formFinancialContactName, setFormFinancialContactName] = useState('')
+  const [formFinancialContactEmail, setFormFinancialContactEmail] = useState('')
+  const [formFinancialContactPhone, setFormFinancialContactPhone] = useState('')
+  const [formPaymentTerms, setFormPaymentTerms] = useState('')
+  const [cnpjError, setCnpjError] = useState<string | null>(null)
+
   const [saving, setSaving] = useState(false)
 
   // Exclusão
@@ -131,29 +157,52 @@ export default function Companies() {
     loadCompaniesData()
   }, [])
 
-  // Carregar membros quando a obra selecionada mudar
+  const loadContractsData = async (companyId: string) => {
+    try {
+      setLoadingContracts(true)
+      const data = await getContractsWithInstallmentsByCompany(companyId)
+      setContracts(data)
+    } catch (err) {
+      console.error(err)
+      toast({ description: 'Erro ao carregar dados financeiros da obra.', variant: 'destructive' })
+    } finally {
+      setLoadingContracts(false)
+    }
+  }
+
+  // Carregar membros e contratos quando a obra selecionada mudar
   useEffect(() => {
     if (!selectedCompany) {
       setMembers([])
+      setContracts([])
       return
     }
 
     let cancelled = false
     setLoadingMembers(true)
+    setLoadingContracts(true)
 
-    getCompanyMembersWithMetrics(selectedCompany.id, selectedCompany.name)
-      .then((data) => {
-        if (!cancelled) setMembers(data)
-      })
-      .catch((err) => {
-        console.error(err)
-        if (!cancelled) {
-          toast({ description: 'Erro ao carregar membros da obra.', variant: 'destructive' })
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingMembers(false)
-      })
+    Promise.allSettled([
+      getCompanyMembersWithMetrics(selectedCompany.id, selectedCompany.name),
+      getContractsWithInstallmentsByCompany(selectedCompany.id),
+    ]).then(([membersRes, contractsRes]) => {
+      if (cancelled) return
+      if (membersRes.status === 'fulfilled') {
+        setMembers(membersRes.value)
+      } else {
+        console.error(membersRes.reason)
+        toast({ description: 'Erro ao carregar membros da obra.', variant: 'destructive' })
+      }
+
+      if (contractsRes.status === 'fulfilled') {
+        setContracts(contractsRes.value)
+      } else {
+        console.error(contractsRes.reason)
+      }
+
+      setLoadingMembers(false)
+      setLoadingContracts(false)
+    })
 
     return () => {
       cancelled = true
@@ -177,6 +226,14 @@ export default function Companies() {
     setFormName('')
     setFormContact('')
     setFormNotes('')
+    setFormRazaoSocial('')
+    setFormCnpj('')
+    setFormBillingAddress('')
+    setFormFinancialContactName('')
+    setFormFinancialContactEmail('')
+    setFormFinancialContactPhone('')
+    setFormPaymentTerms('')
+    setCnpjError(null)
     setDialogOpen(true)
   }
 
@@ -186,7 +243,28 @@ export default function Companies() {
     setFormName(c.name)
     setFormContact(c.contact || '')
     setFormNotes(c.notes || '')
+    setFormRazaoSocial(c.razao_social || '')
+    setFormCnpj(c.cnpj || '')
+    setFormBillingAddress(c.billing_address || '')
+    setFormFinancialContactName(c.financial_contact_name || '')
+    setFormFinancialContactEmail(c.financial_contact_email || '')
+    setFormFinancialContactPhone(c.financial_contact_phone || '')
+    setFormPaymentTerms(c.payment_terms || '')
+    setCnpjError(null)
     setDialogOpen(true)
+  }
+
+  const handleCnpjChange = (val: string) => {
+    const formatted = formatCNPJ(val)
+    setFormCnpj(formatted)
+    const digits = formatted.replace(/\D/g, '')
+    if (digits.length > 0 && digits.length < 14) {
+      setCnpjError('CNPJ incompleto (14 dígitos)')
+    } else if (digits.length === 14 && !isValidCNPJ(digits)) {
+      setCnpjError('CNPJ inválido (dígitos verificadores)')
+    } else {
+      setCnpjError(null)
+    }
   }
 
   const handleSaveCompany = async () => {
@@ -196,6 +274,16 @@ export default function Companies() {
       return
     }
 
+    if (formCnpj.trim()) {
+      const digits = formCnpj.replace(/\D/g, '')
+      if (digits.length === 14 && !isValidCNPJ(digits)) {
+        toast({
+          description: 'Atenção: O CNPJ informado parece inválido. Verifique os dígitos.',
+          variant: 'destructive',
+        })
+      }
+    }
+
     setSaving(true)
     try {
       if (editingCompany) {
@@ -203,6 +291,13 @@ export default function Companies() {
           name: trimmed,
           contact: formContact.trim(),
           notes: formNotes.trim(),
+          razao_social: formRazaoSocial.trim() || undefined,
+          cnpj: formCnpj.trim() || undefined,
+          billing_address: formBillingAddress.trim() || undefined,
+          financial_contact_name: formFinancialContactName.trim() || undefined,
+          financial_contact_email: formFinancialContactEmail.trim() || undefined,
+          financial_contact_phone: formFinancialContactPhone.trim() || undefined,
+          payment_terms: formPaymentTerms.trim() || undefined,
         })
         toast({ description: 'Obra atualizada com sucesso.' })
         setCompanies((prev) =>
@@ -218,6 +313,13 @@ export default function Companies() {
           name: trimmed,
           contact: formContact.trim(),
           notes: formNotes.trim(),
+          razao_social: formRazaoSocial.trim() || undefined,
+          cnpj: formCnpj.trim() || undefined,
+          billing_address: formBillingAddress.trim() || undefined,
+          financial_contact_name: formFinancialContactName.trim() || undefined,
+          financial_contact_email: formFinancialContactEmail.trim() || undefined,
+          financial_contact_phone: formFinancialContactPhone.trim() || undefined,
+          payment_terms: formPaymentTerms.trim() || undefined,
         })
         toast({ description: 'Obra cadastrada com sucesso!' })
         setCompanies((prev) =>
@@ -448,14 +550,66 @@ export default function Companies() {
                         {selectedCompany.name}
                       </CardTitle>
                     </div>
-                    {selectedCompany.contact && (
-                      <p className="text-xs text-muted-foreground mt-1">
-                        <span className="font-medium text-stone-700">Contato:</span>{' '}
-                        {selectedCompany.contact}
-                      </p>
+                    {/* Detalhes Fiscais e de Contato na Cabeçalho */}
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground mt-1.5">
+                      {selectedCompany.razao_social && (
+                        <span>
+                          <strong className="text-stone-700">Razão Social:</strong>{' '}
+                          {selectedCompany.razao_social}
+                        </span>
+                      )}
+                      {selectedCompany.cnpj && (
+                        <span>
+                          <strong className="text-stone-700">CNPJ:</strong> {selectedCompany.cnpj}
+                        </span>
+                      )}
+                      {selectedCompany.contact && (
+                        <span>
+                          <strong className="text-stone-700">Contato:</strong>{' '}
+                          {selectedCompany.contact}
+                        </span>
+                      )}
+                    </div>
+
+                    {(selectedCompany.financial_contact_name ||
+                      selectedCompany.financial_contact_email ||
+                      selectedCompany.financial_contact_phone ||
+                      selectedCompany.payment_terms ||
+                      selectedCompany.billing_address) && (
+                      <div className="mt-2 pt-2 border-t border-stone-200/60 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 text-xs text-stone-600">
+                        {(selectedCompany.financial_contact_name ||
+                          selectedCompany.financial_contact_email ||
+                          selectedCompany.financial_contact_phone) && (
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-medium text-stone-700 shrink-0">Financeiro:</span>
+                            <span className="truncate">
+                              {[
+                                selectedCompany.financial_contact_name,
+                                selectedCompany.financial_contact_email,
+                                selectedCompany.financial_contact_phone,
+                              ]
+                                .filter(Boolean)
+                                .join(' • ')}
+                            </span>
+                          </div>
+                        )}
+                        {selectedCompany.payment_terms && (
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-medium text-stone-700 shrink-0">Condições:</span>
+                            <span className="truncate">{selectedCompany.payment_terms}</span>
+                          </div>
+                        )}
+                        {selectedCompany.billing_address && (
+                          <div className="flex items-center gap-1.5 sm:col-span-2">
+                            <MapPin className="w-3.5 h-3.5 text-stone-400 shrink-0" />
+                            <span className="truncate">{selectedCompany.billing_address}</span>
+                          </div>
+                        )}
+                      </div>
                     )}
+
                     {selectedCompany.notes && (
-                      <p className="text-xs text-stone-600 mt-1 italic whitespace-pre-wrap">
+                      <p className="text-xs text-stone-600 mt-2 italic whitespace-pre-wrap">
                         {selectedCompany.notes}
                       </p>
                     )}
@@ -472,157 +626,211 @@ export default function Companies() {
                 </div>
               </CardHeader>
 
-              <CardContent className="pt-5 space-y-4">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-semibold text-sm flex items-center gap-2 text-stone-900">
-                    <Users className="w-4 h-4 text-primary" /> Membros da Equipe ({members.length})
-                  </h3>
-                  <span className="text-xs text-muted-foreground">
-                    Indicadores lado a lado por pessoa
-                  </span>
+              <CardContent className="pt-4 space-y-4">
+                {/* Abas: Membros da Equipe vs. Financeiro */}
+                <div className="flex border-b">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('membros')}
+                    className={`pb-2.5 px-4 text-sm font-semibold border-b-2 flex items-center gap-2 transition-colors ${
+                      activeTab === 'membros'
+                        ? 'border-primary text-primary'
+                        : 'border-transparent text-stone-500 hover:text-stone-800'
+                    }`}
+                  >
+                    <Users className="w-4 h-4" />
+                    Membros da Equipe ({members.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('financeiro')}
+                    className={`pb-2.5 px-4 text-sm font-semibold border-b-2 flex items-center gap-2 transition-colors ${
+                      activeTab === 'financeiro'
+                        ? 'border-primary text-primary'
+                        : 'border-transparent text-stone-500 hover:text-stone-800'
+                    }`}
+                  >
+                    <DollarSign className="w-4 h-4" />
+                    Financeiro & Contratos ({contracts.length})
+                  </button>
                 </div>
 
-                {loadingMembers ? (
-                  <div className="py-12 flex flex-col items-center justify-center text-muted-foreground text-sm">
-                    <Loader2 className="w-6 h-6 animate-spin mb-2 text-primary" />
-                    Carregando membros e calculando indicadores...
-                  </div>
-                ) : members.length === 0 ? (
-                  <div className="text-center py-12 border rounded-lg bg-stone-50/50 text-muted-foreground text-sm">
-                    <Building className="w-8 h-8 text-stone-400 mx-auto mb-2" />
-                    <p className="font-medium">Nenhum membro vinculado a esta obra ainda.</p>
-                    <p className="text-xs text-stone-500 mt-1">
-                      Edite o cadastro de uma pessoa em "Nossas pessoas" e selecione esta obra no
-                      dropdown.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="space-y-3">
-                    {members.map((member) => (
-                      <div
-                        key={member.participantId}
-                        className="p-4 rounded-lg border bg-white hover:border-primary/40 transition-all flex flex-col md:flex-row md:items-center justify-between gap-4"
-                      >
-                        {/* Identificação do Membro */}
-                        <div className="flex items-center gap-3 min-w-[200px]">
-                          <ParticipantAvatar
-                            name={member.name}
-                            avatarUrl={member.avatar}
-                            size="sm"
-                          />
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-2">
-                              <h4 className="font-semibold text-sm text-stone-900 truncate">
-                                {member.name}
-                              </h4>
-                              {member.status === 'ativo' ? (
-                                <Badge
-                                  variant="secondary"
-                                  className="bg-emerald-50 text-emerald-700 text-[10px] py-0 px-1.5"
-                                >
-                                  Ativo
-                                </Badge>
-                              ) : (
-                                <Badge
-                                  variant="secondary"
-                                  className="bg-stone-100 text-stone-600 text-[10px] py-0 px-1.5"
-                                >
-                                  {member.status || 'Pausado'}
-                                </Badge>
-                              )}
-                            </div>
-                            <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-0.5 truncate">
-                              {member.role && <span className="truncate">{member.role}</span>}
-                              {member.role && member.programName && <span>•</span>}
-                              {member.programName && (
-                                <span className="font-medium text-primary truncate">
-                                  {member.programName}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </div>
+                {activeTab === 'membros' ? (
+                  <>
+                    <div className="flex items-center justify-between">
+                      <h3 className="font-semibold text-sm flex items-center gap-2 text-stone-900">
+                        <Users className="w-4 h-4 text-primary" /> Membros da Equipe (
+                        {members.length})
+                      </h3>
+                      <span className="text-xs text-muted-foreground">
+                        Indicadores lado a lado por pessoa
+                      </span>
+                    </div>
 
-                        {/* Indicadores Lado a Lado */}
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 py-2 px-3 bg-stone-50/70 rounded-md border border-stone-100 flex-1">
-                          {/* 1. Conversas Realizadas */}
-                          <div className="text-center sm:text-left space-y-0.5">
-                            <span className="text-[10px] uppercase font-semibold text-stone-500 flex items-center gap-1 justify-center sm:justify-start">
-                              <MessageCircle className="w-3 h-3 text-metanoia-orange" /> Conversas
-                            </span>
-                            <div className="font-serif font-bold text-base text-stone-900">
-                              {member.conversationsCount}
-                              <span className="text-xs text-stone-500 font-sans font-normal ml-1">
-                                {member.conversationsCount === 1 ? 'feita' : 'feitas'}
-                              </span>
-                            </div>
-                          </div>
-
-                          {/* 2. Descobertas Registradas */}
-                          <div className="text-center sm:text-left space-y-0.5">
-                            <span className="text-[10px] uppercase font-semibold text-stone-500 flex items-center gap-1 justify-center sm:justify-start">
-                              <Lightbulb className="w-3 h-3 text-amber-500" /> Descobertas
-                            </span>
-                            <div className="font-serif font-bold text-base text-stone-900">
-                              {member.discoveriesCount}
-                              <span className="text-xs text-stone-500 font-sans font-normal ml-1">
-                                {member.discoveriesCount === 1 ? 'reg.' : 'reg.'}
-                              </span>
-                            </div>
-                          </div>
-
-                          {/* 3. Estágio / Progresso */}
-                          <div className="text-center sm:text-left space-y-0.5">
-                            <span className="text-[10px] uppercase font-semibold text-stone-500 flex items-center gap-1 justify-center sm:justify-start">
-                              <Target className="w-3 h-3 text-primary" /> Estágio
-                            </span>
-                            <div className="font-medium text-xs text-stone-800 truncate pt-0.5">
-                              {formatStageLabel(member.stage)}
-                            </div>
-                          </div>
-
-                          {/* 4. % de Conteúdos Acessados */}
-                          <div className="text-center sm:text-left space-y-0.5">
-                            <span className="text-[10px] uppercase font-semibold text-stone-500 flex items-center gap-1 justify-center sm:justify-start">
-                              <Sparkles className="w-3 h-3 text-purple-600" /> Conteúdos
-                            </span>
-                            <div className="font-serif font-bold text-base text-stone-900">
-                              {member.contentsPercentage !== null ? (
-                                <>
-                                  {member.contentsPercentage}%
-                                  <span className="text-[11px] text-stone-400 font-sans font-normal ml-1">
-                                    ({member.contentsAccessedCount}/{member.contentsTotalAvailable})
-                                  </span>
-                                </>
-                              ) : (
-                                <span className="text-xs text-stone-400 font-sans">N/D</span>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Ações / Links rápidos */}
-                        <div className="flex items-center gap-2 justify-end shrink-0">
-                          <Button variant="ghost" size="sm" asChild className="h-8 px-2 text-xs">
-                            <Link
-                              to={`/participants/${member.participantId}/relatorio`}
-                              title="Ver relatório completo"
-                            >
-                              <BookOpen className="w-3.5 h-3.5 mr-1 text-primary" /> Relatório
-                            </Link>
-                          </Button>
-                          <Button variant="outline" size="sm" asChild className="h-8 px-2 text-xs">
-                            <Link
-                              to={`/usuarios/${member.participantId}`}
-                              title="Abrir cadastro da pessoa"
-                            >
-                              <ExternalLink className="w-3.5 h-3.5" />
-                            </Link>
-                          </Button>
-                        </div>
+                    {loadingMembers ? (
+                      <div className="py-12 flex flex-col items-center justify-center text-muted-foreground text-sm">
+                        <Loader2 className="w-6 h-6 animate-spin mb-2 text-primary" />
+                        Carregando membros e calculando indicadores...
                       </div>
-                    ))}
-                  </div>
+                    ) : members.length === 0 ? (
+                      <div className="text-center py-12 border rounded-lg bg-stone-50/50 text-muted-foreground text-sm">
+                        <Building className="w-8 h-8 text-stone-400 mx-auto mb-2" />
+                        <p className="font-medium">Nenhum membro vinculado a esta obra ainda.</p>
+                        <p className="text-xs text-stone-500 mt-1">
+                          Edite o cadastro de uma pessoa em "Nossas pessoas" e selecione esta obra
+                          no dropdown.
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        {members.map((member) => (
+                          <div
+                            key={member.participantId}
+                            className="p-4 rounded-lg border bg-white hover:border-primary/40 transition-all flex flex-col md:flex-row md:items-center justify-between gap-4"
+                          >
+                            {/* Identificação do Membro */}
+                            <div className="flex items-center gap-3 min-w-[200px]">
+                              <ParticipantAvatar
+                                name={member.name}
+                                avatarUrl={member.avatar}
+                                size="sm"
+                              />
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-2">
+                                  <h4 className="font-semibold text-sm text-stone-900 truncate">
+                                    {member.name}
+                                  </h4>
+                                  {member.status === 'ativo' ? (
+                                    <Badge
+                                      variant="secondary"
+                                      className="bg-emerald-50 text-emerald-700 text-[10px] py-0 px-1.5"
+                                    >
+                                      Ativo
+                                    </Badge>
+                                  ) : (
+                                    <Badge
+                                      variant="secondary"
+                                      className="bg-stone-100 text-stone-600 text-[10px] py-0 px-1.5"
+                                    >
+                                      {member.status || 'Pausado'}
+                                    </Badge>
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-0.5 truncate">
+                                  {member.role && <span className="truncate">{member.role}</span>}
+                                  {member.role && member.programName && <span>•</span>}
+                                  {member.programName && (
+                                    <span className="font-medium text-primary truncate">
+                                      {member.programName}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* Indicadores Lado a Lado */}
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 py-2 px-3 bg-stone-50/70 rounded-md border border-stone-100 flex-1">
+                              {/* 1. Conversas Realizadas */}
+                              <div className="text-center sm:text-left space-y-0.5">
+                                <span className="text-[10px] uppercase font-semibold text-stone-500 flex items-center gap-1 justify-center sm:justify-start">
+                                  <MessageCircle className="w-3 h-3 text-metanoia-orange" />{' '}
+                                  Conversas
+                                </span>
+                                <div className="font-serif font-bold text-base text-stone-900">
+                                  {member.conversationsCount}
+                                  <span className="text-xs text-stone-500 font-sans font-normal ml-1">
+                                    {member.conversationsCount === 1 ? 'feita' : 'feitas'}
+                                  </span>
+                                </div>
+                              </div>
+
+                              {/* 2. Descobertas Registradas */}
+                              <div className="text-center sm:text-left space-y-0.5">
+                                <span className="text-[10px] uppercase font-semibold text-stone-500 flex items-center gap-1 justify-center sm:justify-start">
+                                  <Lightbulb className="w-3 h-3 text-amber-500" /> Descobertas
+                                </span>
+                                <div className="font-serif font-bold text-base text-stone-900">
+                                  {member.discoveriesCount}
+                                  <span className="text-xs text-stone-500 font-sans font-normal ml-1">
+                                    {member.discoveriesCount === 1 ? 'reg.' : 'reg.'}
+                                  </span>
+                                </div>
+                              </div>
+
+                              {/* 3. Estágio / Progresso */}
+                              <div className="text-center sm:text-left space-y-0.5">
+                                <span className="text-[10px] uppercase font-semibold text-stone-500 flex items-center gap-1 justify-center sm:justify-start">
+                                  <Target className="w-3 h-3 text-primary" /> Estágio
+                                </span>
+                                <div className="font-medium text-xs text-stone-800 truncate pt-0.5">
+                                  {formatStageLabel(member.stage)}
+                                </div>
+                              </div>
+
+                              {/* 4. % de Conteúdos Acessados */}
+                              <div className="text-center sm:text-left space-y-0.5">
+                                <span className="text-[10px] uppercase font-semibold text-stone-500 flex items-center gap-1 justify-center sm:justify-start">
+                                  <Sparkles className="w-3 h-3 text-purple-600" /> Conteúdos
+                                </span>
+                                <div className="font-serif font-bold text-base text-stone-900">
+                                  {member.contentsPercentage !== null ? (
+                                    <>
+                                      {member.contentsPercentage}%
+                                      <span className="text-[11px] text-stone-400 font-sans font-normal ml-1">
+                                        ({member.contentsAccessedCount}/
+                                        {member.contentsTotalAvailable})
+                                      </span>
+                                    </>
+                                  ) : (
+                                    <span className="text-xs text-stone-400 font-sans">N/D</span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* Ações / Links rápidos */}
+                            <div className="flex items-center gap-2 justify-end shrink-0">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                asChild
+                                className="h-8 px-2 text-xs"
+                              >
+                                <Link
+                                  to={`/participants/${member.participantId}/relatorio`}
+                                  title="Ver relatório completo"
+                                >
+                                  <BookOpen className="w-3.5 h-3.5 mr-1 text-primary" /> Relatório
+                                </Link>
+                              </Button>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                asChild
+                                className="h-8 px-2 text-xs"
+                              >
+                                <Link
+                                  to={`/usuarios/${member.participantId}`}
+                                  title="Abrir cadastro da pessoa"
+                                >
+                                  <ExternalLink className="w-3.5 h-3.5" />
+                                </Link>
+                              </Button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <CompanyFinancialSection
+                    companyId={selectedCompany.id}
+                    companyName={selectedCompany.name}
+                    contracts={contracts}
+                    loading={loadingContracts}
+                    isEducatorOrAdmin={isEducatorOrAdmin}
+                    onRefresh={() => loadContractsData(selectedCompany.id)}
+                  />
                 )}
               </CardContent>
             </Card>
@@ -645,39 +853,132 @@ export default function Companies() {
 
       {/* Modal de Criação / Edição de Obra */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-[480px]">
+        <DialogContent className="sm:max-w-[620px] max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>{editingCompany ? 'Editar Obra' : 'Cadastrar Nova Obra'}</DialogTitle>
             <DialogDescription>
               {editingCompany
-                ? 'Atualize os dados institucionais da obra.'
-                : 'Adicione uma nova obra à carteira do Acompanhamento 3R.'}
+                ? 'Atualize os dados institucionais, fiscais e financeiros da obra.'
+                : 'Adicione uma nova obra à carteira com seus dados institucionais e fiscais.'}
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 py-2">
-            <div className="space-y-2">
-              <Label htmlFor="form-company-name">Nome da Obra *</Label>
-              <Input
-                id="form-company-name"
-                value={formName}
-                onChange={(e) => setFormName(e.target.value)}
-                placeholder="Ex: Smart Fit, Benassi SP, Metanoia..."
-              />
+          <div className="space-y-5 py-2">
+            {/* Seção 1: Dados Institucionais */}
+            <div className="space-y-3">
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-stone-500 flex items-center gap-1.5 border-b pb-1">
+                <Building2 className="w-3.5 h-3.5 text-primary" /> Identificação da Obra
+              </h4>
+              <div className="space-y-2">
+                <Label htmlFor="form-company-name">Nome da Obra *</Label>
+                <Input
+                  id="form-company-name"
+                  value={formName}
+                  onChange={(e) => setFormName(e.target.value)}
+                  placeholder="Ex: Smart Fit, Benassi SP, Metanoia..."
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="form-company-contact">Contato / Responsável Geral</Label>
+                <Input
+                  id="form-company-contact"
+                  value={formContact}
+                  onChange={(e) => setFormContact(e.target.value)}
+                  placeholder="Nome, cargo ou contato geral"
+                />
+              </div>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="form-company-contact">Contato / Responsável Institucional</Label>
-              <Input
-                id="form-company-contact"
-                value={formContact}
-                onChange={(e) => setFormContact(e.target.value)}
-                placeholder="Nome, cargo, e-mail ou telefone institucional"
-              />
+
+            {/* Seção 2: Dados Fiscais & Financeiros */}
+            <div className="space-y-3">
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-stone-500 flex items-center gap-1.5 border-b pb-1">
+                <DollarSign className="w-3.5 h-3.5 text-emerald-600" /> Dados Fiscais & Financeiros
+              </h4>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="space-y-2">
+                  <Label htmlFor="form-company-razao">Razão Social</Label>
+                  <Input
+                    id="form-company-razao"
+                    value={formRazaoSocial}
+                    onChange={(e) => setFormRazaoSocial(e.target.value)}
+                    placeholder="Ex: Smart Fit Escola de Ginástica S/A"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="form-company-cnpj">CNPJ</Label>
+                    {cnpjError && (
+                      <span className="text-[11px] text-red-500 font-medium">{cnpjError}</span>
+                    )}
+                  </div>
+                  <Input
+                    id="form-company-cnpj"
+                    value={formCnpj}
+                    onChange={(e) => handleCnpjChange(e.target.value)}
+                    placeholder="00.000.000/0000-00"
+                    maxLength={18}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="form-company-billing">Endereço de Faturamento</Label>
+                <Input
+                  id="form-company-billing"
+                  value={formBillingAddress}
+                  onChange={(e) => setFormBillingAddress(e.target.value)}
+                  placeholder="Logradouro, nº, complemento, bairro, cidade - UF, CEP"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="space-y-2">
+                  <Label htmlFor="form-company-fin-name">Contato Financeiro (Nome)</Label>
+                  <Input
+                    id="form-company-fin-name"
+                    value={formFinancialContactName}
+                    onChange={(e) => setFormFinancialContactName(e.target.value)}
+                    placeholder="Nome do responsável"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="form-company-fin-email">E-mail Financeiro</Label>
+                  <Input
+                    id="form-company-fin-email"
+                    type="email"
+                    value={formFinancialContactEmail}
+                    onChange={(e) => setFormFinancialContactEmail(e.target.value)}
+                    placeholder="financeiro@empresa.com.br"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="form-company-fin-phone">Telefone Financeiro</Label>
+                  <Input
+                    id="form-company-fin-phone"
+                    value={formFinancialContactPhone}
+                    onChange={(e) => setFormFinancialContactPhone(e.target.value)}
+                    placeholder="(11) 99999-9999"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="form-company-terms">Condições de Pagamento</Label>
+                <Input
+                  id="form-company-terms"
+                  value={formPaymentTerms}
+                  onChange={(e) => setFormPaymentTerms(e.target.value)}
+                  placeholder="Ex: 30 dias após emissão da NF / Todo dia 10 via PIX"
+                />
+              </div>
             </div>
+
+            {/* Seção 3: Observações */}
             <div className="space-y-2">
-              <Label htmlFor="form-company-notes">Observações</Label>
+              <Label htmlFor="form-company-notes">Observações Internas</Label>
               <Textarea
                 id="form-company-notes"
-                rows={3}
+                rows={2}
                 value={formNotes}
                 onChange={(e) => setFormNotes(e.target.value)}
                 placeholder="Notas internas, segmento, histórico corporativo..."
