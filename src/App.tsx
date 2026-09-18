@@ -111,8 +111,9 @@ const App = () => (
             <Route path="/usuarios/new" element={<AddUser />} />
             <Route path="/usuarios/:id" element={<UserDetail />} />
             <Route path="/admin/add-user" element={<Navigate to="/usuarios/new" replace />} />
-            <Route path="/empresas" element={<Companies />} />
-            <Route path="/companies" element={<Navigate to="/empresas" replace />} />
+            <Route path="/obras" element={<Companies />} />
+            <Route path="/empresas" element={<Navigate to="/obras" replace />} />
+            <Route path="/companies" element={<Navigate to="/obras" replace />} />
             <Route path="/meu-perfil" element={<Settings />} />
             <Route path="/settings" element={<Navigate to="/meu-perfil" replace />} />
           </Route>
