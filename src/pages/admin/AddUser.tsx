@@ -29,6 +29,8 @@ import { getUsers } from '@/services/users'
 import { syncParticipantPrograms } from '@/services/participant-programs'
 import { CompanySelect } from '@/components/CompanySelect'
 import { getCompanies, type CompanyRecord } from '@/services/companies'
+import { ParticipantDeepenSelector } from '@/components/ParticipantDeepenSelector'
+import { syncParticipantDeepenContents } from '@/services/participant-deepen'
 
 export default function AddUser() {
   const { user } = useAuth()
@@ -66,6 +68,7 @@ export default function AddUser() {
   const [selectedClientPrograms, setSelectedClientPrograms] = useState<
     Array<{ program_id: string; educador_id?: string; status?: 'ativo' | 'concluido' | 'pausado' }>
   >([])
+  const [selectedDeepenContentIds, setSelectedDeepenContentIds] = useState<string[]>([])
   const [educatorsList, setEducatorsList] = useState<any[]>([])
   const [companiesList, setCompaniesList] = useState<CompanyRecord[]>([])
 
@@ -196,6 +199,13 @@ export default function AddUser() {
 
         // Sincronizar participant_programs
         await syncParticipantPrograms(participantRecord.id, selectedClientPrograms)
+
+        // Sincronizar conteúdos selecionados para aprofundar
+        await syncParticipantDeepenContents(
+          participantRecord.id,
+          selectedDeepenContentIds,
+          user?.id,
+        )
 
         toast({ description: 'Cliente e usuário criados com sucesso!' })
         navigate('/usuarios')
@@ -538,6 +548,23 @@ export default function AddUser() {
                   placeholder="Nome da equipe / setor"
                 />
               </div>
+            </CardContent>
+          </Card>
+
+          {/* Card Para Aprofundar individualizado */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Para Aprofundar</CardTitle>
+              <p className="text-xs text-muted-foreground">
+                Selecione os conteúdos recomendados pelo educador especialmente para este cliente.
+              </p>
+            </CardHeader>
+            <CardContent>
+              <ParticipantDeepenSelector
+                selectedContentIds={selectedDeepenContentIds}
+                onChange={setSelectedDeepenContentIds}
+                disabled={loading}
+              />
             </CardContent>
           </Card>
 

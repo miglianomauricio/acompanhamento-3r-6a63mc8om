@@ -11,6 +11,7 @@ interface RecommendedSectionProps {
   title?: string
   subtitle?: string
   participantId?: string | null
+  educatorName?: string | null
 }
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -32,10 +33,42 @@ const CATEGORY_ICONS: Record<string, any> = {
 export function RecommendedSection({
   contents,
   title = 'Recomendado para você',
-  subtitle = 'Conteúdos selecionados com base no momento atual da sua jornada e nas suas conversas recentes',
+  subtitle = 'Conteúdos selecionados especialmente pelo seu educador para você',
   participantId,
+  educatorName,
 }: RecommendedSectionProps) {
-  if (!contents || contents.length === 0) return null
+  if (!contents || contents.length === 0) {
+    return (
+      <section className="space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+          <div>
+            <h2 className="text-xl font-serif font-bold text-stone-900 flex items-center gap-2">
+              <Sparkles className="w-5 h-5 text-metanoia-orange-500" />
+              {title}
+            </h2>
+            {subtitle && <p className="text-xs sm:text-sm text-stone-500 mt-0.5">{subtitle}</p>}
+          </div>
+        </div>
+
+        <Card className="border border-dashed border-stone-200 bg-stone-50/60">
+          <CardContent className="p-8 text-center space-y-2">
+            <div className="w-10 h-10 rounded-full bg-metanoia-orange-50 text-primary flex items-center justify-center mx-auto mb-1">
+              <Sparkles className="w-5 h-5" />
+            </div>
+            <p className="font-serif font-medium text-stone-800 text-base">
+              {educatorName
+                ? `${educatorName} está preparando conteúdos especiais para você.`
+                : 'Seu educador está preparando conteúdos especiais para você.'}
+            </p>
+            <p className="text-xs text-stone-500 max-w-md mx-auto">
+              Assim que o seu educador indicar leituras, áudios ou vídeos alinhados ao seu momento,
+              eles aparecerão aqui com acesso direto.
+            </p>
+          </CardContent>
+        </Card>
+      </section>
+    )
+  }
 
   const handleOpenContent = async (
     e: React.MouseEvent<HTMLElement>,

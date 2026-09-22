@@ -1,5 +1,6 @@
 import pb from '@/lib/pocketbase/client'
 import { ContentRecord, getContents } from './contents'
+import { getParticipantRecommendedContents } from './participant-deepen'
 
 export interface ParticipantJourneyData {
   participant: any
@@ -126,29 +127,16 @@ export async function getParticipantJourneyData(
       expand: 'participant_id,conversation_id',
     })
 
-    // Carregar conteúdos
-    const allContents = await getContents('', '-created')
-
-    // Algoritmo de recomendação simples e inteligente:
-    // 1. Prioriza conteúdos do mesmo programa e/ou etapa atual do participante ou marcados como featured
-    // 2. Fallback para conteúdos destacados ou gerais
-    const programId = participant.program_id
-    const stage = participant.stage || 'todos'
-
-    const recommended = allContents
-      .filter((c) => {
-        const matchesProg = !c.program_id || c.program_id === programId
-        const matchesStage = !c.stage || c.stage === 'todos' || c.stage === stage
-        return matchesProg || matchesStage || c.is_featured
-      })
-      .slice(0, 4)
+    // Carregar conteúdos recomendados individualmente pelo educador para este cliente
+    const personalizedContents = await getParticipantRecommendedContents(participantId)
+    const allContents = personalizedContents
 
     return {
       participant,
       conversations,
       commitments,
       program: participant.expand?.program_id,
-      recommendedContents: recommended.length > 0 ? recommended : allContents.slice(0, 4),
+      recommendedContents: personalizedContents,
       recentContents: allContents,
     }
   } catch (error) {

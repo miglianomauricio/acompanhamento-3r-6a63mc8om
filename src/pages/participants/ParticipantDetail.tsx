@@ -57,6 +57,11 @@ import { getUsers } from '@/services/users'
 import { Checkbox } from '@/components/ui/checkbox'
 import { CompanySelect } from '@/components/CompanySelect'
 import { getCompanies, type CompanyRecord } from '@/services/companies'
+import { ParticipantDeepenSelector } from '@/components/ParticipantDeepenSelector'
+import {
+  getParticipantDeepenContents,
+  syncParticipantDeepenContents,
+} from '@/services/participant-deepen'
 
 interface SelectedProgramConfig {
   program_id: string
@@ -79,6 +84,7 @@ export default function ParticipantDetail() {
   const [educatorsList, setEducatorsList] = useState<any[]>([])
   const [companiesList, setCompaniesList] = useState<CompanyRecord[]>([])
   const [participantPrograms, setParticipantPrograms] = useState<SelectedProgramConfig[]>([])
+  const [selectedDeepenContentIds, setSelectedDeepenContentIds] = useState<string[]>([])
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [formData, setFormData] = useState({
     name: '',
@@ -114,11 +120,13 @@ export default function ParticipantDetail() {
   const loadData = async () => {
     if (!id) return
     try {
-      const [data, ppList] = await Promise.all([
+      const [data, ppList, deepenList] = await Promise.all([
         pb.collection('participants').getOne(id, { expand: 'program_id,educador_id' }),
         getParticipantPrograms(id).catch(() => []),
+        getParticipantDeepenContents(id).catch(() => []),
       ])
       setParticipant(data)
+      setSelectedDeepenContentIds(deepenList.map((d) => d.content_id))
       setFormData({
         name: data.name || '',
         birth_date: extractDate(data.birth_date),
@@ -238,6 +246,9 @@ export default function ParticipantDetail() {
 
       // Sincronizar participant_programs (múltiplos programas com educadores próprios)
       await syncParticipantPrograms(id!, participantPrograms)
+
+      // Sincronizar conteúdos selecionados em "Para aprofundar"
+      await syncParticipantDeepenContents(id!, selectedDeepenContentIds, user?.id)
 
       // Sincronização automática com a tabela users
       const targetUserId = updatedParticipant.user_id
@@ -619,7 +630,27 @@ export default function ParticipantDetail() {
         </CardContent>
       </Card>
 
-      {/* Card 3: Parâmetros da Jornada */}
+      {/* Card 3: Seção Para Aprofundar individualizada */}
+      <Card>
+        <CardHeader className="pb-3 border-b">
+          <CardTitle className="text-lg flex items-center gap-2">
+            <BookOpen className="w-5 h-5 text-primary" /> Para Aprofundar
+          </CardTitle>
+          <CardDescription>
+            Selecione quais conteúdos reais do acervo são recomendados exclusivamente para este
+            cliente.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="pt-5">
+          <ParticipantDeepenSelector
+            selectedContentIds={selectedDeepenContentIds}
+            onChange={setSelectedDeepenContentIds}
+            disabled={!isEditable || saving}
+          />
+        </CardContent>
+      </Card>
+
+      {/* Card 4: Parâmetros da Jornada */}
       <Card>
         <CardHeader className="pb-3 border-b">
           <CardTitle className="text-lg flex items-center gap-2">

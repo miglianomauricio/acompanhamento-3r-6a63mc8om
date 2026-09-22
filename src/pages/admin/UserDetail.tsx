@@ -55,6 +55,11 @@ import { getParticipantPrograms, syncParticipantPrograms } from '@/services/part
 import { getUsers } from '@/services/users'
 import { CompanySelect } from '@/components/CompanySelect'
 import { getCompanies, type CompanyRecord } from '@/services/companies'
+import { ParticipantDeepenSelector } from '@/components/ParticipantDeepenSelector'
+import {
+  getParticipantDeepenContents,
+  syncParticipantDeepenContents,
+} from '@/services/participant-deepen'
 
 export default function UserDetail() {
   const { id } = useParams<{ id: string }>()
@@ -105,6 +110,7 @@ export default function UserDetail() {
   const [participantPrograms, setParticipantPrograms] = useState<
     Array<{ program_id: string; educador_id?: string; status?: 'ativo' | 'concluido' | 'pausado' }>
   >([])
+  const [selectedDeepenContentIds, setSelectedDeepenContentIds] = useState<string[]>([])
   const [educatorsList, setEducatorsList] = useState<any[]>([])
 
   const isAdmin = currentUser?.role === 'admin'
@@ -232,6 +238,13 @@ export default function UserDetail() {
           setPeriodicityDays(pRec.periodicity_days || 15)
           setNextDate(extractDate(pRec.next_date))
           setGoals(pRec.goals || '')
+
+          // Carregar conteúdos de aprofundar do cliente
+          getParticipantDeepenContents(pRec.id)
+            .then((deepenList) => {
+              setSelectedDeepenContentIds(deepenList.map((d) => d.content_id))
+            })
+            .catch(() => {})
 
           // Carregar participant_programs
           getParticipantPrograms(pRec.id)
@@ -590,6 +603,15 @@ export default function UserDetail() {
         // Sincronizar participant_programs
         if (savedParticipantId && participantPrograms.length > 0) {
           await syncParticipantPrograms(savedParticipantId, participantPrograms)
+        }
+
+        // Sincronizar conteúdos selecionados em "Para aprofundar"
+        if (savedParticipantId) {
+          await syncParticipantDeepenContents(
+            savedParticipantId,
+            selectedDeepenContentIds,
+            currentUser?.id,
+          )
         }
       } else if (participantRecord?.id) {
         // Se mudou de participante para outro perfil, manter sincronizado
@@ -1010,6 +1032,26 @@ export default function UserDetail() {
             </CardContent>
           </Card>
 
+          {/* Card: Seção Para Aprofundar individualizada */}
+          <Card>
+            <CardHeader className="pb-3 border-b">
+              <CardTitle className="text-lg flex items-center gap-2">
+                <BookOpen className="w-5 h-5 text-primary" /> Para Aprofundar
+              </CardTitle>
+              <CardDescription>
+                Selecione quais conteúdos reais do acervo são recomendados exclusivamente para este
+                cliente.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="pt-5">
+              <ParticipantDeepenSelector
+                selectedContentIds={selectedDeepenContentIds}
+                onChange={setSelectedDeepenContentIds}
+                disabled={!isEditable || saving}
+              />
+            </CardContent>
+          </Card>
+
           {/* Card: Parâmetros da Jornada */}
           <Card>
             <CardHeader className="pb-3 border-b">
@@ -1019,7 +1061,7 @@ export default function UserDetail() {
               <CardDescription>
                 Status da jornada, periodicidade dos encontros e objetivos de desenvolvimento.
               </CardDescription>
-            </CardHeader>
+            </CardHeader>{' '}
             <CardContent className="space-y-4 pt-5">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="space-y-2">

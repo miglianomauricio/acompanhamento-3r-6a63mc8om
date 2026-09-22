@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-22T14:49:27.902Z",
+  "generatedAt": "2026-09-22T15:13:39.120Z",
   "collections": [
     {
       "name": "users",
@@ -1200,6 +1200,59 @@
         }
       ],
       "indexes": ["CREATE UNIQUE INDEX idx_app_settings_key ON app_settings (key)"]
+    },
+    {
+      "name": "participant_deepen_contents",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "delete": "@request.auth.role = 'admin' || @request.auth.role = 'educador'"
+      },
+      "fields": [
+        {
+          "name": "participant_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "participants"
+        },
+        {
+          "name": "content_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "contents"
+        },
+        {
+          "name": "selected_by",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_participant_deepen_unique ON participant_deepen_contents (participant_id, content_id)",
+        "CREATE INDEX idx_participant_deepen_participant ON participant_deepen_contents (participant_id)",
+        "CREATE INDEX idx_participant_deepen_content ON participant_deepen_contents (content_id)"
+      ]
     }
   ]
 }

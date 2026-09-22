@@ -29,6 +29,11 @@ import { getUsers } from '@/services/users'
 import { Checkbox } from '@/components/ui/checkbox'
 import { CompanySelect } from '@/components/CompanySelect'
 import { getCompanies, type CompanyRecord } from '@/services/companies'
+import { ParticipantDeepenSelector } from '@/components/ParticipantDeepenSelector'
+import {
+  getParticipantDeepenContents,
+  syncParticipantDeepenContents,
+} from '@/services/participant-deepen'
 
 interface SelectedProgramItem {
   program_id: string
@@ -48,6 +53,7 @@ export default function ParticipantForm() {
   const [educatorsList, setEducatorsList] = useState<any[]>([])
   const [companiesList, setCompaniesList] = useState<CompanyRecord[]>([])
   const [selectedPrograms, setSelectedPrograms] = useState<SelectedProgramItem[]>([])
+  const [selectedDeepenContentIds, setSelectedDeepenContentIds] = useState<string[]>([])
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [formData, setFormData] = useState({
     name: '',
@@ -83,8 +89,10 @@ export default function ParticipantForm() {
       Promise.all([
         pb.collection('participants').getOne(id),
         getParticipantPrograms(id).catch(() => []),
+        getParticipantDeepenContents(id).catch(() => []),
       ])
-        .then(([data, ppList]) => {
+        .then(([data, ppList, deepenList]) => {
+          setSelectedDeepenContentIds(deepenList.map((d) => d.content_id))
           setFormData({
             name: data.name || '',
             birth_date: extractDate(data.birth_date),
@@ -191,6 +199,7 @@ export default function ParticipantForm() {
       if (isEdit && id) {
         const updatedParticipant = await pb.collection('participants').update(id, fd)
         await syncParticipantPrograms(id, selectedPrograms)
+        await syncParticipantDeepenContents(id, selectedDeepenContentIds, user?.id)
 
         // Sincronização automática com a conta de usuário (users) se houver user_id ou email correspondente
         const targetUserId = updatedParticipant.user_id
@@ -244,6 +253,11 @@ export default function ParticipantForm() {
         fd.append('educador_id', user?.id || '')
         const createdParticipant = await pb.collection('participants').create(fd)
         await syncParticipantPrograms(createdParticipant.id, selectedPrograms)
+        await syncParticipantDeepenContents(
+          createdParticipant.id,
+          selectedDeepenContentIds,
+          user?.id,
+        )
 
         // Se já existir usuário com esse e-mail, vinculá-lo
         if (formData.email) {
@@ -434,6 +448,24 @@ export default function ParticipantForm() {
               })}
             </div>
           </div>
+        </CardContent>
+      </Card>
+
+      {/* Seção Para Aprofundar individualizada */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Para Aprofundar</CardTitle>
+          <p className="text-xs text-muted-foreground">
+            Escolha os conteúdos recomendados especialmente para este cliente. O participante verá
+            apenas estas indicações no aplicativo.
+          </p>
+        </CardHeader>
+        <CardContent>
+          <ParticipantDeepenSelector
+            selectedContentIds={selectedDeepenContentIds}
+            onChange={setSelectedDeepenContentIds}
+            disabled={loading}
+          />
         </CardContent>
       </Card>
 

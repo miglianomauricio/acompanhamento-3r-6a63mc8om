@@ -270,12 +270,13 @@ export default function JourneyHome() {
         </div>
       </Card>
 
-      {/* 4. RECOMENDADO PARA VOCÊ (Conteúdos em Destaque) */}
+      {/* 4. RECOMENDADO PARA VOCÊ (Conteúdos em Destaque Escolhidos pelo Educador) */}
       <RecommendedSection
         contents={data?.recommendedContents || []}
         participantId={participant?.id}
-        title="Recomendado para o seu momento"
-        subtitle="Poucos conteúdos selecionados com foco nos temas discutidos em suas conversas mais recentes"
+        title="Para aprofundar"
+        subtitle="Conteúdos selecionados especialmente pelo seu educador para o seu momento atual"
+        educatorName={participant.expand?.educador_id?.name}
       />
 
       {/* 5. MINHAS REALIZAÇÕES (Evidências de Transformação) */}
