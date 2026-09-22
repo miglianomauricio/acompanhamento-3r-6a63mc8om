@@ -13,6 +13,7 @@ import { getFinancialOverview, type FinancialOverviewSummary } from '@/services/
 
 export default function Dashboard() {
   const { user } = useAuth()
+  const isAdmin = user?.role === 'admin'
   const isEducatorOrAdmin = user?.role === 'educador' || user?.role === 'admin'
 
   const [stats, setStats] = useState({
@@ -59,7 +60,7 @@ export default function Dashboard() {
         pb.collection('users').getFullList({
           sort: 'name',
         }),
-        isEducatorOrAdmin ? getFinancialOverview() : Promise.resolve(null),
+        isAdmin ? getFinancialOverview() : Promise.resolve(null),
         pb.collection('participant_programs').getFullList({
           sort: 'created',
         }),
@@ -183,9 +184,13 @@ export default function Dashboard() {
         />
       )}
 
-      {/* Bloco de Recebíveis das Obras (Educador / Admin) */}
-      {isEducatorOrAdmin && (
-        <FinancialReceivablesOverview data={financialSummary} loading={loadingFinancial} />
+      {/* Bloco de Recebíveis das Obras (Exclusivo Admin) */}
+      {isAdmin && (
+        <FinancialReceivablesOverview
+          data={financialSummary}
+          loading={loadingFinancial}
+          isAdmin={isAdmin}
+        />
       )}
 
       {/* Bloco de Próximos Aniversariantes */}

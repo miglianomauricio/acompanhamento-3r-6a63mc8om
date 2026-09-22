@@ -56,6 +56,8 @@ export interface FinancialOverviewSummary {
   totalPaid: number
   totalPending: number
   totalOverdue: number
+  paidCurrentYear: number
+  currentYear: number
   upcomingInstallments: (ContractInstallmentRecord & {
     companyName?: string
     contractTitle?: string
@@ -335,6 +337,8 @@ export const getFinancialOverview = async (): Promise<FinancialOverviewSummary> 
   let totalPaid = 0
   let totalPending = 0
   let totalOverdue = 0
+  let paidCurrentYear = 0
+  const currentYear = new Date().getFullYear()
 
   const enrichedInstallments: (ContractInstallmentRecord & {
     companyName?: string
@@ -347,6 +351,11 @@ export const getFinancialOverview = async (): Promise<FinancialOverviewSummary> 
     const amt = Number(inst.amount) || 0
     if (effStatus === 'pago') {
       totalPaid += amt
+      // Verificar se o pagamento (paid_date ou due_date) pertence ao ano corrente
+      const paymentDate = inst.paid_date || inst.due_date
+      if (paymentDate && paymentDate.startsWith(String(currentYear))) {
+        paidCurrentYear += amt
+      }
     } else if (effStatus === 'vencido') {
       totalOverdue += amt
     } else {
@@ -388,6 +397,8 @@ export const getFinancialOverview = async (): Promise<FinancialOverviewSummary> 
     totalPaid,
     totalPending,
     totalOverdue,
+    paidCurrentYear,
+    currentYear,
     upcomingInstallments,
     overdueInstallments,
   }
