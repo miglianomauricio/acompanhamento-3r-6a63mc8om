@@ -7,6 +7,7 @@ import { Users, UserCheck, MessageCircle } from 'lucide-react'
 import { ProgramPerceptionBars } from '@/components/ProgramPerceptionBars'
 import { UpcomingBirthdays } from '@/components/UpcomingBirthdays'
 import { FinancialReceivablesOverview } from '@/components/FinancialReceivablesOverview'
+import { EstradaDosProgramas } from '@/components/EstradaDosProgramas'
 import { getPrograms } from '@/services/programs'
 import { getPerceptionStats } from '@/services/conversations'
 import { getFinancialOverview, type FinancialOverviewSummary } from '@/services/contracts'
@@ -22,6 +23,7 @@ export default function Dashboard() {
   })
   const [programs, setPrograms] = useState<any[]>([])
   const [allParticipants, setAllParticipants] = useState<any[]>([])
+  const [participantPrograms, setParticipantPrograms] = useState<any[]>([])
   const [allUsers, setAllUsers] = useState<any[]>([])
   const [perceptionConversations, setPerceptionConversations] = useState<any[]>([])
   const [loadingPerception, setLoadingPerception] = useState(true)
@@ -35,6 +37,7 @@ export default function Dashboard() {
       // 3. Fetch user accessible conversations (for educator's myConversations stat)
       // 4. Fetch perception stats (all programs aggregated perception index)
       // 5. Fetch all users (for educator/team birthdays)
+      // 6. Fetch participant_programs links (multi-program memberships)
       const [
         participantsSettled,
         progsSettled,
@@ -42,6 +45,7 @@ export default function Dashboard() {
         perceptionSettled,
         usersSettled,
         financialSettled,
+        participantProgramsSettled,
       ] = await Promise.allSettled([
         pb.collection('participants').getFullList({
           sort: 'name',
@@ -57,6 +61,9 @@ export default function Dashboard() {
           sort: 'name',
         }),
         isEducatorOrAdmin ? getFinancialOverview() : Promise.resolve(null),
+        pb.collection('participant_programs').getFullList({
+          sort: 'created',
+        }),
       ])
 
       const participants =
@@ -68,9 +75,12 @@ export default function Dashboard() {
           ? perceptionSettled.value.conversations
           : convs
       const usersList = usersSettled.status === 'fulfilled' ? usersSettled.value : []
+      const ppList =
+        participantProgramsSettled.status === 'fulfilled' ? participantProgramsSettled.value : []
 
       setPrograms(progs)
       setAllParticipants(participants)
+      setParticipantPrograms(ppList)
       setAllUsers(usersList)
       setPerceptionConversations(perceptionConvs)
       setLoadingPerception(false)
@@ -120,6 +130,7 @@ export default function Dashboard() {
   }, [user?.id, user?.role])
 
   useRealtime('participants', () => loadData())
+  useRealtime('participant_programs', () => loadData())
   useRealtime('conversations', () => loadData())
   useRealtime('programs', () => loadData())
   useRealtime('users', () => loadData())
@@ -161,6 +172,17 @@ export default function Dashboard() {
           bg="bg-metanoia-green-50"
         />
       </div>
+
+      {/* Bloco Estrada dos Programas (Educador / Admin) */}
+      {isEducatorOrAdmin && (
+        <EstradaDosProgramas
+          programs={programs}
+          participants={allParticipants}
+          participantPrograms={participantPrograms}
+          conversations={perceptionConversations}
+          loading={loadingPerception}
+        />
+      )}
 
       {/* Bloco de Recebíveis das Obras (Educador / Admin) */}
       {isEducatorOrAdmin && (
