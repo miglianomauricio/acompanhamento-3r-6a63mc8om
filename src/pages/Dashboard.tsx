@@ -4,7 +4,6 @@ import pb from '@/lib/pocketbase/client'
 import { useRealtime } from '@/hooks/use-realtime'
 import { Card, CardContent } from '@/components/ui/card'
 import { Users, UserCheck, MessageCircle } from 'lucide-react'
-import { ProgramPerceptionBars } from '@/components/ProgramPerceptionBars'
 import { UpcomingBirthdays } from '@/components/UpcomingBirthdays'
 import { FinancialReceivablesOverview } from '@/components/FinancialReceivablesOverview'
 import { EstradaDosProgramas } from '@/components/EstradaDosProgramas'
@@ -173,7 +172,7 @@ export default function Dashboard() {
         />
       </div>
 
-      {/* Bloco Estrada dos Programas (Educador / Admin) */}
+      {/* Bloco Jornada (Educador / Admin) */}
       {isEducatorOrAdmin && (
         <EstradaDosProgramas
           programs={programs}
@@ -193,14 +192,6 @@ export default function Dashboard() {
       <UpcomingBirthdays
         participants={allParticipants}
         users={allUsers}
-        loading={loadingPerception}
-      />
-
-      {/* Caixa de Indicadores: Índice de Percepção de Progresso por Programa (visível para todos os educadores) */}
-      <ProgramPerceptionBars
-        programs={programs}
-        participants={allParticipants}
-        conversations={perceptionConversations}
         loading={loadingPerception}
       />
     </div>

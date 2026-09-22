@@ -8,9 +8,8 @@ import {
   DialogTitle,
   DialogDescription,
 } from '@/components/ui/dialog'
-import { Badge } from '@/components/ui/badge'
 import { ScrollArea } from '@/components/ui/scroll-area'
-import { ProgramGauge } from '@/components/ProgramGauge'
+import { AltaPotenciaSpeedometer } from '@/components/AltaPotenciaSpeedometer'
 import { ParticipantAvatar } from '@/components/ParticipantAvatar'
 import { ProgramBadge } from '@/components/ProgramName'
 import pb from '@/lib/pocketbase/client'
@@ -22,6 +21,9 @@ import {
   TrendingUp,
   MapPin,
   ExternalLink,
+  Info,
+  Gauge,
+  Sparkles,
 } from 'lucide-react'
 
 export interface ProgramInfo {
@@ -52,6 +54,14 @@ export interface ConversationInfo {
   participant_id: string
   self_perception_index?: number | null
   program_id?: string
+  date?: string
+  expand?: {
+    participant_id?: {
+      id: string
+      name: string
+      company?: string
+    }
+  }
 }
 
 interface EstradaDosProgramasProps {
@@ -62,7 +72,7 @@ interface EstradaDosProgramasProps {
   loading?: boolean
 }
 
-// 5 checkpoints em sequência: do mais próximo (embaixo) ao mais distante (topo):
+// 5 checkpoints em sequência diagonal: do canto inferior esquerdo ao canto superior direito:
 // 1. Sing
 // 2. Alta Potência
 // 3. Riquezas
@@ -72,7 +82,7 @@ interface CheckpointDefinition {
   key: string
   displayName: string
   matchKeywords: string[]
-  level: number // 1 (próximo / base) a 5 (distante / topo)
+  level: number // 1 (início / canto inferior esquerdo) a 5 (topo / canto superior direito)
   subtitle: string
   badgeVariantClass: string
 }
@@ -129,7 +139,7 @@ export function EstradaDosProgramas({
 }: EstradaDosProgramasProps) {
   const [selectedCheckpoint, setSelectedCheckpoint] = useState<CheckpointDefinition | null>(null)
 
-  // Map participant programs and legacy links
+  // Map participant programs and legacy links + perception statistics
   const { checkpointDataMap } = useMemo(() => {
     // Map participant ID to ParticipantInfo
     const partMap = new Map<string, ParticipantInfo>()
@@ -142,7 +152,14 @@ export function EstradaDosProgramas({
         checkpoint: CheckpointDefinition
         programRecord?: ProgramInfo
         participantsList: ParticipantInfo[]
+        hasData: boolean
         avgScore: number | null
+        bestScore: number | null
+        bestParticipant: string | null
+        bestParticipantsAll: string[]
+        worstScore: number | null
+        worstParticipant: string | null
+        worstParticipantsAll: string[]
         evaluatedCount: number
         isAltaPotencia: boolean
       }
@@ -192,10 +209,10 @@ export function EstradaDosProgramas({
         .filter((p): p is ParticipantInfo => !!p)
         .sort((a, b) => a.name.localeCompare(b.name))
 
-      // Compute perception progress gauge:
-      // Filter conversations belonging to these enrolled participants
+      // Compute perception progress statistics for this specific program:
+      // Match conversations belonging to these enrolled participants
       const validConversations = conversations.filter((c) => {
-        const pId = c.participant_id
+        const pId = c.participant_id || c.expand?.participant_id?.id
         const isParticipantMatch = pId && enrolledParticipantIds.has(pId)
         const isProgramMatch = matchedProgramId ? c.program_id === matchedProgramId : true
         const hasValidScore =
@@ -203,28 +220,82 @@ export function EstradaDosProgramas({
           !isNaN(c.self_perception_index) &&
           c.self_perception_index >= 0
 
-        // If conversation has explicit program_id, prefer it when matching program,
-        // otherwise match on participant membership
         return isParticipantMatch && hasValidScore && isProgramMatch
       })
 
-      let avgScore: number | null = null
-      if (validConversations.length > 0) {
-        const total = validConversations.reduce(
-          (sum, c) => sum + (c.self_perception_index as number),
-          0,
-        )
-        avgScore = total / validConversations.length
+      const isAltaPotencia = cp.matchKeywords.some((k) => k.includes('alta'))
+
+      if (validConversations.length === 0) {
+        checkpointMap.set(cp.key, {
+          checkpoint: cp,
+          programRecord: matchedProgram,
+          participantsList: enrolledList,
+          hasData: false,
+          avgScore: null,
+          bestScore: null,
+          bestParticipant: null,
+          bestParticipantsAll: [],
+          worstScore: null,
+          worstParticipant: null,
+          worstParticipantsAll: [],
+          evaluatedCount: 0,
+          isAltaPotencia,
+        })
+        return
       }
 
-      const isAltaPotencia = cp.matchKeywords.some((k) => k.includes('alta'))
+      const scores = validConversations.map((c) => {
+        const pId = c.participant_id || c.expand?.participant_id?.id || ''
+        const participant = partMap.get(pId) || c.expand?.participant_id
+        const pName = participant?.name || 'Participante'
+        return {
+          id: pId,
+          name: pName,
+          score: c.self_perception_index as number,
+          date: c.date,
+        }
+      })
+
+      let maxScore = -Infinity
+      let minScore = Infinity
+      let totalScore = 0
+
+      scores.forEach((s) => {
+        if (s.score > maxScore) maxScore = s.score
+        if (s.score < minScore) minScore = s.score
+        totalScore += s.score
+      })
+
+      const avg = totalScore / scores.length
+
+      const bestNamesSet = new Set<string>()
+      scores.filter((s) => s.score === maxScore).forEach((s) => bestNamesSet.add(s.name))
+      const bestParticipants = Array.from(bestNamesSet)
+
+      const worstNamesSet = new Set<string>()
+      scores.filter((s) => s.score === minScore).forEach((s) => worstNamesSet.add(s.name))
+      const worstParticipants = Array.from(worstNamesSet)
+
+      const formatNames = (names: string[]) => {
+        if (names.length === 0) return null
+        if (names.length === 1) return names[0]
+        if (names.length === 2) return `${names[0]} e ${names[1]}`
+        return `${names[0]}, ${names[1]} (+${names.length - 2})`
+      }
 
       checkpointMap.set(cp.key, {
         checkpoint: cp,
         programRecord: matchedProgram,
         participantsList: enrolledList,
-        avgScore,
-        evaluatedCount: validConversations.length,
+        hasData: true,
+        avgScore: avg,
+        bestScore: maxScore,
+        bestParticipant: formatNames(bestParticipants),
+        bestParticipantsAll: bestParticipants,
+        worstScore: minScore,
+        worstParticipant: formatNames(worstParticipants),
+        worstParticipantsAll: worstParticipants,
+        evaluatedCount: scores.length,
         isAltaPotencia,
       })
     })
@@ -235,23 +306,22 @@ export function EstradaDosProgramas({
   // Selected checkpoint details for dialog
   const activeData = selectedCheckpoint ? checkpointDataMap.get(selectedCheckpoint.key) : null
 
-  // Coordenadas calculadas no SVG com perspectiva de profundidade
+  // Coordenadas calculadas no SVG com perspectiva de profundidade percorrendo a diagonal:
+  // Partindo do canto inferior esquerdo (próximo / maior largura) e subindo para o canto superior direito (distante / afunilando)
   // ViewBox: 0 0 900 680
-  // Topo (distante): y menor, escala menor, estrada afunila
-  // Embaixo (próximo): y maior, escala maior, estrada alarga
   //
-  // Sequência do mais próximo (embaixo) ao mais distante (topo):
-  // 1. Sing (baixo): x = 330, y = 570
-  // 2. Alta Potência (médio-baixo): x = 580, y = 445
-  // 3. Riquezas (centro): x = 320, y = 320
-  // 4. Devir (médio-alto): x = 540, y = 205
-  // 5. Maestria (topo / horizonte): x = 450, y = 95
+  // Sequência diagonal dos 5 checkpoints:
+  // 1. Sing: x = 160, y = 565 (inferior esquerdo)
+  // 2. Alta Potência: x = 320, y = 445
+  // 3. Riquezas: x = 490, y = 330 (centro da diagonal)
+  // 4. Devir: x = 650, y = 215
+  // 5. Maestria: x = 775, y = 100 (superior direito)
   const svgCheckpoints = [
-    { key: 'sing', x: 330, y: 570, scale: 1.05, labelPos: 'right' as const },
-    { key: 'alta-potencia', x: 580, y: 445, scale: 0.98, labelPos: 'left' as const },
-    { key: 'riquezas', x: 320, y: 320, scale: 0.9, labelPos: 'right' as const },
-    { key: 'devir', x: 540, y: 205, scale: 0.82, labelPos: 'left' as const },
-    { key: 'maestria', x: 450, y: 95, scale: 0.76, labelPos: 'center' as const },
+    { key: 'sing', x: 160, y: 565, labelPos: 'top-right' as const },
+    { key: 'alta-potencia', x: 320, y: 445, labelPos: 'bottom-right' as const },
+    { key: 'riquezas', x: 490, y: 330, labelPos: 'top-left' as const },
+    { key: 'devir', x: 650, y: 215, labelPos: 'bottom-right' as const },
+    { key: 'maestria', x: 775, y: 100, labelPos: 'bottom-left' as const },
   ]
 
   return (
@@ -262,21 +332,23 @@ export function EstradaDosProgramas({
             <div>
               <CardTitle className="text-xl font-serif font-bold text-primary flex items-center gap-2">
                 <Milestone className="w-5 h-5 text-metanoia-orange-500" />
-                Estrada dos Programas
+                Jornada
               </CardTitle>
               <p className="text-sm text-muted-foreground mt-0.5">
-                Trajetória integrada dos 5 checkpoints Metanoia. Clique em um programa para ver os
-                participantes inscritos e a percepção média.
+                Trajetória diagonal dos 5 checkpoints Metanoia. Clique em um programa para conferir
+                os índices de percepção e os participantes inscritos.
               </p>
             </div>
-            <div className="flex items-center gap-2 text-xs">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-stone-200 text-stone-600 shadow-2xs">
-                <span className="w-2 h-2 rounded-full bg-metanoia-green-500" /> Início: Próximo
-              </span>
-              <span className="text-stone-300">→</span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-stone-200 text-stone-600 shadow-2xs">
-                <span className="w-2 h-2 rounded-full bg-metanoia-orange-500" /> Horizonte: Distante
-              </span>
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <span className="font-medium text-stone-700">Sing</span>
+              <span>→</span>
+              <span>Alta Potência</span>
+              <span>→</span>
+              <span>Riquezas</span>
+              <span>→</span>
+              <span>Devir</span>
+              <span>→</span>
+              <span className="font-semibold text-primary">Maestria</span>
             </div>
           </div>
         </CardHeader>
@@ -284,201 +356,149 @@ export function EstradaDosProgramas({
         <CardContent className="p-4 sm:p-6">
           {loading ? (
             <div className="h-96 rounded-xl border border-stone-200 bg-stone-50/50 animate-pulse flex items-center justify-center">
-              <span className="text-sm text-muted-foreground">
-                Carregando a Estrada dos Programas...
-              </span>
+              <span className="text-sm text-muted-foreground">Carregando a Jornada...</span>
             </div>
           ) : (
             <>
-              {/* VISÃO DESKTOP / TABLET: Estrada Sinuosa com Perspectiva de Profundidade */}
-              <div className="hidden md:block relative w-full rounded-2xl overflow-hidden border border-emerald-900/10 shadow-inner bg-gradient-to-b from-[#eaf2ef] via-[#f4f7f5] to-[#f9fbf9]">
-                {/* Efeito de Horizonte / Sol poente e montanhas sutis no topo */}
+              {/* VISÃO DESKTOP / TABLET: Estrada Sinuosa percorrendo a Diagonal com Perspectiva de Profundidade */}
+              <div className="hidden md:block relative w-full rounded-2xl overflow-hidden border border-emerald-900/10 shadow-inner bg-gradient-to-tr from-[#f0f6f3] via-[#f7faf8] to-[#e8f1ec]">
+                {/* Iluminação celestial / perspectiva diagonal suave no topo direito */}
                 <div className="absolute inset-0 pointer-events-none">
-                  {/* Gradiente celestial distante */}
-                  <div className="absolute top-0 inset-x-0 h-44 bg-gradient-to-b from-[#d8e6e1] via-[#e5ede9]/60 to-transparent opacity-80" />
-                  {/* Céu sutil e luz do amanhecer/progresso */}
-                  <div className="absolute top-6 left-1/2 -translate-x-1/2 w-80 h-24 bg-gradient-to-b from-white/70 via-metanoia-orange-100/30 to-transparent rounded-full blur-2xl" />
+                  {/* Gradiente celestial no canto superior direito (distante) */}
+                  <div className="absolute top-0 right-0 w-96 h-96 bg-gradient-to-bl from-metanoia-orange-100/25 via-white/50 to-transparent rounded-full blur-3xl" />
+                  {/* Brilho suave na base inferior esquerda */}
+                  <div className="absolute bottom-0 left-0 w-80 h-80 bg-gradient-to-tr from-metanoia-green-100/20 via-transparent to-transparent rounded-full blur-2xl" />
                 </div>
 
-                {/* SVG da Estrada com Perspectiva e Curvas Sinuosas */}
-                <div className="relative w-full max-w-4xl mx-auto py-4">
+                {/* SVG da Estrada na Diagonal */}
+                <div className="relative w-full max-w-4xl mx-auto py-3">
                   <svg
                     viewBox="0 0 900 680"
                     className="w-full h-auto drop-shadow-sm select-none"
                     style={{ maxHeight: '640px' }}
                   >
                     <defs>
-                      {/* Gradiente da Estrada: estreita e sutil no horizonte, forte e detalhada na base */}
-                      <linearGradient id="roadBodyGradient" x1="0%" y1="0%" x2="0%" y2="100%">
-                        <stop offset="0%" stopColor="#415e57" stopOpacity="0.85" />
-                        <stop offset="35%" stopColor="#1f5448" stopOpacity="0.92" />
-                        <stop offset="70%" stopColor="#0a4639" stopOpacity="0.97" />
-                        <stop offset="100%" stopColor="#004538" stopOpacity="1" />
+                      {/* Gradiente do Corpo da Estrada: inicia largo na base (inferior esquerdo) e sobe afunilando */}
+                      <linearGradient id="roadBodyDiagonal" x1="10%" y1="90%" x2="90%" y2="10%">
+                        <stop offset="0%" stopColor="#004538" stopOpacity="1" />
+                        <stop offset="35%" stopColor="#094a3d" stopOpacity="0.97" />
+                        <stop offset="70%" stopColor="#1a5549" stopOpacity="0.93" />
+                        <stop offset="100%" stopColor="#3d685e" stopOpacity="0.88" />
                       </linearGradient>
 
-                      {/* Gradiente da Linha Central da Estrada: Metanoia Orange */}
-                      <linearGradient id="roadStripeGradient" x1="0%" y1="0%" x2="0%" y2="100%">
-                        <stop offset="0%" stopColor="#ffd8ad" stopOpacity="0.7" />
-                        <stop offset="40%" stopColor="#f59e0b" stopOpacity="0.9" />
-                        <stop offset="100%" stopColor="#D76B00" stopOpacity="1" />
+                      {/* Gradiente da Faixa Central: Metanoia Orange */}
+                      <linearGradient id="roadStripeDiagonal" x1="10%" y1="90%" x2="90%" y2="10%">
+                        <stop offset="0%" stopColor="#D76B00" stopOpacity="1" />
+                        <stop offset="50%" stopColor="#f59e0b" stopOpacity="0.95" />
+                        <stop offset="100%" stopColor="#ffd8ad" stopOpacity="0.8" />
                       </linearGradient>
 
-                      {/* Brilho suave nos checkpoints */}
-                      <filter id="softGlow" x="-30%" y="-30%" width="160%" height="160%">
+                      {/* Sombra de profundidade para o asfalto */}
+                      <filter id="roadShadow" x="-10%" y="-10%" width="120%" height="120%">
                         <feDropShadow
-                          dx="0"
-                          dy="4"
-                          stdDeviation="5"
-                          floodColor="#004538"
-                          floodOpacity="0.25"
+                          dx="4"
+                          dy="10"
+                          stdDeviation="12"
+                          floodColor="#002b23"
+                          floodOpacity="0.18"
                         />
                       </filter>
                     </defs>
 
-                    {/* Linhas de terreno decorativas / perspectiva natural */}
+                    {/* Linhas de topografia / relevo em perspectiva diagonal */}
                     <path
-                      d="M 50 160 Q 250 130, 450 150 T 850 140"
+                      d="M -20 540 Q 240 600, 520 480 T 920 300"
                       fill="none"
                       stroke="#004538"
-                      strokeWidth="1"
-                      strokeOpacity="0.08"
-                    />
-                    <path
-                      d="M 0 280 Q 300 250, 520 270 T 900 260"
-                      fill="none"
-                      stroke="#004538"
-                      strokeWidth="1.5"
+                      strokeWidth="1.2"
                       strokeOpacity="0.06"
                     />
                     <path
-                      d="M 0 460 Q 380 430, 600 450 T 900 440"
+                      d="M 60 690 Q 380 500, 620 360 T 940 140"
                       fill="none"
                       stroke="#004538"
-                      strokeWidth="2"
+                      strokeWidth="1.5"
                       strokeOpacity="0.05"
                     />
+                    <path
+                      d="M -40 380 Q 280 340, 560 210 T 920 60"
+                      fill="none"
+                      stroke="#004538"
+                      strokeWidth="1"
+                      strokeOpacity="0.06"
+                    />
 
-                    {/* CORPO DA ESTRADA SINUOSA (com perspectiva cônica: estreita no topo, larga embaixo)
-                        Curvas Bezier harmônicas formando as duas bordas da pista */}
-                    {/* Borda Esquerda da pista descendo: do topo (x=435, y=70) até a base (x=240, y=680)
-                        Borda Direita da pista subindo: da base (x=420, y=680) até o topo (x=465, y=70) */}
+                    {/* CORPO DA ESTRADA SINUOSA EM DIAGONAL
+                        Parte do canto inferior esquerdo (largo: ~150px) e sobe sinuosa em direção ao canto superior direito (afunilado: ~45px) */}
                     <path
                       d="
-                        M 435 70
-                        C 455 120, 530 165, 520 215
-                        C 505 270, 310 270, 305 330
-                        C 300 395, 565 400, 560 460
-                        C 555 525, 310 520, 240 680
-                        L 420 680
-                        C 485 530, 625 510, 610 435
-                        C 595 365, 345 355, 345 310
-                        C 345 250, 565 240, 545 195
-                        C 530 155, 475 110, 465 70
+                        M 755 78
+                        C 730 135, 625 150, 615 220
+                        C 605 295, 455 270, 440 345
+                        C 425 420, 275 390, 260 465
+                        C 245 545, 110 520, 30 680
+                        L 210 680
+                        C 255 570, 375 520, 385 435
+                        C 395 350, 545 375, 560 295
+                        C 575 220, 710 240, 725 165
+                        C 740 115, 785 105, 800 90
                         Z
                       "
-                      fill="url(#roadBodyGradient)"
+                      fill="url(#roadBodyDiagonal)"
                       stroke="#00352b"
                       strokeWidth="2"
+                      filter="url(#roadShadow)"
                     />
 
-                    {/* Guias / Bordas claras com traçado Metanoia */}
-                    {/* Guia esquerda */}
+                    {/* Guia Esquerda da Pista (Borda clara com traçado Metanoia) */}
                     <path
                       d="
-                        M 435 70
-                        C 455 120, 530 165, 520 215
-                        C 505 270, 310 270, 305 330
-                        C 300 395, 565 400, 560 460
-                        C 555 525, 310 520, 240 680
+                        M 755 78
+                        C 730 135, 625 150, 615 220
+                        C 605 295, 455 270, 440 345
+                        C 425 420, 275 390, 260 465
+                        C 245 545, 110 520, 30 680
                       "
                       fill="none"
-                      stroke="#a8c5bc"
+                      stroke="#b5d3c8"
                       strokeWidth="2.5"
-                      strokeOpacity="0.75"
-                    />
-                    {/* Guia direita */}
-                    <path
-                      d="
-                        M 465 70
-                        C 475 110, 530 155, 545 195
-                        C 565 240, 345 250, 345 310
-                        C 345 355, 595 365, 610 435
-                        C 625 510, 485 530, 420 680
-                      "
-                      fill="none"
-                      stroke="#a8c5bc"
-                      strokeWidth="3.5"
-                      strokeOpacity="0.75"
+                      strokeOpacity="0.8"
                     />
 
-                    {/* Faixa Central Tracejada Laranja Metanoia (#D76B00)
-                        Espessura e espaçamento crescem em direção à base (perspectiva) */}
+                    {/* Guia Direita da Pista (Borda clara) */}
                     <path
                       d="
-                        M 450 72
-                        C 465 115, 538 160, 533 205
-                        C 525 258, 328 262, 325 320
-                        C 322 380, 582 382, 585 448
-                        C 587 518, 395 525, 330 680
+                        M 800 90
+                        C 785 105, 740 115, 725 165
+                        C 710 240, 575 220, 560 295
+                        C 545 375, 395 350, 385 435
+                        C 375 520, 255 570, 210 680
                       "
                       fill="none"
-                      stroke="url(#roadStripeGradient)"
+                      stroke="#b5d3c8"
+                      strokeWidth="3.5"
+                      strokeOpacity="0.8"
+                    />
+
+                    {/* Faixa Central Tracejada Metanoia Orange (#D76B00)
+                        Percorre o centro da estrada em diagonal; o traço diminui conforme sobe em perspectiva */}
+                    <path
+                      d="
+                        M 120 680
+                        C 180 545, 315 510, 320 445
+                        C 325 380, 485 395, 490 330
+                        C 495 260, 645 280, 650 215
+                        C 655 155, 765 140, 775 84
+                      "
+                      fill="none"
+                      stroke="url(#roadStripeDiagonal)"
                       strokeWidth="4"
-                      strokeDasharray="10 14"
+                      strokeDasharray="12 14"
                       strokeLinecap="round"
                     />
-
-                    {/* Indicador no horizonte (Topo da montanha / Ponto de chegada) */}
-                    <g transform="translate(450, 52)">
-                      <circle
-                        cx="0"
-                        cy="0"
-                        r="14"
-                        fill="#ffffff"
-                        stroke="#D76B00"
-                        strokeWidth="3"
-                      />
-                      <circle cx="0" cy="0" r="5" fill="#D76B00" />
-                      <text
-                        x="0"
-                        y="-18"
-                        textAnchor="middle"
-                        fill="#004538"
-                        fontSize="11"
-                        fontWeight="700"
-                        letterSpacing="0.08em"
-                      >
-                        DESTINO &amp; HORIZONTE
-                      </text>
-                    </g>
-
-                    {/* Indicador de entrada no rodapé da estrada */}
-                    <g transform="translate(330, 665)">
-                      <rect
-                        x="-70"
-                        y="-12"
-                        width="140"
-                        height="24"
-                        rx="12"
-                        fill="#004538"
-                        stroke="#ffffff"
-                        strokeWidth="1.5"
-                      />
-                      <text
-                        x="0"
-                        y="4"
-                        textAnchor="middle"
-                        fill="#ffffff"
-                        fontSize="10"
-                        fontWeight="700"
-                        letterSpacing="0.06em"
-                      >
-                        PONTO DE PARTIDA
-                      </text>
-                    </g>
                   </svg>
 
-                  {/* ELEMENTOS HTML INTERATIVOS SOBREPOSTOS NO SVG (Checkpoints posicionados com precisão) */}
+                  {/* CHECKPOINTS INTERATIVOS SOBREPOSTOS NA DIAGONAL */}
                   {svgCheckpoints.map((pt) => {
                     const data = checkpointDataMap.get(pt.key)
                     if (!data) return null
@@ -503,15 +523,15 @@ export function EstradaDosProgramas({
                           onClick={() => setSelectedCheckpoint(checkpoint)}
                           aria-haspopup="dialog"
                           aria-label={`Checkpoint ${checkpoint.displayName}: ${participantsList.length} participantes inscritos`}
-                          className={`group relative flex items-center gap-3 p-1.5 sm:p-2 rounded-2xl transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-metanoia-orange-500 cursor-pointer ${
+                          className={`group relative flex items-center gap-2.5 p-1 sm:p-1.5 rounded-2xl transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-metanoia-orange-500 cursor-pointer ${
                             isSelected
                               ? 'scale-105 ring-2 ring-metanoia-orange-500 shadow-xl'
                               : 'hover:scale-105'
                           }`}
                         >
-                          {/* Pin / Botão Marcador da Estrada */}
+                          {/* Pin / Marcador Circular com estilo Metanoia */}
                           <div className="relative flex items-center justify-center">
-                            {/* Halo animado com as cores Metanoia */}
+                            {/* Halo animado */}
                             <span
                               className={`absolute -inset-1.5 rounded-full blur-xs opacity-75 group-hover:opacity-100 transition-opacity ${
                                 checkpoint.key === 'alta-potencia' || checkpoint.key === 'maestria'
@@ -519,9 +539,9 @@ export function EstradaDosProgramas({
                                   : 'bg-metanoia-orange-400/50'
                               }`}
                             />
-                            {/* Corpo principal do botão circular */}
+                            {/* Botão circular */}
                             <div
-                              className="relative w-12 h-12 sm:w-14 sm:h-14 rounded-full flex flex-col items-center justify-center text-white shadow-lg border-2 border-white transition-transform group-hover:rotate-6"
+                              className="relative w-12 h-12 sm:w-13 sm:h-13 rounded-full flex flex-col items-center justify-center text-white shadow-lg border-2 border-white transition-transform group-hover:rotate-6"
                               style={{
                                 background:
                                   checkpoint.key === 'alta-potencia'
@@ -538,10 +558,10 @@ export function EstradaDosProgramas({
                               <span className="text-[10px] font-bold uppercase tracking-wider opacity-90">
                                 #{checkpoint.level}
                               </span>
-                              <MapPin className="w-4 h-4 sm:w-5 sm:h-5 -mt-0.5" />
+                              <MapPin className="w-4 h-4 sm:w-4.5 sm:h-4.5 -mt-0.5" />
                             </div>
 
-                            {/* Badge flutuante com a contagem de participantes */}
+                            {/* Badge flutuante com a contagem de inscritos */}
                             <span
                               className="absolute -top-1 -right-1 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-white text-stone-900 shadow-md border border-stone-200"
                               title={`${participantsList.length} participantes`}
@@ -552,8 +572,8 @@ export function EstradaDosProgramas({
 
                           {/* Card de Nome / Informações anexado ao Checkpoint */}
                           <div
-                            className={`hidden lg:flex flex-col text-left px-3 py-1.5 rounded-xl bg-white/95 backdrop-blur-md shadow-md border border-stone-200/90 group-hover:border-primary/50 group-hover:shadow-lg transition-all min-w-[170px] ${
-                              pt.labelPos === 'left'
+                            className={`hidden lg:flex flex-col text-left px-3 py-1.5 rounded-xl bg-white/95 backdrop-blur-md shadow-md border border-stone-200/90 group-hover:border-primary/50 group-hover:shadow-lg transition-all min-w-[160px] ${
+                              pt.labelPos === 'top-left' || pt.labelPos === 'bottom-left'
                                 ? 'order-first text-right items-end'
                                 : 'items-start'
                             }`}
@@ -590,7 +610,7 @@ export function EstradaDosProgramas({
               {/* VISÃO MOBILE / TELAS PEQUENAS: Lista Vertical Interativa em Sequência */}
               <div className="block md:hidden space-y-3">
                 <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground px-1 mb-1 flex items-center justify-between">
-                  <span>Sequência da Estrada (5 Checkpoints)</span>
+                  <span>Sequência da Jornada (5 Checkpoints)</span>
                   <span className="text-[11px] text-metanoia-orange-600 font-normal">
                     Sing → Maestria
                   </span>
@@ -664,17 +684,17 @@ export function EstradaDosProgramas({
         </CardContent>
       </Card>
 
-      {/* POPUP / DIALOG DO CHECKPOINT SELECIONADO */}
+      {/* POPUP / DIALOG DO CHECKPOINT SELECIONADO (Com Índice de Percepção do Programa e Participantes) */}
       <Dialog
         open={!!selectedCheckpoint}
         onOpenChange={(open) => {
           if (!open) setSelectedCheckpoint(null)
         }}
       >
-        <DialogContent className="max-w-xl w-[95vw] p-0 overflow-hidden sm:rounded-2xl max-h-[90vh] flex flex-col">
+        <DialogContent className="max-w-2xl w-[95vw] p-0 overflow-hidden sm:rounded-2xl max-h-[92vh] flex flex-col">
           {activeData && (
             <>
-              {/* Header com estilo Metanoia e Nome Exato do Programa */}
+              {/* Header com estilo Metanoia e Nome do Programa */}
               <DialogHeader className="p-5 sm:p-6 pb-4 bg-gradient-to-r from-[#004538] to-[#12584a] text-white">
                 <div className="flex items-center justify-between gap-3 pr-6">
                   <div className="space-y-1">
@@ -685,69 +705,206 @@ export function EstradaDosProgramas({
                       <span className="text-xs text-white/80">
                         {activeData.checkpoint.subtitle}
                       </span>
+                      {activeData.isAltaPotencia && (
+                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-semibold bg-metanoia-orange-500 text-white rounded">
+                          <Gauge className="w-3 h-3" />
+                          Velocímetro
+                        </span>
+                      )}
                     </div>
                     <DialogTitle className="text-2xl font-serif font-bold text-white tracking-tight flex items-center gap-2">
                       {activeData.checkpoint.displayName}
                     </DialogTitle>
                   </div>
                 </div>
-                <DialogDescription className="text-white/80 text-xs sm:text-sm mt-1">
-                  Participantes inscritos neste programa e medidor de percepção de progresso.
+                <DialogDescription className="text-white/85 text-xs sm:text-sm mt-1">
+                  Índice de percepção de progresso e participantes inscritos neste programa.
                 </DialogDescription>
               </DialogHeader>
 
-              <div className="p-5 sm:p-6 space-y-5 overflow-y-auto flex-1">
-                {/* BLOCO DO MEDIDOR DE PERCEPÇÃO DE PROGRESSO DO SISTEMA */}
-                <div className="p-4 rounded-xl border border-stone-200/80 bg-stone-50/70">
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center gap-2">
-                      <TrendingUp className="w-4 h-4 text-metanoia-green-600" />
-                      <h4 className="text-xs sm:text-sm font-bold uppercase tracking-wide text-stone-800">
-                        Medidor de Percepção de Progresso
-                      </h4>
+              <div className="p-5 sm:p-6 space-y-6 overflow-y-auto flex-1">
+                {/* SEÇÃO 1: ÍNDICE DE PERCEPÇÃO DE PROGRESSO DO PROGRAMA (Transferido da base da página inicial) */}
+                <div className="rounded-xl border border-stone-200/90 bg-stone-50/70 p-4 sm:p-5">
+                  <div className="flex items-start justify-between gap-2 pb-3 mb-3 border-b border-stone-200/60">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <TrendingUp className="w-4 h-4 text-primary" />
+                        <h4 className="text-sm font-bold uppercase tracking-wide text-stone-900">
+                          Índice de Percepção de Progresso
+                        </h4>
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        Comparativo de melhor percepção, média e menor percepção avaliadas nas
+                        conversas (escala de 0 a 10)
+                      </p>
                     </div>
-                    {activeData.avgScore !== null && (
-                      <Badge
-                        variant="secondary"
-                        className="bg-metanoia-green-50 text-metanoia-green-800 border-metanoia-green-200 font-mono text-xs"
-                      >
-                        Média: {activeData.avgScore.toFixed(1)} / 10
-                      </Badge>
+                    {activeData.hasData && activeData.avgScore !== null && (
+                      <span className="px-2.5 py-1 text-xs font-bold font-mono rounded-lg bg-metanoia-green-100 text-metanoia-green-800 border border-metanoia-green-200 shrink-0">
+                        Média: {activeData.avgScore.toFixed(1)}/10
+                      </span>
                     )}
                   </div>
 
-                  {activeData.avgScore !== null ? (
-                    <div className="py-2 flex flex-col items-center">
-                      <ProgramGauge
-                        value={activeData.avgScore}
-                        max={10}
-                        label={`Percepção Média (${activeData.checkpoint.displayName})`}
-                        participantCount={activeData.participantsList.length}
-                        isAltaPotencia={activeData.isAltaPotencia}
-                      />
-                      <p className="text-[11px] text-muted-foreground text-center mt-1 max-w-sm">
-                        Calculado a partir de {activeData.evaluatedCount}{' '}
-                        {activeData.evaluatedCount === 1
-                          ? 'conversa avaliada'
-                          : 'conversas avaliadas'}{' '}
-                        dos participantes inscritos neste programa.
+                  {/* Visualização de Percepção: 3 Velocímetros para Alta Potência ou Barras Horizontais para outros */}
+                  {!activeData.hasData ||
+                  activeData.bestScore === null ||
+                  activeData.avgScore === null ||
+                  activeData.worstScore === null ? (
+                    <div className="py-7 flex flex-col items-center justify-center text-center text-muted-foreground border border-dashed rounded-lg bg-white/70">
+                      <Info className="w-6 h-6 mb-1.5 text-stone-400" />
+                      <p className="text-xs font-medium text-stone-600">Sem dados de percepção</p>
+                      <p className="text-[11px] text-stone-400 mt-0.5 max-w-[260px]">
+                        Nenhuma conversa com nota registrada para os participantes deste programa.
                       </p>
+                    </div>
+                  ) : activeData.isAltaPotencia ? (
+                    /* METANOIA ALTA POTÊNCIA: 3 SPEEDOMETER GAUGES (Melhor, Média, Menor) */
+                    <div className="py-2">
+                      <div className="grid grid-cols-3 gap-2 sm:gap-3">
+                        {/* 1. Melhor Percepção */}
+                        <div className="flex flex-col items-center p-2.5 sm:p-3 rounded-xl bg-white border border-metanoia-green-100 shadow-2xs">
+                          <span className="text-[11px] font-semibold text-metanoia-green-800 text-center uppercase tracking-tight mb-1">
+                            Melhor
+                          </span>
+                          <AltaPotenciaSpeedometer
+                            value={activeData.bestScore}
+                            max={10}
+                            size="responsive"
+                            showNeedle
+                            showValueText
+                            className="w-full max-w-[100px]"
+                          />
+                          <div className="mt-1.5 text-center w-full">
+                            <span className="text-xs sm:text-sm font-bold text-stone-800 font-mono">
+                              {activeData.bestScore.toFixed(1).replace(/\.0$/, '')}
+                              <span className="text-[10px] text-muted-foreground font-normal">
+                                /10
+                              </span>
+                            </span>
+                            {activeData.bestParticipant && (
+                              <p
+                                className="text-[10px] text-muted-foreground truncate w-full mt-0.5"
+                                title={`Melhor percepção: ${activeData.bestParticipantsAll.join(', ')}`}
+                              >
+                                {activeData.bestParticipant}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* 2. Média */}
+                        <div className="flex flex-col items-center p-2.5 sm:p-3 rounded-xl bg-metanoia-green-50/60 border border-metanoia-green-200 shadow-2xs">
+                          <span className="text-[11px] font-semibold text-primary text-center uppercase tracking-tight mb-1">
+                            Média
+                          </span>
+                          <AltaPotenciaSpeedometer
+                            value={activeData.avgScore}
+                            max={10}
+                            size="responsive"
+                            showNeedle
+                            showValueText
+                            className="w-full max-w-[100px]"
+                          />
+                          <div className="mt-1.5 text-center w-full">
+                            <span className="text-xs sm:text-sm font-bold text-primary font-mono">
+                              {activeData.avgScore.toFixed(1)}
+                              <span className="text-[10px] text-muted-foreground font-normal">
+                                /10
+                              </span>
+                            </span>
+                            <p className="text-[10px] text-muted-foreground truncate w-full mt-0.5">
+                              {activeData.evaluatedCount}{' '}
+                              {activeData.evaluatedCount === 1 ? 'avaliação' : 'avaliações'}
+                            </p>
+                          </div>
+                        </div>
+
+                        {/* 3. Menor Percepção */}
+                        <div className="flex flex-col items-center p-2.5 sm:p-3 rounded-xl bg-white border border-metanoia-orange-100 shadow-2xs">
+                          <span className="text-[11px] font-semibold text-metanoia-orange-700 text-center uppercase tracking-tight mb-1">
+                            Menor
+                          </span>
+                          <AltaPotenciaSpeedometer
+                            value={activeData.worstScore}
+                            max={10}
+                            size="responsive"
+                            showNeedle
+                            showValueText
+                            className="w-full max-w-[100px]"
+                          />
+                          <div className="mt-1.5 text-center w-full">
+                            <span className="text-xs sm:text-sm font-bold text-stone-800 font-mono">
+                              {activeData.worstScore.toFixed(1).replace(/\.0$/, '')}
+                              <span className="text-[10px] text-muted-foreground font-normal">
+                                /10
+                              </span>
+                            </span>
+                            {activeData.worstParticipant && (
+                              <p
+                                className="text-[10px] text-muted-foreground truncate w-full mt-0.5"
+                                title={`Menor percepção: ${activeData.worstParticipantsAll.join(', ')}`}
+                              >
+                                {activeData.worstParticipant}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      </div>
                     </div>
                   ) : (
-                    <div className="py-4 text-center">
-                      <p className="text-xs font-medium text-stone-600">
-                        Ainda não há conversas com nota de percepção registradas para os
-                        participantes deste programa.
-                      </p>
-                      <p className="text-[11px] text-stone-400 mt-0.5">
-                        As notas de auto-percepção (0 a 10) surgirão conforme as conversas forem
-                        sendo concluídas.
-                      </p>
+                    /* DEMAIS PROGRAMAS: BARRAS HORIZONTAIS (Melhor, Média, Menor) */
+                    <div className="space-y-3.5 py-1 bg-white p-3.5 rounded-xl border border-stone-200/70">
+                      {/* 1. MELHOR PERCEPÇÃO */}
+                      <PerceptionBarRow
+                        label="Melhor percepção"
+                        value={activeData.bestScore}
+                        formattedValue={activeData.bestScore.toFixed(1).replace(/\.0$/, '')}
+                        barColor="bg-metanoia-green-500"
+                        trackColor="bg-metanoia-green-100/60"
+                        textColor="text-metanoia-green-600 dark:text-metanoia-green-400"
+                        participantName={activeData.bestParticipant}
+                        participantList={activeData.bestParticipantsAll}
+                        tooltipType="maior nota"
+                      />
+
+                      {/* 2. MÉDIA */}
+                      <PerceptionBarRow
+                        label="Média do programa"
+                        value={activeData.avgScore}
+                        formattedValue={activeData.avgScore.toFixed(1)}
+                        barColor="bg-blue-500"
+                        trackColor="bg-blue-100/60"
+                        textColor="text-blue-700 dark:text-blue-400"
+                        participantName={null}
+                      />
+
+                      {/* 3. MENOR PERCEPÇÃO */}
+                      <PerceptionBarRow
+                        label="Menor percepção"
+                        value={activeData.worstScore}
+                        formattedValue={activeData.worstScore.toFixed(1).replace(/\.0$/, '')}
+                        barColor="bg-metanoia-orange-500"
+                        trackColor="bg-metanoia-orange-100/60"
+                        textColor="text-metanoia-orange-700 dark:text-metanoia-orange-300"
+                        participantName={activeData.worstParticipant}
+                        participantList={activeData.worstParticipantsAll}
+                        tooltipType="menor nota"
+                      />
                     </div>
                   )}
+
+                  <div className="mt-3 flex items-center justify-between text-[11px] text-muted-foreground">
+                    <span>
+                      {activeData.evaluatedCount}{' '}
+                      {activeData.evaluatedCount === 1
+                        ? 'conversa avaliada'
+                        : 'conversas avaliadas'}
+                    </span>
+                    <span>Escala de 0 a 10</span>
+                  </div>
                 </div>
 
-                {/* BLOCO DA LISTA DE PARTICIPANTES INSCRITOS */}
+                {/* SEÇÃO 2: LISTA DE PARTICIPANTES INSCRITOS */}
                 <div>
                   <div className="flex items-center justify-between mb-3">
                     <h4 className="text-xs sm:text-sm font-bold uppercase tracking-wide text-stone-800 flex items-center gap-2">
@@ -838,5 +995,64 @@ export function EstradaDosProgramas({
         </DialogContent>
       </Dialog>
     </>
+  )
+}
+
+interface PerceptionBarRowProps {
+  label: string
+  value: number
+  formattedValue: string
+  barColor: string
+  trackColor: string
+  textColor: string
+  participantName: string | null
+  participantList?: string[]
+  tooltipType?: string
+}
+
+function PerceptionBarRow({
+  label,
+  value,
+  formattedValue,
+  barColor,
+  trackColor,
+  textColor,
+  participantName,
+  participantList,
+  tooltipType,
+}: PerceptionBarRowProps) {
+  const percentage = Math.min(100, Math.max(0, (value / 10) * 100))
+
+  return (
+    <div className="space-y-1">
+      <div className="flex items-center justify-between text-xs">
+        <span className="font-medium text-stone-700 dark:text-stone-300">{label}</span>
+        <span className={`font-bold tabular-nums ${textColor}`}>
+          {formattedValue}
+          <span className="text-[10px] text-muted-foreground font-normal ml-0.5">/10</span>
+        </span>
+      </div>
+
+      <div className={`h-2.5 w-full rounded-full ${trackColor} overflow-hidden`}>
+        <div
+          className={`h-full rounded-full ${barColor} transition-all duration-500 ease-out`}
+          style={{ width: `${percentage}%` }}
+        />
+      </div>
+
+      {participantName && (
+        <p
+          className="text-[11px] text-muted-foreground truncate leading-tight pt-0.5"
+          title={
+            participantList && participantList.length > 1
+              ? `${participantList.length} participantes com ${tooltipType}: ${participantList.join(', ')}`
+              : `${tooltipType ? tooltipType + ': ' : ''}${participantName}`
+          }
+        >
+          <span className="text-stone-500 font-medium">Nota de: </span>
+          <span className="text-stone-700 dark:text-stone-300 font-normal">{participantName}</span>
+        </p>
+      )}
+    </div>
   )
 }
