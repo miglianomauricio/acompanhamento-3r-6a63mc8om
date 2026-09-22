@@ -19,11 +19,14 @@ import {
   Building2,
   ChevronRight,
   TrendingUp,
-  MapPin,
   ExternalLink,
   Info,
   Gauge,
   Sparkles,
+  Zap,
+  Gem,
+  Flame,
+  Award,
 } from 'lucide-react'
 
 export interface ProgramInfo {
@@ -72,19 +75,31 @@ interface EstradaDosProgramasProps {
   loading?: boolean
 }
 
-// 5 checkpoints em sequência diagonal: do canto inferior esquerdo ao canto superior direito:
-// 1. Sing
-// 2. Alta Potência
-// 3. Riquezas
-// 4. Devir
-// 5. Maestria
-interface CheckpointDefinition {
+// 5 checkpoints em sequência: Sing → Alta Potência → Riquezas → Devir → Maestria
+// Cores alternadas Metanoia: Verdes (#004538 e variações) e Laranjas (#D76B00), com anéis grossos e cartões alternados
+export interface CheckpointDefinition {
   key: string
   displayName: string
   matchKeywords: string[]
-  level: number // 1 (início / canto inferior esquerdo) a 5 (topo / canto superior direito)
+  level: number // 1 a 5
   subtitle: string
   badgeVariantClass: string
+  side: 'above' | 'below'
+  // Estética do anel / pino (Cores Metanoia alternadas)
+  color: {
+    primary: string // cor principal (anel, pino)
+    lightBg: string // fundo suave interno
+    border: string
+    glow: string
+    darkText: string
+  }
+  // Coordenadas na curva serpentina diagonal no viewBox 1400 x 620
+  pt: {
+    x: number
+    y: number
+    cardX: number
+    cardY: number
+  }
 }
 
 const CHECKPOINTS_CONFIG: CheckpointDefinition[] = [
@@ -94,7 +109,21 @@ const CHECKPOINTS_CONFIG: CheckpointDefinition[] = [
     matchKeywords: ['sing'],
     level: 1,
     subtitle: 'O despertar da singularidade',
-    badgeVariantClass: 'bg-purple-50 text-purple-800 border-purple-200',
+    badgeVariantClass: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+    side: 'above',
+    color: {
+      primary: '#004538', // Verde escuro Metanoia
+      lightBg: '#ecf6f2',
+      border: '#a3d4c4',
+      glow: 'rgba(0, 69, 56, 0.25)',
+      darkText: '#003329',
+    },
+    pt: {
+      x: 185,
+      y: 442,
+      cardX: 185,
+      cardY: 155,
+    },
   },
   {
     key: 'alta-potencia',
@@ -102,7 +131,21 @@ const CHECKPOINTS_CONFIG: CheckpointDefinition[] = [
     matchKeywords: ['alta potência', 'alta potencia'],
     level: 2,
     subtitle: 'Aceleração e performance',
-    badgeVariantClass: 'bg-metanoia-green-50 text-metanoia-green-800 border-metanoia-green-200',
+    badgeVariantClass: 'bg-orange-50 text-orange-800 border-orange-200',
+    side: 'below',
+    color: {
+      primary: '#D76B00', // Laranja Metanoia
+      lightBg: '#fef5eb',
+      border: '#f8c28a',
+      glow: 'rgba(215, 107, 0, 0.25)',
+      darkText: '#a34e00',
+    },
+    pt: {
+      x: 435,
+      y: 350,
+      cardX: 435,
+      cardY: 535,
+    },
   },
   {
     key: 'riquezas',
@@ -110,7 +153,21 @@ const CHECKPOINTS_CONFIG: CheckpointDefinition[] = [
     matchKeywords: ['riquezas'],
     level: 3,
     subtitle: 'Prosperidade e consistência',
-    badgeVariantClass: 'bg-metanoia-orange-50 text-metanoia-orange-700 border-metanoia-orange-200',
+    badgeVariantClass: 'bg-teal-50 text-teal-800 border-teal-200',
+    side: 'above',
+    color: {
+      primary: '#096350', // Verde Metanoia intermediário
+      lightBg: '#edf8f5',
+      border: '#9ed6c7',
+      glow: 'rgba(9, 99, 80, 0.25)',
+      darkText: '#06493b',
+    },
+    pt: {
+      x: 695,
+      y: 288,
+      cardX: 695,
+      cardY: 110,
+    },
   },
   {
     key: 'devir',
@@ -119,6 +176,20 @@ const CHECKPOINTS_CONFIG: CheckpointDefinition[] = [
     level: 4,
     subtitle: 'Transformação contínua',
     badgeVariantClass: 'bg-amber-50 text-amber-800 border-amber-200',
+    side: 'below',
+    color: {
+      primary: '#E57A08', // Laranja solar Metanoia
+      lightBg: '#fff7ed',
+      border: '#fed7aa',
+      glow: 'rgba(229, 122, 8, 0.25)',
+      darkText: '#9a3412',
+    },
+    pt: {
+      x: 955,
+      y: 220,
+      cardX: 955,
+      cardY: 465,
+    },
   },
   {
     key: 'maestria',
@@ -127,6 +198,20 @@ const CHECKPOINTS_CONFIG: CheckpointDefinition[] = [
     level: 5,
     subtitle: 'Excelência e legado',
     badgeVariantClass: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+    side: 'above',
+    color: {
+      primary: '#004538', // Verde nobre Metanoia
+      lightBg: '#ecf6f2',
+      border: '#a3d4c4',
+      glow: 'rgba(0, 69, 56, 0.25)',
+      darkText: '#003329',
+    },
+    pt: {
+      x: 1195,
+      y: 130,
+      cardX: 1195,
+      cardY: 55,
+    },
   },
 ]
 
@@ -139,13 +224,11 @@ export function EstradaDosProgramas({
 }: EstradaDosProgramasProps) {
   const [selectedCheckpoint, setSelectedCheckpoint] = useState<CheckpointDefinition | null>(null)
 
-  // Map participant programs and legacy links + perception statistics
+  // Mapear dados para cada um dos 5 checkpoints
   const { checkpointDataMap } = useMemo(() => {
-    // Map participant ID to ParticipantInfo
     const partMap = new Map<string, ParticipantInfo>()
     participants.forEach((p) => partMap.set(p.id, p))
 
-    // Build data for each of the 5 checkpoints
     const checkpointMap = new Map<
       string,
       {
@@ -166,33 +249,31 @@ export function EstradaDosProgramas({
     >()
 
     CHECKPOINTS_CONFIG.forEach((cp) => {
-      // Find matching program in programs collection
+      // Encontrar programa correspondente
       const matchedProgram = programs.find((p) => {
         const lower = (p.name || '').toLowerCase()
         return cp.matchKeywords.some((k) => lower.includes(k))
       })
 
       const matchedProgramId = matchedProgram?.id
-
-      // Find participants belonging to this checkpoint
       const enrolledParticipantIds = new Set<string>()
 
       if (matchedProgramId) {
-        // 1. Through participant_programs relation
+        // 1. participant_programs (multi-program)
         participantPrograms.forEach((pp) => {
           if (pp.program_id === matchedProgramId && pp.participant_id) {
             enrolledParticipantIds.add(pp.participant_id)
           }
         })
 
-        // 2. Through legacy participants.program_id
+        // 2. legacy participants.program_id
         participants.forEach((p) => {
           if (p.program_id === matchedProgramId) {
             enrolledParticipantIds.add(p.id)
           }
         })
       } else {
-        // Fallback matching by participant's program name if program id isn't bound yet
+        // Fallback por nome
         participants.forEach((p) => {
           const legacyProg = programs.find((prog) => prog.id === p.program_id)
           if (legacyProg) {
@@ -209,11 +290,7 @@ export function EstradaDosProgramas({
         .filter((p): p is ParticipantInfo => !!p)
         .sort((a, b) => a.name.localeCompare(b.name))
 
-      // Compute perception progress statistics for this specific program:
-      // Match conversations belonging to this program:
-      // A conversation belongs to this checkpoint if:
-      // 1. It directly has c.program_id === matchedProgramId, OR
-      // 2. The participant belongs to enrolledParticipantIds (and conversation's program_id is empty or matches)
+      // Conversas com índice de percepção do programa
       const validConversations = conversations.filter((c) => {
         const pId = c.participant_id || c.expand?.participant_id?.id
         const hasValidScore =
@@ -227,7 +304,6 @@ export function EstradaDosProgramas({
           return true
         }
 
-        // If c.program_id is not set, associate via participant enrollment
         if (!c.program_id && pId && enrolledParticipantIds.has(pId)) {
           return true
         }
@@ -315,25 +391,37 @@ export function EstradaDosProgramas({
     return { checkpointDataMap: checkpointMap }
   }, [programs, participants, participantPrograms, conversations])
 
-  // Selected checkpoint details for dialog
   const activeData = selectedCheckpoint ? checkpointDataMap.get(selectedCheckpoint.key) : null
 
-  // Coordenadas dos checkpoints posicionados na linha central da estrada sinuosa diagonal:
-  // A estrada nasce em x=80, y=700 (canto inferior esquerdo), serpenteia diagonalmente,
-  // passa pelos 5 checkpoints:
-  // 1. Sing: x = 180, y = 570
-  // 2. Alta Potência: x = 330, y = 450
-  // 3. Riquezas: x = 485, y = 335
-  // 4. Devir: x = 640, y = 225
-  // 5. Maestria: x = 760, y = 130
-  // E CONTINUA além de Maestria, curvando e se estendendo suavemente em direção a x = 865, y = 45 (topo direito com horizonte aberto)
-  const svgCheckpoints = [
-    { key: 'sing', x: 180, y: 570, labelPos: 'top-right' as const },
-    { key: 'alta-potencia', x: 330, y: 450, labelPos: 'bottom-right' as const },
-    { key: 'riquezas', x: 485, y: 335, labelPos: 'top-left' as const },
-    { key: 'devir', x: 640, y: 225, labelPos: 'bottom-right' as const },
-    { key: 'maestria', x: 760, y: 130, labelPos: 'bottom-left' as const },
-  ]
+  // Geometria da estrada serpenteante diagonal
+  // ViewBox: 1400 x 620
+  // Caminho central da estrada (começa fora da borda esquerda em x=-40, sobe diagonalmente com curvas em S,
+  // passa pelos checkpoints e continua fora da borda direita em x=1440)
+  const roadD =
+    'M -40 460 ' +
+    'C 60 460, 100 442, 185 442 ' + // curva suave até CP1 (Sing)
+    'C 280 442, 330 350, 435 350 ' + // curva até CP2 (Alta Potência)
+    'C 540 350, 590 288, 695 288 ' + // curva até CP3 (Riquezas)
+    'C 800 288, 850 220, 955 220 ' + // curva até CP4 (Devir)
+    'C 1060 220, 1100 130, 1195 130 ' + // curva até CP5 (Maestria)
+    'C 1270 130, 1340 90, 1440 80' // extensão além de Maestria, saindo da tela
+
+  const renderIconForCheckpoint = (key: string) => {
+    switch (key) {
+      case 'sing':
+        return <Sparkles className="w-6 h-6" />
+      case 'alta-potencia':
+        return <Zap className="w-6 h-6" />
+      case 'riquezas':
+        return <Gem className="w-6 h-6" />
+      case 'devir':
+        return <Flame className="w-6 h-6" />
+      case 'maestria':
+        return <Award className="w-6 h-6" />
+      default:
+        return <Milestone className="w-6 h-6" />
+    }
+  }
 
   return (
     <>
@@ -346,335 +434,360 @@ export function EstradaDosProgramas({
                 Jornada
               </CardTitle>
               <p className="text-sm text-muted-foreground mt-0.5">
-                Trajetória diagonal dos 5 checkpoints Metanoia. Clique em um programa para conferir
-                os índices de percepção e os participantes inscritos.
+                Estrada serpenteante dos programas Metanoia. Clique em qualquer etapa para abrir os
+                indicadores de percepção e participantes inscritos.
               </p>
             </div>
             <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <span className="font-medium text-stone-700">Sing</span>
+              <span className="font-semibold text-stone-800">Sing</span>
               <span>→</span>
-              <span>Alta Potência</span>
+              <span className="font-semibold text-metanoia-orange-600">Alta Potência</span>
               <span>→</span>
-              <span>Riquezas</span>
+              <span className="font-semibold text-stone-800">Riquezas</span>
               <span>→</span>
-              <span>Devir</span>
+              <span className="font-semibold text-metanoia-orange-600">Devir</span>
               <span>→</span>
-              <span className="font-semibold text-primary">Maestria</span>
+              <span className="font-bold text-primary">Maestria</span>
             </div>
           </div>
         </CardHeader>
 
-        <CardContent className="p-4 sm:p-6">
+        <CardContent className="p-3 sm:p-5">
           {loading ? (
             <div className="h-96 rounded-xl border border-stone-200 bg-stone-50/50 animate-pulse flex items-center justify-center">
               <span className="text-sm text-muted-foreground">Carregando a Jornada...</span>
             </div>
           ) : (
             <>
-              {/* VISÃO DESKTOP / TABLET: Estrada Sinuosa percorrendo a Diagonal com Perspectiva de Profundidade */}
-              <div className="hidden md:block relative w-full rounded-2xl overflow-hidden border border-emerald-900/10 shadow-inner bg-gradient-to-tr from-[#eef6f2] via-[#f7faf8] to-[#fbf7f0]">
-                {/* Iluminação celestial / perspectiva diagonal suave no topo direito */}
+              {/* ============================================================== */}
+              {/* VISÃO DESKTOP / TABLET: Estrada Serpenteante Diagonal Fiel     */}
+              {/* Asfalto escuro (#00352b), faixas brancas duplas,               */}
+              {/* marcadores de pino sobre o asfalto, cartões alternados         */}
+              {/* acima/abaixo com anéis grossos coloridos e ponta triangular    */}
+              {/* ============================================================== */}
+              <div className="hidden md:block relative w-full rounded-2xl overflow-hidden border border-emerald-950/15 shadow-inner bg-gradient-to-tr from-[#f4f8f5] via-[#fafcfb] to-[#f7f9f8]">
+                {/* Iluminação sutil de fundo */}
                 <div className="absolute inset-0 pointer-events-none">
-                  {/* Gradiente celestial no canto superior direito (distante/horizonte além de Maestria) */}
-                  <div className="absolute -top-10 -right-10 w-96 h-96 bg-gradient-to-bl from-amber-200/35 via-metanoia-orange-100/25 to-transparent rounded-full blur-3xl" />
-                  {/* Brilho suave na base inferior esquerda */}
-                  <div className="absolute bottom-0 left-0 w-80 h-80 bg-gradient-to-tr from-metanoia-green-100/30 via-transparent to-transparent rounded-full blur-2xl" />
-                  {/* Ponto de luz de expansão no topo direito (simbolizando o horizonte contínuo após Maestria) */}
-                  <div className="absolute top-4 right-10 flex items-center gap-1.5 text-[11px] font-semibold text-metanoia-orange-600/80 tracking-wider uppercase">
-                    <Sparkles className="w-3.5 h-3.5 text-metanoia-orange-500 animate-pulse" />
-                    <span>Horizonte em expansão</span>
-                  </div>
+                  <div className="absolute -top-16 -right-16 w-96 h-96 bg-gradient-to-bl from-metanoia-orange-100/20 via-transparent to-transparent rounded-full blur-3xl" />
+                  <div className="absolute -bottom-16 -left-16 w-96 h-96 bg-gradient-to-tr from-emerald-100/30 via-transparent to-transparent rounded-full blur-3xl" />
                 </div>
 
-                {/* SVG da Estrada na Diagonal */}
-                <div className="relative w-full max-w-4xl mx-auto py-3">
+                <div className="relative w-full py-4 select-none">
                   <svg
-                    viewBox="0 0 900 680"
-                    className="w-full h-auto drop-shadow-sm select-none"
+                    viewBox="0 0 1400 620"
+                    className="w-full h-auto drop-shadow-sm"
                     style={{ maxHeight: '640px' }}
                   >
                     <defs>
-                      {/* Gradiente enriquecido do Corpo da Estrada:
-                          Verde Metanoia profundo (#004538) com transição rica de luz até verde floresta requintado */}
-                      <linearGradient id="roadBodyDiagonal" x1="10%" y1="90%" x2="90%" y2="10%">
-                        <stop offset="0%" stopColor="#00352b" stopOpacity="1" />
-                        <stop offset="25%" stopColor="#004538" stopOpacity="1" />
-                        <stop offset="55%" stopColor="#0a5344" stopOpacity="0.98" />
-                        <stop offset="85%" stopColor="#176352" stopOpacity="0.95" />
-                        <stop offset="100%" stopColor="#257563" stopOpacity="0.92" />
-                      </linearGradient>
-
-                      {/* Gradiente da Faixa Central: Metanoia Orange (#D76B00) vibrante */}
-                      <linearGradient id="roadStripeDiagonal" x1="10%" y1="90%" x2="90%" y2="10%">
-                        <stop offset="0%" stopColor="#D76B00" stopOpacity="1" />
-                        <stop offset="45%" stopColor="#ea7a0a" stopOpacity="0.98" />
-                        <stop offset="80%" stopColor="#f59e0b" stopOpacity="0.95" />
-                        <stop offset="100%" stopColor="#fbbf24" stopOpacity="0.9" />
-                      </linearGradient>
-
-                      {/* Gradiente para a borda/guia esquerda */}
-                      <linearGradient id="roadBorderLeft" x1="10%" y1="90%" x2="90%" y2="10%">
-                        <stop offset="0%" stopColor="#78bda8" stopOpacity="0.9" />
-                        <stop offset="50%" stopColor="#a3d4c3" stopOpacity="0.85" />
-                        <stop offset="100%" stopColor="#c5e6dc" stopOpacity="0.75" />
-                      </linearGradient>
-
-                      {/* Gradiente para a borda/guia direita */}
-                      <linearGradient id="roadBorderRight" x1="10%" y1="90%" x2="90%" y2="10%">
-                        <stop offset="0%" stopColor="#78bda8" stopOpacity="0.95" />
-                        <stop offset="50%" stopColor="#a3d4c3" stopOpacity="0.9" />
-                        <stop offset="100%" stopColor="#c5e6dc" stopOpacity="0.8" />
-                      </linearGradient>
-
-                      {/* Sombra de profundidade suave e realista para a estrada */}
-                      <filter id="roadShadow" x="-15%" y="-15%" width="130%" height="130%">
-                        <feDropShadow
-                          dx="5"
-                          dy="12"
-                          stdDeviation="14"
-                          floodColor="#001a14"
-                          floodOpacity="0.22"
-                        />
-                      </filter>
-
-                      {/* Brilho sutil para a faixa central */}
-                      <filter id="stripeGlow" x="-20%" y="-20%" width="140%" height="140%">
+                      {/* Sombra da estrada */}
+                      <filter id="roadDropShadow" x="-10%" y="-10%" width="120%" height="130%">
                         <feDropShadow
                           dx="0"
-                          dy="0"
-                          stdDeviation="3"
-                          floodColor="#D76B00"
-                          floodOpacity="0.35"
+                          dy="10"
+                          stdDeviation="12"
+                          floodColor="#001a14"
+                          floodOpacity="0.28"
                         />
                       </filter>
+
+                      {/* Sombra dos cartões */}
+                      <filter id="cardShadow" x="-20%" y="-20%" width="140%" height="140%">
+                        <feDropShadow
+                          dx="0"
+                          dy="6"
+                          stdDeviation="8"
+                          floodColor="#001a14"
+                          floodOpacity="0.12"
+                        />
+                      </filter>
+
+                      {/* Gradiente do asfalto escuro (#002820 -> #00352b) */}
+                      <linearGradient id="asphaltGradient" x1="0%" y1="100%" x2="100%" y2="0%">
+                        <stop offset="0%" stopColor="#002b22" />
+                        <stop offset="50%" stopColor="#00352b" />
+                        <stop offset="100%" stopColor="#004034" />
+                      </linearGradient>
+
+                      {/* Gradiente da faixa central tracejada amarela/laranja */}
+                      <linearGradient id="centerDashGradient" x1="0%" y1="100%" x2="100%" y2="0%">
+                        <stop offset="0%" stopColor="#eab308" />
+                        <stop offset="100%" stopColor="#f59e0b" />
+                      </linearGradient>
                     </defs>
 
-                    {/* Linhas de topografia / relevo estilizadas em perspectiva diagonal */}
+                    {/* Linhas topográficas sutis de fundo */}
                     <path
-                      d="M -30 540 Q 230 610, 520 480 T 930 280"
-                      fill="none"
-                      stroke="#004538"
-                      strokeWidth="1.2"
-                      strokeOpacity="0.07"
-                    />
-                    <path
-                      d="M 50 700 Q 370 510, 620 360 T 950 120"
-                      fill="none"
-                      stroke="#004538"
-                      strokeWidth="1.5"
-                      strokeOpacity="0.06"
-                    />
-                    <path
-                      d="M -40 370 Q 270 330, 550 200 T 930 40"
+                      d="M -50 520 C 300 550, 700 480, 1450 300"
                       fill="none"
                       stroke="#004538"
                       strokeWidth="1"
-                      strokeOpacity="0.07"
+                      strokeOpacity="0.05"
                     />
                     <path
-                      d="M 120 710 Q 420 560, 700 410 T 960 210"
+                      d="M -50 360 C 400 300, 800 240, 1450 140"
                       fill="none"
-                      stroke="#D76B00"
-                      strokeWidth="0.8"
-                      strokeOpacity="0.08"
+                      stroke="#004538"
+                      strokeWidth="1"
+                      strokeOpacity="0.05"
                     />
-
-                    {/* CORPO DA ESTRADA SINUOSA EM DIAGONAL
-                        - Nasce no canto inferior esquerdo (largo: ~160px entre x=20 e x=180)
-                        - Serpenteia diagonalmente passando pelos pontos centrais dos checkpoints:
-                          Sing (180, 570), Alta Potência (330, 450), Riquezas (485, 335), Devir (640, 225), Maestria (760, 130)
-                        - CONTINUA um trecho além de Maestria até x=865, y=45 no topo direito, afunilando harmoniosamente (~36px)
-                        - Retorna pela borda direita fechando o polígono de asfalto */}
                     <path
-                      d="
-                        M 845 36
-                        C 830 55, 785 85, 742 140
-                        C 700 195, 615 190, 598 255
-                        C 580 320, 450 300, 432 375
-                        C 415 450, 285 415, 268 495
-                        C 250 580, 110 545, 20 700
-                        L 190 700
-                        C 255 585, 375 530, 392 445
-                        C 410 360, 540 380, 558 305
-                        C 575 230, 695 245, 725 170
-                        C 755 95, 840 95, 882 52
-                        Z
-                      "
-                      fill="url(#roadBodyDiagonal)"
-                      stroke="#002b23"
-                      strokeWidth="1.5"
-                      filter="url(#roadShadow)"
-                    />
-
-                    {/* Acostamento / Faixa Guia Esquerda da Pista (Borda suave e iluminada) */}
-                    <path
-                      d="
-                        M 845 36
-                        C 830 55, 785 85, 742 140
-                        C 700 195, 615 190, 598 255
-                        C 580 320, 450 300, 432 375
-                        C 415 450, 285 415, 268 495
-                        C 250 580, 110 545, 20 700
-                      "
+                      d="M -50 200 C 350 170, 750 120, 1450 40"
                       fill="none"
-                      stroke="url(#roadBorderLeft)"
-                      strokeWidth="2.5"
-                      strokeLinecap="round"
+                      stroke="#004538"
+                      strokeWidth="1"
+                      strokeOpacity="0.04"
                     />
 
-                    {/* Acostamento / Faixa Guia Direita da Pista (Borda suave e iluminada) */}
-                    <path
-                      d="
-                        M 882 52
-                        C 840 95, 755 95, 725 170
-                        C 695 245, 575 230, 558 305
-                        C 540 380, 410 360, 392 445
-                        C 375 530, 255 585, 190 700
-                      "
-                      fill="none"
-                      stroke="url(#roadBorderRight)"
-                      strokeWidth="3"
-                      strokeLinecap="round"
-                    />
+                    {/* ============================================================== */}
+                    {/* CAMADA 1: A ESTRADA SERPENTEANTE                               */}
+                    {/* 1.1 Sombra / Corpo de Asfalto (Espessura uniforme ~78px)       */}
+                    {/* 1.2 Faixas Brancas das Bordas (stroke duplo contínuo)          */}
+                    {/* 1.3 Faixa Central Tracejada Metanoia                           */}
+                    {/* ============================================================== */}
+                    <g filter="url(#roadDropShadow)">
+                      {/* Asfalto preto/verde muito escuro (#00352b) com espessura uniforme */}
+                      <path
+                        d={roadD}
+                        fill="none"
+                        stroke="url(#asphaltGradient)"
+                        strokeWidth="78"
+                        strokeLinecap="butt"
+                        strokeLinejoin="round"
+                      />
 
-                    {/* FAIXA CENTRAL TRACEJADA METANOIA ORANGE (#D76B00)
-                        Percorre o centro geométrico da estrada:
-                        - Início na base: (105, 700)
-                        - Checkpoint 1 (Sing): (180, 570)
-                        - Checkpoint 2 (Alta Potência): (330, 450)
-                        - Checkpoint 3 (Riquezas): (485, 335)
-                        - Checkpoint 4 (Devir): (640, 225)
-                        - Checkpoint 5 (Maestria): (760, 130)
-                        - EXTENSÃO ALÉM DE MAESTRIA: continua até (865, 45) no canto superior direito */}
-                    <path
-                      d="
-                        M 105 700
-                        C 150 620, 160 595, 180 570
-                        C 220 520, 310 495, 330 450
-                        C 350 405, 465 375, 485 335
-                        C 505 295, 620 270, 640 225
-                        C 660 180, 740 160, 760 130
-                        C 780 100, 835 65, 865 45
-                      "
-                      fill="none"
-                      stroke="url(#roadStripeDiagonal)"
-                      strokeWidth="4"
-                      strokeDasharray="14 14"
-                      strokeLinecap="round"
-                      filter="url(#stripeGlow)"
-                    />
-                  </svg>
+                      {/* Bordas externas brancas / faixa dupla (como na referência) */}
+                      {/* Borda superior / esquerda da pista */}
+                      <path
+                        d={roadD}
+                        fill="none"
+                        stroke="#ffffff"
+                        strokeWidth="3.5"
+                        strokeOpacity="0.9"
+                        strokeLinecap="butt"
+                        strokeLinejoin="round"
+                        transform="translate(0, -36)"
+                      />
+                      {/* Borda inferior / direita da pista */}
+                      <path
+                        d={roadD}
+                        fill="none"
+                        stroke="#ffffff"
+                        strokeWidth="3.5"
+                        strokeOpacity="0.9"
+                        strokeLinecap="butt"
+                        strokeLinejoin="round"
+                        transform="translate(0, 36)"
+                      />
 
-                  {/* CHECKPOINTS INTERATIVOS SOBREPOSTOS NA DIAGONAL */}
-                  {svgCheckpoints.map((pt) => {
-                    const data = checkpointDataMap.get(pt.key)
-                    if (!data) return null
-                    const { checkpoint, participantsList, avgScore } = data
-                    const isSelected = selectedCheckpoint?.key === checkpoint.key
+                      {/* Faixa central tracejada branca/dourada suave */}
+                      <path
+                        d={roadD}
+                        fill="none"
+                        stroke="#ffffff"
+                        strokeWidth="2.5"
+                        strokeDasharray="14 14"
+                        strokeOpacity="0.75"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      />
+                    </g>
 
-                    // Converter coordenadas SVG (900x680) em porcentagem CSS
-                    const leftPct = (pt.x / 900) * 100
-                    const topPct = (pt.y / 680) * 100
+                    {/* ============================================================== */}
+                    {/* CAMADA 2: CONECTORES TRIANGULARES (PONTAS) DOS CARTÕES         */}
+                    {/* Ligam a base do anel/cartão diretamente ao marcador da pista   */}
+                    {/* ============================================================== */}
+                    {CHECKPOINTS_CONFIG.map((cp) => {
+                      const isAbove = cp.side === 'above'
+                      // Coordenada do pino na pista: (cp.pt.x, cp.pt.y)
+                      // O conector triangular desce ou sobe a partir do cartão
+                      // Para 'above': a ponta vai em direção a (cp.pt.x, cp.pt.y - 12)
+                      // Para 'below': a ponta vai em direção a (cp.pt.x, cp.pt.y + 12)
+                      const targetY = isAbove ? cp.pt.y - 10 : cp.pt.y + 10
+                      const originY = isAbove ? cp.pt.cardY + 84 : cp.pt.cardY - 84
+                      const halfW = 16
 
-                    return (
-                      <div
-                        key={checkpoint.key}
-                        className="absolute -translate-x-1/2 -translate-y-1/2 transition-all duration-300 z-10"
-                        style={{
-                          left: `${leftPct}%`,
-                          top: `${topPct}%`,
-                        }}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => setSelectedCheckpoint(checkpoint)}
-                          aria-haspopup="dialog"
-                          aria-label={`Checkpoint ${checkpoint.displayName}: ${participantsList.length} participantes inscritos`}
-                          className={`group relative flex items-center gap-2.5 p-1 sm:p-1.5 rounded-2xl transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-metanoia-orange-500 cursor-pointer ${
-                            isSelected
-                              ? 'scale-105 ring-2 ring-metanoia-orange-500 shadow-xl'
-                              : 'hover:scale-105'
-                          }`}
+                      const triPath = `M ${cp.pt.cardX - halfW} ${originY} L ${cp.pt.cardX + halfW} ${originY} L ${cp.pt.cardX} ${targetY} Z`
+
+                      return (
+                        <g key={`pin-triangle-${cp.key}`} className="transition-all">
+                          {/* Sombra sutil da ponta */}
+                          <path d={triPath} fill={cp.color.primary} opacity="0.95" />
+                        </g>
+                      )
+                    })}
+
+                    {/* ============================================================== */}
+                    {/* CAMADA 3: MARCADORES CIRCULARES SOBRE O ASFALTO                */}
+                    {/* Círculo com ponto interno (estilo pino como na referência)     */}
+                    {/* ============================================================== */}
+                    {CHECKPOINTS_CONFIG.map((cp) => {
+                      const isSelected = selectedCheckpoint?.key === cp.key
+                      return (
+                        <g
+                          key={`road-pin-${cp.key}`}
+                          className="cursor-pointer group"
+                          onClick={() => setSelectedCheckpoint(cp)}
                         >
-                          {/* Pin / Marcador Circular com estilo Metanoia */}
-                          <div className="relative flex items-center justify-center">
-                            {/* Halo animado */}
-                            <span
-                              className={`absolute -inset-1.5 rounded-full blur-xs opacity-75 group-hover:opacity-100 transition-opacity ${
-                                checkpoint.key === 'alta-potencia' || checkpoint.key === 'maestria'
-                                  ? 'bg-metanoia-green-400/50'
-                                  : 'bg-metanoia-orange-400/50'
-                              }`}
-                            />
-                            {/* Botão circular */}
-                            <div
-                              className="relative w-12 h-12 sm:w-13 sm:h-13 rounded-full flex flex-col items-center justify-center text-white shadow-lg border-2 border-white transition-transform group-hover:rotate-6"
-                              style={{
-                                background:
-                                  checkpoint.key === 'alta-potencia'
-                                    ? 'linear-gradient(135deg, #004538 0%, #1b6656 100%)'
-                                    : checkpoint.key === 'riquezas'
-                                      ? 'linear-gradient(135deg, #D76B00 0%, #ea8925 100%)'
-                                      : checkpoint.key === 'sing'
-                                        ? 'linear-gradient(135deg, #5b21b6 0%, #7c3aed 100%)'
-                                        : checkpoint.key === 'devir'
-                                          ? 'linear-gradient(135deg, #b45309 0%, #d97706 100%)'
-                                          : 'linear-gradient(135deg, #047857 0%, #059669 100%)',
-                              }}
-                            >
-                              <span className="text-[10px] font-bold uppercase tracking-wider opacity-90">
-                                #{checkpoint.level}
-                              </span>
-                              <MapPin className="w-4 h-4 sm:w-4.5 sm:h-4.5 -mt-0.5" />
-                            </div>
+                          {/* Halo de hover/seleção */}
+                          <circle
+                            cx={cp.pt.x}
+                            cy={cp.pt.y}
+                            r={isSelected ? 20 : 16}
+                            fill={cp.color.primary}
+                            opacity={isSelected ? 0.35 : 0.15}
+                            className="transition-all group-hover:opacity-40"
+                          />
+                          {/* Anel externo branco grosso */}
+                          <circle
+                            cx={cp.pt.x}
+                            cy={cp.pt.y}
+                            r="11"
+                            fill="#002820"
+                            stroke="#ffffff"
+                            strokeWidth="3"
+                            className="drop-shadow-xs transition-transform group-hover:scale-110"
+                          />
+                          {/* Ponto interno colorido (como na referência: círculo com ponto interno) */}
+                          <circle
+                            cx={cp.pt.x}
+                            cy={cp.pt.y}
+                            r="4.5"
+                            fill={cp.color.primary}
+                            className="transition-transform group-hover:scale-125"
+                          />
+                        </g>
+                      )
+                    })}
 
-                            {/* Badge flutuante com a contagem de inscritos */}
-                            <span
-                              className="absolute -top-1 -right-1 px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-white text-stone-900 shadow-md border border-stone-200"
-                              title={`${participantsList.length} participantes`}
-                            >
-                              {participantsList.length}
-                            </span>
-                          </div>
+                    {/* ============================================================== */}
+                    {/* CAMADA 4: CARTÕES GRANDES ALTERNADOS (ACIMA E ABAIXO)          */}
+                    {/* Com Anel Grosso Colorido, Ícone, Nome e Contagem               */}
+                    {/* ============================================================== */}
+                    {CHECKPOINTS_CONFIG.map((cp) => {
+                      const data = checkpointDataMap.get(cp.key)
+                      const count = data?.participantsList.length || 0
+                      const avg = data?.avgScore
+                      const isSelected = selectedCheckpoint?.key === cp.key
+                      const isAbove = cp.side === 'above'
 
-                          {/* Card de Nome / Informações anexado ao Checkpoint */}
-                          <div
-                            className={`hidden lg:flex flex-col text-left px-3 py-1.5 rounded-xl bg-white/95 backdrop-blur-md shadow-md border border-stone-200/90 group-hover:border-primary/50 group-hover:shadow-lg transition-all min-w-[160px] ${
-                              pt.labelPos === 'top-left' || pt.labelPos === 'bottom-left'
-                                ? 'order-first text-right items-end'
-                                : 'items-start'
+                      // Centro do anel: (cp.pt.cardX, cp.pt.cardY)
+                      // Raio do anel: 54px (diâmetro ~108px)
+                      // O texto do título fica acima do anel (se side='above') ou abaixo (se side='below')
+                      const ringR = 48
+                      const ringStroke = 12
+
+                      return (
+                        <g
+                          key={`card-group-${cp.key}`}
+                          className="cursor-pointer group transition-all duration-200"
+                          onClick={() => setSelectedCheckpoint(cp)}
+                          filter="url(#cardShadow)"
+                        >
+                          {/* Título textual estilo Referência: "Title 01", "You can customize..." */}
+                          {/* Posicionado ACIMA do anel quando side=above, ou ABAIXO quando side=below */}
+                          <g>
+                            <text
+                              x={cp.pt.cardX}
+                              y={isAbove ? cp.pt.cardY - 76 : cp.pt.cardY + 84}
+                              textAnchor="middle"
+                              className="font-serif font-bold text-[15px] fill-stone-900 transition-colors group-hover:fill-primary"
+                              style={{ fontFamily: 'Georgia, serif' }}
+                            >
+                              {cp.displayName}
+                            </text>
+                            <text
+                              x={cp.pt.cardX}
+                              y={isAbove ? cp.pt.cardY - 58 : cp.pt.cardY + 102}
+                              textAnchor="middle"
+                              className="text-[11px] font-medium fill-stone-500"
+                            >
+                              {count} {count === 1 ? 'participante' : 'participantes'}
+                              {avg !== null ? ` • ${avg.toFixed(1)}/10` : ''}
+                            </text>
+                          </g>
+
+                          {/* ANEL GROSSO COLORIDO (Estilo da referência, adaptado às cores Metanoia) */}
+                          {/* Fundo do círculo claro */}
+                          <circle
+                            cx={cp.pt.cardX}
+                            cy={cp.pt.cardY}
+                            r={ringR}
+                            fill="#ffffff"
+                            className="transition-transform duration-200 group-hover:scale-105"
+                          />
+                          {/* Fundo interno suave com cor da etapa */}
+                          <circle
+                            cx={cp.pt.cardX}
+                            cy={cp.pt.cardY}
+                            r={ringR - ringStroke / 2}
+                            fill={cp.color.lightBg}
+                          />
+                          {/* Anel grosso colorido */}
+                          <circle
+                            cx={cp.pt.cardX}
+                            cy={cp.pt.cardY}
+                            r={ringR - ringStroke / 2}
+                            fill="none"
+                            stroke={cp.color.primary}
+                            strokeWidth={ringStroke}
+                            className={`transition-all duration-200 ${
+                              isSelected ? 'stroke-[15]' : 'group-hover:stroke-[14]'
                             }`}
+                          />
+                          {/* Borda fina externa para acabamento de alta fidelidade */}
+                          <circle
+                            cx={cp.pt.cardX}
+                            cy={cp.pt.cardY}
+                            r={ringR}
+                            fill="none"
+                            stroke="#ffffff"
+                            strokeWidth="2"
+                          />
+
+                          {/* Ícone no centro do anel */}
+                          <foreignObject
+                            x={cp.pt.cardX - 24}
+                            y={cp.pt.cardY - 24}
+                            width="48"
+                            height="48"
+                            className="pointer-events-none"
                           >
-                            <span className="text-[10px] uppercase font-bold tracking-wider text-metanoia-orange-500">
-                              Etapa {checkpoint.level}
-                            </span>
-                            <span className="text-sm font-bold text-stone-900 group-hover:text-primary leading-tight">
-                              {checkpoint.displayName}
-                            </span>
-                            <div className="flex items-center gap-1.5 text-[11px] text-stone-500 mt-0.5">
-                              <Users className="w-3 h-3 text-stone-400" />
-                              <span>
-                                {participantsList.length}{' '}
-                                {participantsList.length === 1 ? 'inscrito' : 'inscritos'}
-                              </span>
-                              {avgScore !== null && (
-                                <>
-                                  <span>•</span>
-                                  <span className="font-semibold text-metanoia-green-600">
-                                    {avgScore.toFixed(1)}/10
-                                  </span>
-                                </>
-                              )}
+                            <div
+                              className="w-full h-full flex items-center justify-center transition-transform group-hover:scale-110"
+                              style={{ color: cp.color.primary }}
+                            >
+                              {renderIconForCheckpoint(cp.key)}
                             </div>
-                          </div>
-                        </button>
-                      </div>
-                    )
-                  })}
+                          </foreignObject>
+
+                          {/* Badge numérica #1, #2... no topo do anel */}
+                          <circle
+                            cx={cp.pt.cardX + 34}
+                            cy={cp.pt.cardY - 34}
+                            r="12"
+                            fill="#ffffff"
+                            stroke={cp.color.primary}
+                            strokeWidth="2"
+                          />
+                          <text
+                            x={cp.pt.cardX + 34}
+                            y={cp.pt.cardY - 30}
+                            textAnchor="middle"
+                            className="text-[10px] font-bold fill-stone-900"
+                            style={{ fontFamily: 'system-ui, sans-serif' }}
+                          >
+                            {cp.level}
+                          </text>
+                        </g>
+                      )
+                    })}
+                  </svg>
                 </div>
               </div>
 
-              {/* VISÃO MOBILE / TELAS PEQUENAS: Lista Vertical Interativa em Sequência */}
+              {/* ============================================================== */}
+              {/* VISÃO MOBILE / TELAS PEQUENAS: Lista Vertical Interativa       */}
+              {/* ============================================================== */}
               <div className="block md:hidden space-y-3">
                 <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground px-1 mb-1 flex items-center justify-between">
                   <span>Sequência da Jornada (5 Checkpoints)</span>
@@ -696,23 +809,14 @@ export function EstradaDosProgramas({
                       className="w-full text-left p-3.5 rounded-xl border border-stone-200 bg-white hover:border-primary/50 hover:bg-stone-50/50 shadow-2xs transition-all flex items-center justify-between gap-3 focus:outline-none focus:ring-2 focus:ring-primary"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        {/* Indicador do Nível */}
+                        {/* Anel indicador com o nível */}
                         <div
-                          className="w-10 h-10 rounded-xl flex items-center justify-center font-bold text-white text-sm shrink-0 shadow-2xs"
+                          className="w-11 h-11 rounded-full flex items-center justify-center font-bold text-white text-sm shrink-0 shadow-sm border-2 border-white"
                           style={{
-                            background:
-                              cp.key === 'alta-potencia'
-                                ? '#004538'
-                                : cp.key === 'riquezas'
-                                  ? '#D76B00'
-                                  : cp.key === 'sing'
-                                    ? '#6b21a8'
-                                    : cp.key === 'devir'
-                                      ? '#b45309'
-                                      : '#047857',
+                            background: cp.color.primary,
                           }}
                         >
-                          #{cp.level}
+                          {cp.level}
                         </div>
 
                         <div className="min-w-0">
@@ -751,7 +855,10 @@ export function EstradaDosProgramas({
         </CardContent>
       </Card>
 
-      {/* POPUP / DIALOG DO CHECKPOINT SELECIONADO (Com Índice de Percepção do Programa e Participantes) */}
+      {/* ============================================================== */}
+      {/* POPUP / DIALOG DO CHECKPOINT SELECIONADO                       */}
+      {/* Com Índice de Percepção do Programa e Participantes Inscritos  */}
+      {/* ============================================================== */}
       <Dialog
         open={!!selectedCheckpoint}
         onOpenChange={(open) => {
@@ -762,7 +869,16 @@ export function EstradaDosProgramas({
           {activeData && (
             <>
               {/* Header com estilo Metanoia e Nome do Programa */}
-              <DialogHeader className="p-5 sm:p-6 pb-4 bg-gradient-to-r from-[#004538] to-[#12584a] text-white">
+              <DialogHeader
+                className="p-5 sm:p-6 pb-4 text-white"
+                style={{
+                  background:
+                    activeData.checkpoint.key === 'alta-potencia' ||
+                    activeData.checkpoint.key === 'devir'
+                      ? 'linear-gradient(135deg, #004538 0%, #D76B00 100%)'
+                      : 'linear-gradient(135deg, #004538 0%, #12584a 100%)',
+                }}
+              >
                 <div className="flex items-center justify-between gap-3 pr-6">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
@@ -790,7 +906,7 @@ export function EstradaDosProgramas({
               </DialogHeader>
 
               <div className="p-5 sm:p-6 space-y-6 overflow-y-auto flex-1">
-                {/* SEÇÃO 1: ÍNDICE DE PERCEPÇÃO DE PROGRESSO DO PROGRAMA (Transferido da base da página inicial) */}
+                {/* SEÇÃO 1: ÍNDICE DE PERCEPÇÃO DE PROGRESSO DO PROGRAMA */}
                 <div className="rounded-2xl border border-stone-200 bg-white p-4 sm:p-5 shadow-xs">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 mb-4 border-b border-stone-100">
                     <div>
