@@ -17,6 +17,7 @@ export interface ContentRecord {
   program_id?: string
   stage?: string
   is_featured?: boolean
+  is_available?: boolean
   recommendation_reason?: string
   created?: string
   updated?: string

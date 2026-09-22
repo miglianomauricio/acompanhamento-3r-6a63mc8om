@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState, useMemo, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ContentCategory,
@@ -10,13 +10,14 @@ import {
   updateContent,
 } from '@/services/contents'
 import { getPrograms } from '@/services/programs'
-import { useAuth } from '@/hooks/use-auth'
+import pb from '@/lib/pocketbase/client'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
+import { Switch } from '@/components/ui/switch'
 import {
   Select,
   SelectContent,
@@ -44,7 +45,6 @@ import {
 } from '@/components/ui/alert-dialog'
 import {
   Plus,
-  Search,
   BookOpen,
   Headphones,
   Mic,
@@ -56,24 +56,81 @@ import {
   Sparkles,
   Loader2,
   Upload,
+  CheckCircle2,
+  XCircle,
+  MousePointerClick,
+  Layers,
+  Library,
+  Search,
+  Check,
 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { ProgramName } from '@/components/ProgramName'
 
-const CATEGORY_ICONS: Record<ContentCategory, any> = {
-  livrete: BookOpen,
-  audiobook: Headphones,
-  podcast: Mic,
-  video: Video,
-  filme: Film,
+// 1. Formatos solicitados exatamente pelo usuário
+export type CanonicalFormat = 'podcast' | 'livrete' | 'audiobook' | 'filme' | 'video'
+
+export const FORMAT_CONFIG: Record<
+  CanonicalFormat,
+  { label: string; icon: any; categoryKey: ContentCategory }
+> = {
+  podcast: { label: 'Podcast', icon: Mic, categoryKey: 'podcast' },
+  livrete: { label: 'Livrete', icon: BookOpen, categoryKey: 'livrete' },
+  audiobook: { label: 'Áudiobook', icon: Headphones, categoryKey: 'audiobook' },
+  filme: { label: 'Filme', icon: Film, categoryKey: 'filme' },
+  video: { label: 'Vídeo', icon: Video, categoryKey: 'video' },
 }
 
-const CATEGORY_LABELS: Record<ContentCategory, string> = {
-  livrete: 'Livrete',
-  audiobook: 'Audiobook',
-  podcast: 'Podcast',
-  video: 'Vídeo',
-  filme: 'Filme',
+export const FORMAT_OPTIONS: CanonicalFormat[] = [
+  'podcast',
+  'livrete',
+  'audiobook',
+  'filme',
+  'video',
+]
+
+// 2. Campos solicitados exatamente pelo usuário
+export type CanonicalField = 'Filosofia' | 'Estratégia' | 'Metodologia' | 'Emblemáticos'
+
+export const FIELD_OPTIONS: CanonicalField[] = [
+  'Filosofia',
+  'Estratégia',
+  'Metodologia',
+  'Emblemáticos',
+]
+
+// 3. Títulos esperados por campo conforme especificação estrita do usuário
+export const CANONICAL_CATALOG_SPEC: Record<CanonicalField, string[]> = {
+  Filosofia: [
+    'Propósito',
+    'Nobreza',
+    'Habitat',
+    'Gestão Humanizada',
+    'Equipe de alto desempenho',
+    'Clarear',
+    'A Economia ao Natural',
+    'A arte de fazer perguntas',
+  ],
+  Estratégia: [
+    'Balanço de riquezas',
+    'Trama do negócio',
+    'Trama Intenções',
+    'Trama Foco',
+    'Trama Diferenciais',
+    'Trama Competências',
+    'Lucro',
+  ],
+  Metodologia: [
+    'Conversa de valor',
+    'Metaprojeto',
+    'Operação curiosidade',
+    'Metaprocesso',
+    'Planta de serviço',
+    'Roda do aprendizado',
+    "Princípio da linha d'água",
+    'Ilha de competências',
+  ],
+  Emblemáticos: ['Olhar Consciente', 'Olhar Apreciativo', 'Olhar Empático'],
 }
 
 const STAGES = [
@@ -89,13 +146,19 @@ const STAGES = [
 ]
 
 export default function ContentsAdmin() {
-  const { user } = useAuth()
   const { toast } = useToast()
   const [contents, setContents] = useState<ContentRecord[]>([])
   const [programs, setPrograms] = useState<any[]>([])
+  const [clickStats, setClickStats] = useState<Record<string, number>>({})
   const [loading, setLoading] = useState(true)
-  const [search, setSearch] = useState('')
-  const [selectedCategory, setSelectedCategory] = useState<string>('todos')
+
+  // Cascata de 3 níveis
+  const [droplist1Format, setDroplist1Format] = useState<CanonicalFormat>('livrete')
+  const [droplist2Field, setDroplist2Field] = useState<CanonicalField>('Metodologia')
+  const [droplist3ContentId, setDroplist3ContentId] = useState<string>('todos')
+
+  // Busca rápida opcional no acervo geral
+  const [searchQuery, setSearchQuery] = useState('')
 
   // Dialog State
   const [isDialogOpen, setIsDialogOpen] = useState(false)
@@ -107,15 +170,16 @@ export default function ContentsAdmin() {
   // Form Fields
   const [title, setTitle] = useState('')
   const [category, setCategory] = useState<ContentCategory>('livrete')
+  const [theme, setTheme] = useState<string>('Metodologia')
   const [description, setDescription] = useState('')
   const [coverUrl, setCoverUrl] = useState('')
   const [linkUrl, setLinkUrl] = useState('')
   const [duration, setDuration] = useState('')
-  const [theme, setTheme] = useState('')
   const [whyWatch, setWhyWatch] = useState('')
   const [programId, setProgramId] = useState('')
   const [stage, setStage] = useState('todos')
   const [isFeatured, setIsFeatured] = useState(false)
+  const [isAvailable, setIsAvailable] = useState(true)
   const [recommendationReason, setRecommendationReason] = useState('')
   const [coverFile, setCoverFile] = useState<File | null>(null)
   const [coverPreview, setCoverPreview] = useState<string | null>(null)
@@ -124,12 +188,29 @@ export default function ContentsAdmin() {
   const loadData = async () => {
     setLoading(true)
     try {
-      const [contentsData, progsData] = await Promise.all([getContents(), getPrograms()])
+      const [contentsData, progsData] = await Promise.all([getContents('', 'title'), getPrograms()])
+
+      // Carregar cliques registrados em content_access
+      let accesses: any[] = []
+      try {
+        accesses = await pb.collection('content_access').getFullList({ fields: 'id,content_id' })
+      } catch (e) {
+        console.warn('Erro ao carregar métricas de acesso:', e)
+      }
+
+      const stats: Record<string, number> = {}
+      accesses.forEach((acc) => {
+        if (acc.content_id) {
+          stats[acc.content_id] = (stats[acc.content_id] || 0) + 1
+        }
+      })
+
       setContents(contentsData)
       setPrograms(progsData)
+      setClickStats(stats)
     } catch (err) {
       console.error(err)
-      toast({ description: 'Erro ao carregar conteúdos.', variant: 'destructive' })
+      toast({ description: 'Erro ao carregar biblioteca de conteúdos.', variant: 'destructive' })
     } finally {
       setLoading(false)
     }
@@ -139,38 +220,133 @@ export default function ContentsAdmin() {
     loadData()
   }, [])
 
+  // Quando mudar o formato ou campo, resetar o droplist 3 para 'todos'
+  const handleFormatChange = (fmt: CanonicalFormat) => {
+    setDroplist1Format(fmt)
+    setDroplist3ContentId('todos')
+  }
+
+  const handleFieldChange = (fld: CanonicalField) => {
+    setDroplist2Field(fld)
+    setDroplist3ContentId('todos')
+  }
+
+  // Conteúdos candidatos para o droplist 3: filtrados pelo formato e campo selecionados
+  const matchingContentsForCascade = useMemo(() => {
+    const targetFmt = droplist1Format
+    const targetFld = droplist2Field
+
+    return contents.filter((c) => {
+      const matchCategory = c.category === targetFmt
+      const cTheme = (c.theme || '').trim()
+      // Normalização amigável de Metodologia/Método e Emblemáticos/Emblemático
+      const matchField =
+        cTheme.toLowerCase() === targetFld.toLowerCase() ||
+        (targetFld === 'Metodologia' && cTheme.toLowerCase() === 'método') ||
+        (targetFld === 'Emblemáticos' && cTheme.toLowerCase() === 'emblemático')
+
+      return matchCategory && matchField
+    })
+  }, [contents, droplist1Format, droplist2Field])
+
+  // Lista final exibida no painel
+  const displayedContents = useMemo(() => {
+    let list = matchingContentsForCascade
+
+    // Se droplist 3 tiver selecionado um conteúdo específico
+    if (droplist3ContentId && droplist3ContentId !== 'todos') {
+      list = list.filter((c) => c.id === droplist3ContentId)
+    }
+
+    // Se houver busca por texto
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase().trim()
+      list = list.filter(
+        (c) =>
+          c.title.toLowerCase().includes(q) ||
+          (c.description && c.description.toLowerCase().includes(q)) ||
+          (c.duration && c.duration.toLowerCase().includes(q)),
+      )
+    }
+
+    return list
+  }, [matchingContentsForCascade, droplist3ContentId, searchQuery])
+
+  // Contagem de títulos canônicos já cadastrados para a combinação atual
+  const canonicalChecklist = useMemo(() => {
+    const expectedTitles = CANONICAL_CATALOG_SPEC[droplist2Field] || []
+    return expectedTitles.map((canonicalTitle) => {
+      const found = matchingContentsForCascade.find((c) => {
+        const t1 = c.title.trim().toLowerCase()
+        const t2 = canonicalTitle.trim().toLowerCase()
+        return t1 === t2 || t1.includes(t2) || t2.includes(t1)
+      })
+      return {
+        title: canonicalTitle,
+        item: found || null,
+        isAvailable: found ? (found.is_available ?? true) : false,
+        clicks: found ? clickStats[found.id] || 0 : 0,
+      }
+    })
+  }, [droplist2Field, matchingContentsForCascade, clickStats])
+
+  // Alternar disponibilidade rápida (checagem)
+  const handleToggleAvailability = async (content: ContentRecord, currentVal: boolean) => {
+    const newVal = !currentVal
+    try {
+      // Atualização otimista
+      setContents((prev) =>
+        prev.map((c) => (c.id === content.id ? { ...c, is_available: newVal } : c)),
+      )
+      await updateContent(content.id, { is_available: newVal })
+      toast({
+        description: newVal
+          ? `"${content.title}" marcado como DISPONÍVEL na biblioteca.`
+          : `"${content.title}" marcado como INDISPONÍVEL.`,
+      })
+    } catch (err) {
+      console.error(err)
+      toast({ description: 'Erro ao atualizar disponibilidade.', variant: 'destructive' })
+      loadData()
+    }
+  }
+
+  // Abertura do modal de criação
   const handleOpenCreate = () => {
     setEditingContent(null)
     setTitle('')
-    setCategory('livrete')
+    setCategory(droplist1Format)
+    setTheme(droplist2Field)
     setDescription('')
     setCoverUrl('')
     setLinkUrl('')
     setDuration('')
-    setTheme('')
     setWhyWatch('')
     setProgramId('')
     setStage('todos')
     setIsFeatured(false)
+    setIsAvailable(true)
     setRecommendationReason('')
     setCoverFile(null)
     setCoverPreview(null)
     setIsDialogOpen(true)
   }
 
+  // Abertura do modal de edição
   const handleOpenEdit = (content: ContentRecord) => {
     setEditingContent(content)
     setTitle(content.title || '')
     setCategory(content.category || 'livrete')
+    setTheme(content.theme || droplist2Field)
     setDescription(content.description || '')
     setCoverUrl(content.cover_url || '')
     setLinkUrl(content.link_url || '')
     setDuration(content.duration || '')
-    setTheme(content.theme || '')
     setWhyWatch(content.why_watch || '')
     setProgramId(content.program_id || '')
     setStage(content.stage || 'todos')
     setIsFeatured(!!content.is_featured)
+    setIsAvailable(content.is_available ?? true)
     setRecommendationReason(content.recommendation_reason || '')
     setCoverFile(null)
     setCoverPreview(getContentCoverUrl(content))
@@ -197,15 +373,16 @@ export default function ContentsAdmin() {
       const fd = new FormData()
       fd.append('title', title.trim())
       fd.append('category', category)
+      fd.append('theme', theme)
       fd.append('description', description)
       fd.append('cover_url', coverUrl)
       fd.append('link_url', linkUrl)
       fd.append('duration', duration)
-      fd.append('theme', theme)
       fd.append('why_watch', whyWatch)
       fd.append('program_id', programId)
       fd.append('stage', stage)
       fd.append('is_featured', String(isFeatured))
+      fd.append('is_available', String(isAvailable))
       fd.append('recommendation_reason', recommendationReason)
 
       if (coverFile) {
@@ -214,10 +391,10 @@ export default function ContentsAdmin() {
 
       if (editingContent) {
         await updateContent(editingContent.id, fd)
-        toast({ description: 'Conteúdo atualizado com sucesso.' })
+        toast({ description: 'Conteúdo atualizado com sucesso na biblioteca.' })
       } else {
         await createContent(fd)
-        toast({ description: 'Conteúdo criado com sucesso.' })
+        toast({ description: 'Novo conteúdo cadastrado na biblioteca.' })
       }
 
       setIsDialogOpen(false)
@@ -246,326 +423,598 @@ export default function ContentsAdmin() {
     }
   }
 
-  const filteredContents = contents.filter((c) => {
-    const matchesSearch =
-      c.title.toLowerCase().includes(search.toLowerCase()) ||
-      (c.description && c.description.toLowerCase().includes(search.toLowerCase())) ||
-      (c.theme && c.theme.toLowerCase().includes(search.toLowerCase()))
-    const matchesCategory = selectedCategory === 'todos' || c.category === selectedCategory
-    return matchesSearch && matchesCategory
-  })
+  const CurrentIcon = FORMAT_CONFIG[droplist1Format].icon
+
+  // Métricas do formato/campo selecionado
+  const totalInSelection = matchingContentsForCascade.length
+  const availableCount = matchingContentsForCascade.filter((c) => c.is_available ?? true).length
+  const totalClicksInSelection = matchingContentsForCascade.reduce(
+    (acc, c) => acc + (clickStats[c.id] || 0),
+    0,
+  )
 
   return (
-    <div className="max-w-6xl mx-auto space-y-6 pb-16">
-      {/* Header */}
+    <div className="max-w-6xl mx-auto space-y-6 pb-20">
+      {/* Cabeçalho da Gestão de Conteúdos */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-serif font-bold text-gray-900">
-            Gerenciador de Conteúdos
-          </h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
-            Gerencie o acervo da seção <strong>"Para Aprofundar"</strong> para os participantes dos
-            programas Metanoia.
+          <div className="flex items-center gap-2">
+            <h1 className="text-2xl sm:text-3xl font-serif font-bold text-gray-900">
+              Para aprofundar
+            </h1>
+            <Badge
+              variant="outline"
+              className="text-xs bg-primary/10 text-primary border-primary/20"
+            >
+              Gestão da Biblioteca
+            </Badge>
+          </div>
+          <p className="text-sm text-muted-foreground mt-1 max-w-2xl">
+            Alimentação da biblioteca de conteúdos e checagens pelos educadores e administradores.
+            Navegue pelos 3 níveis de seleção para gerenciar o acervo oficial da Metanoia.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
-          <Button variant="outline" asChild>
+        <div className="flex items-center gap-2.5">
+          <Button variant="outline" asChild size="sm">
             <Link to="/jornada/aprofundar" target="_blank" className="flex items-center gap-1.5">
-              <ExternalLink className="w-4 h-4" /> Ver Visão do Participante
+              <ExternalLink className="w-3.5 h-3.5" /> Ver visão do cliente
             </Link>
           </Button>
-          <Button onClick={handleOpenCreate} className="bg-primary hover:bg-primary/90">
-            <Plus className="w-4 h-4 mr-2" /> Novo Conteúdo
+          <Button onClick={handleOpenCreate} className="bg-primary hover:bg-primary/90" size="sm">
+            <Plus className="w-4 h-4 mr-1.5" /> Novo Conteúdo
           </Button>
         </div>
       </div>
 
-      {/* Filters Bar */}
-      <Card>
-        <CardContent className="p-4 flex flex-col md:flex-row gap-4 items-center justify-between">
-          <div className="relative w-full md:w-80">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Buscar por título, tema ou descrição..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-9"
-            />
+      {/* SELETOR EM CASCATA DE 3 NÍVEIS (DROPLISTS) */}
+      <Card className="border-stone-200 bg-white shadow-xs">
+        <CardHeader className="pb-3 border-b bg-stone-50/70">
+          <div className="flex items-center gap-2">
+            <div className="p-1.5 rounded-md bg-primary text-white">
+              <Library className="w-4 h-4" />
+            </div>
+            <div>
+              <CardTitle className="text-base font-semibold text-stone-900">
+                Seletor da Biblioteca em Cascata
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Selecione o formato, o campo e o conteúdo desejado para checar ou editar.
+              </CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+
+        <CardContent className="p-5 space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {/* Droplist 1: Formato */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-stone-800 flex items-center gap-1.5">
+                <span className="flex items-center justify-center w-4 h-4 rounded-full bg-primary text-white text-[10px] font-bold">
+                  1
+                </span>
+                Droplist 1: Formato
+              </Label>
+              <Select
+                value={droplist1Format}
+                onValueChange={(val: CanonicalFormat) => handleFormatChange(val)}
+              >
+                <SelectTrigger className="w-full bg-white text-xs sm:text-sm h-10 border-stone-300">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {FORMAT_OPTIONS.map((fmt) => {
+                    const cfg = FORMAT_CONFIG[fmt]
+                    const Icon = cfg.icon
+                    const count = contents.filter((c) => c.category === fmt).length
+                    return (
+                      <SelectItem key={fmt} value={fmt} className="text-xs sm:text-sm">
+                        <div className="flex items-center gap-2">
+                          <Icon className="w-4 h-4 text-primary" />
+                          <span className="font-medium">{cfg.label}</span>
+                          <span className="text-[11px] text-muted-foreground">({count})</span>
+                        </div>
+                      </SelectItem>
+                    )
+                  })}
+                </SelectContent>
+              </Select>
+              <p className="text-[11px] text-muted-foreground">
+                podcast, livrete, áudiobook, filme, vídeo
+              </p>
+            </div>
+
+            {/* Droplist 2: Campo */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-stone-800 flex items-center gap-1.5">
+                <span className="flex items-center justify-center w-4 h-4 rounded-full bg-primary text-white text-[10px] font-bold">
+                  2
+                </span>
+                Droplist 2: Campo
+              </Label>
+              <Select
+                value={droplist2Field}
+                onValueChange={(val: CanonicalField) => handleFieldChange(val)}
+              >
+                <SelectTrigger className="w-full bg-white text-xs sm:text-sm h-10 border-stone-300">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {FIELD_OPTIONS.map((fld) => {
+                    const count = contents.filter((c) => {
+                      const cTheme = (c.theme || '').trim().toLowerCase()
+                      return (
+                        cTheme === fld.toLowerCase() ||
+                        (fld === 'Metodologia' && cTheme === 'método') ||
+                        (fld === 'Emblemáticos' && cTheme === 'emblemático')
+                      )
+                    }).length
+                    return (
+                      <SelectItem key={fld} value={fld} className="text-xs sm:text-sm">
+                        <div className="flex items-center gap-2">
+                          <Layers className="w-4 h-4 text-stone-600" />
+                          <span className="font-medium">{fld}</span>
+                          <span className="text-[11px] text-muted-foreground">({count})</span>
+                        </div>
+                      </SelectItem>
+                    )
+                  })}
+                </SelectContent>
+              </Select>
+              <p className="text-[11px] text-muted-foreground">
+                Filosofia, Estratégia, Metodologia, Emblemáticos
+              </p>
+            </div>
+
+            {/* Droplist 3: Conteúdo */}
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold text-stone-800 flex items-center gap-1.5">
+                <span className="flex items-center justify-center w-4 h-4 rounded-full bg-primary text-white text-[10px] font-bold">
+                  3
+                </span>
+                Droplist 3: Conteúdo
+              </Label>
+              <Select
+                value={droplist3ContentId}
+                onValueChange={(val) => setDroplist3ContentId(val)}
+              >
+                <SelectTrigger className="w-full bg-white text-xs sm:text-sm h-10 border-stone-300">
+                  <SelectValue placeholder="Todos os conteúdos desta combinação" />
+                </SelectTrigger>
+                <SelectContent className="max-h-72">
+                  <SelectItem value="todos" className="text-xs sm:text-sm font-semibold">
+                    ✨ Todos os conteúdos ({matchingContentsForCascade.length})
+                  </SelectItem>
+                  {matchingContentsForCascade.map((c) => (
+                    <SelectItem key={c.id} value={c.id} className="text-xs sm:text-sm">
+                      <div className="flex items-center justify-between gap-3 w-full">
+                        <span className="truncate">{c.title}</span>
+                        {!(c.is_available ?? true) && (
+                          <span className="text-[10px] text-amber-700 bg-amber-50 px-1 py-0.2 rounded border border-amber-200">
+                            indisponível
+                          </span>
+                        )}
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-[11px] text-muted-foreground">
+                Títulos filtrados pela combinação de Formato + Campo
+              </p>
+            </div>
           </div>
 
-          {/* Category Filter Pills */}
-          <div className="flex items-center gap-1.5 flex-wrap w-full md:w-auto">
-            <Button
-              variant={selectedCategory === 'todos' ? 'default' : 'outline'}
-              size="sm"
-              onClick={() => setSelectedCategory('todos')}
-            >
-              Todos ({contents.length})
-            </Button>
-            {(['livrete', 'audiobook', 'podcast', 'video', 'filme'] as ContentCategory[]).map(
-              (cat) => {
-                const Icon = CATEGORY_ICONS[cat]
-                const count = contents.filter((c) => c.category === cat).length
-                return (
-                  <Button
-                    key={cat}
-                    variant={selectedCategory === cat ? 'default' : 'outline'}
-                    size="sm"
-                    onClick={() => setSelectedCategory(cat)}
-                    className="flex items-center gap-1.5"
-                  >
-                    <Icon className="w-3.5 h-3.5" />
-                    <span>{CATEGORY_LABELS[cat]}</span>
-                    <span className="text-xs opacity-75">({count})</span>
-                  </Button>
-                )
-              },
-            )}
+          {/* Barra de checagem e métricas do recorte atual */}
+          <div className="pt-3 border-t border-stone-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-stone-50/50 p-3 rounded-lg text-xs">
+            <div className="flex items-center gap-3 flex-wrap">
+              <span className="font-semibold text-stone-800 flex items-center gap-1.5">
+                <CurrentIcon className="w-4 h-4 text-primary" />
+                {FORMAT_CONFIG[droplist1Format].label} &gt; {droplist2Field}:
+              </span>
+              <span className="text-stone-600">
+                <strong>{totalInSelection}</strong> cadastrados
+              </span>
+              <span className="text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 flex items-center gap-1">
+                <CheckCircle2 className="w-3 h-3" />
+                <strong>{availableCount}</strong> disponíveis
+              </span>
+              {totalInSelection - availableCount > 0 && (
+                <span className="text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200 flex items-center gap-1">
+                  <XCircle className="w-3 h-3" />
+                  <strong>{totalInSelection - availableCount}</strong> indisponíveis
+                </span>
+              )}
+              <span className="text-blue-700 bg-blue-50 px-2 py-0.5 rounded border border-blue-200 flex items-center gap-1">
+                <MousePointerClick className="w-3 h-3" />
+                <strong>{totalClicksInSelection}</strong> cliques registrados
+              </span>
+            </div>
+
+            <div className="relative w-full sm:w-64">
+              <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
+              <Input
+                placeholder="Filtrar nesta lista..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-8 h-8 text-xs bg-white"
+              />
+            </div>
           </div>
         </CardContent>
       </Card>
 
-      {/* Content Grid */}
-      {loading ? (
-        <div className="flex items-center justify-center py-20 text-muted-foreground">
-          <Loader2 className="w-6 h-6 animate-spin mr-2" />
-          Carregando acervo de conteúdos...
-        </div>
-      ) : filteredContents.length === 0 ? (
-        <div className="text-center py-16 bg-white border rounded-xl border-dashed">
-          <BookOpen className="w-10 h-10 mx-auto text-stone-300 mb-2" />
-          <h3 className="font-semibold text-stone-700">Nenhum conteúdo encontrado</h3>
-          <p className="text-sm text-stone-500 mt-1 max-w-md mx-auto">
-            Adicione um novo livrete, podcast, vídeo, audiobook ou filme para enriquecer a jornada.
-          </p>
-          <Button onClick={handleOpenCreate} className="mt-4">
-            <Plus className="w-4 h-4 mr-2" /> Adicionar Primeiro Conteúdo
-          </Button>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredContents.map((item) => {
-            const Icon = CATEGORY_ICONS[item.category] || BookOpen
-            const cover = getContentCoverUrl(item)
-
-            return (
-              <Card
-                key={item.id}
-                className="overflow-hidden flex flex-col justify-between border-stone-200 hover:shadow-md transition-all group"
+      {/* CHECAGEM DO CATÁLOGO CANÔNICO DA METANOIA */}
+      <Card className="border-stone-200 bg-white">
+        <CardHeader className="pb-2">
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="text-sm font-semibold text-stone-800 flex items-center gap-1.5">
+                <Check className="w-4 h-4 text-emerald-600" />
+                Checagem do Acervo Canônico: {FORMAT_CONFIG[droplist1Format].label} &gt;{' '}
+                {droplist2Field}
+              </CardTitle>
+              <CardDescription className="text-xs">
+                Verifique se todos os títulos oficiais solicitados estão cadastrados e disponíveis
+                na biblioteca.
+              </CardDescription>
+            </div>
+            <Badge variant="secondary" className="text-xs">
+              {canonicalChecklist.filter((c) => !!c.item).length} de {canonicalChecklist.length}{' '}
+              catalogados
+            </Badge>
+          </div>
+        </CardHeader>
+        <CardContent className="pt-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2">
+            {canonicalChecklist.map((chk) => (
+              <div
+                key={chk.title}
+                className={`p-2.5 rounded-lg border text-xs flex items-center justify-between transition-colors ${
+                  chk.item
+                    ? chk.isAvailable
+                      ? 'bg-emerald-50/50 border-emerald-200 text-emerald-950'
+                      : 'bg-amber-50/50 border-amber-200 text-amber-950'
+                    : 'bg-stone-50 border-stone-200 text-stone-500 border-dashed'
+                }`}
               >
-                <div>
-                  {/* Card Thumbnail / Header */}
-                  <div className="relative h-44 w-full bg-stone-100 overflow-hidden">
-                    <img
-                      src={cover}
-                      alt={item.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-                    <div className="absolute top-3 left-3 flex items-center gap-1.5">
-                      <Badge className="bg-white/95 text-stone-800 shadow-sm font-medium flex items-center gap-1 backdrop-blur-sm">
-                        <Icon className="w-3 h-3 text-primary" />
-                        {CATEGORY_LABELS[item.category]}
-                      </Badge>
-                      {item.is_featured && (
-                        <Badge className="bg-metanoia-orange-500 text-white font-medium flex items-center gap-1 shadow-sm">
-                          <Sparkles className="w-3 h-3" /> Destaque
+                <div className="flex-1 min-w-0 pr-2">
+                  <p className="font-semibold truncate">{chk.title}</p>
+                  <div className="flex items-center gap-1 text-[10px] text-muted-foreground mt-0.5">
+                    {chk.item ? (
+                      <>
+                        <span>{chk.isAvailable ? 'Disponível' : 'Indisponível'}</span>
+                        <span>•</span>
+                        <span>{chk.clicks} cliques</span>
+                      </>
+                    ) : (
+                      <span className="text-amber-700">Não cadastrado</span>
+                    )}
+                  </div>
+                </div>
+
+                {chk.item ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 w-7 p-0 shrink-0"
+                    onClick={() => handleOpenEdit(chk.item!)}
+                    title="Editar conteúdo"
+                  >
+                    <Edit2 className="w-3.5 h-3.5 text-stone-600" />
+                  </Button>
+                ) : (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="h-6 px-1.5 text-[10px] shrink-0"
+                    onClick={() => {
+                      handleOpenCreate()
+                      setTitle(chk.title)
+                    }}
+                  >
+                    + Criar
+                  </Button>
+                )}
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* LISTA / FICHAS DOS CONTEÚDOS CORRESPONDENTES */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base sm:text-lg font-serif font-bold text-gray-900">
+            Ficha de Conteúdos ({displayedContents.length})
+          </h2>
+          <span className="text-xs text-muted-foreground">
+            Alterne o status para checar a disponibilidade ou clique para editar a ficha completa.
+          </span>
+        </div>
+
+        {loading ? (
+          <div className="flex items-center justify-center py-20 text-muted-foreground text-sm">
+            <Loader2 className="w-5 h-5 animate-spin mr-2 text-primary" />
+            Carregando conteúdos da biblioteca...
+          </div>
+        ) : displayedContents.length === 0 ? (
+          <div className="text-center py-16 bg-white border rounded-xl border-dashed">
+            <BookOpen className="w-10 h-10 mx-auto text-stone-300 mb-2" />
+            <h3 className="font-semibold text-stone-700">Nenhum conteúdo encontrado</h3>
+            <p className="text-xs sm:text-sm text-stone-500 mt-1 max-w-md mx-auto">
+              Não há conteúdos com esta combinação de filtros. Alimente a biblioteca adicionando um
+              novo item.
+            </p>
+            <Button onClick={handleOpenCreate} className="mt-4" size="sm">
+              <Plus className="w-4 h-4 mr-1.5" /> Adicionar para{' '}
+              {FORMAT_CONFIG[droplist1Format].label} &gt; {droplist2Field}
+            </Button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            {displayedContents.map((item) => {
+              const cover = getContentCoverUrl(item)
+              const clicks = clickStats[item.id] || 0
+              const isItemAvailable = item.is_available ?? true
+
+              return (
+                <Card
+                  key={item.id}
+                  className={`overflow-hidden flex flex-col justify-between border transition-all ${
+                    isItemAvailable
+                      ? 'border-stone-200 bg-white hover:shadow-md'
+                      : 'border-amber-200 bg-amber-50/30 opacity-90'
+                  }`}
+                >
+                  <div>
+                    {/* Imagem de Capa e Badges */}
+                    <div className="relative h-40 w-full bg-stone-100 overflow-hidden">
+                      <img
+                        src={cover}
+                        alt={item.title}
+                        className="w-full h-full object-cover"
+                        loading="lazy"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
+
+                      <div className="absolute top-2.5 left-2.5 flex items-center gap-1.5 flex-wrap">
+                        <Badge className="bg-white/95 text-stone-800 shadow-xs font-medium flex items-center gap-1 backdrop-blur-xs text-[11px]">
+                          <CurrentIcon className="w-3 h-3 text-primary" />
+                          {FORMAT_CONFIG[droplist1Format].label}
                         </Badge>
+                        <Badge
+                          variant="secondary"
+                          className="bg-stone-900/80 text-white text-[10px]"
+                        >
+                          {item.theme || droplist2Field}
+                        </Badge>
+                        {item.is_featured && (
+                          <Badge className="bg-metanoia-orange-500 text-white font-medium flex items-center gap-0.5 text-[10px]">
+                            <Sparkles className="w-2.5 h-2.5" /> Destaque
+                          </Badge>
+                        )}
+                      </div>
+
+                      <div className="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between text-white text-[11px]">
+                        {item.duration ? (
+                          <span className="bg-black/60 px-2 py-0.5 rounded backdrop-blur-xs">
+                            {item.duration}
+                          </span>
+                        ) : (
+                          <span />
+                        )}
+                        <span className="bg-black/60 px-2 py-0.5 rounded backdrop-blur-xs flex items-center gap-1">
+                          <MousePointerClick className="w-3 h-3 text-blue-300" />
+                          {clicks} {clicks === 1 ? 'clique' : 'cliques'}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Conteúdo Textual */}
+                    <div className="p-4 space-y-2">
+                      {item.expand?.program_id && (
+                        <div>
+                          <ProgramName
+                            name={item.expand.program_id.name}
+                            className="text-xs font-semibold"
+                          />
+                        </div>
+                      )}
+
+                      <h3 className="font-serif font-bold text-base text-stone-900 leading-snug line-clamp-2">
+                        {item.title}
+                      </h3>
+
+                      {item.description && (
+                        <p className="text-xs text-stone-600 line-clamp-2 leading-relaxed">
+                          {item.description}
+                        </p>
+                      )}
+
+                      {item.category === 'filme' && item.why_watch && (
+                        <div className="p-2 bg-metanoia-orange-50/80 rounded border border-metanoia-orange-200/60 text-[11px] text-metanoia-orange-950">
+                          <span className="font-semibold block">Por que assistir:</span>
+                          <p className="line-clamp-2 italic">{item.why_watch}</p>
+                        </div>
+                      )}
+
+                      {item.recommendation_reason && (
+                        <div className="p-2 bg-stone-50 rounded text-[11px] text-stone-600 border border-stone-200/80">
+                          <span className="font-medium text-stone-800">Recomendação: </span>
+                          <span className="line-clamp-2">{item.recommendation_reason}</span>
+                        </div>
                       )}
                     </div>
-                    {item.duration && (
-                      <span className="absolute bottom-2.5 right-3 text-[11px] font-medium text-white/90 bg-black/50 px-2 py-0.5 rounded backdrop-blur-sm">
-                        {item.duration}
-                      </span>
-                    )}
                   </div>
 
-                  <div className="p-4 space-y-2.5">
-                    {/* Program tag if linked */}
-                    {item.expand?.program_id && (
-                      <div>
-                        <ProgramName
-                          name={item.expand.program_id.name}
-                          className="text-xs font-semibold"
-                        />
-                      </div>
-                    )}
+                  {/* Rodapé da Ficha: Checagem de Disponibilidade + Edição */}
+                  <div className="p-3.5 bg-stone-50/60 border-t border-stone-100 flex items-center justify-between gap-2">
+                    {/* Toggle de Checagem: Disponível / Indisponível */}
+                    <div className="flex items-center gap-2">
+                      <Switch
+                        id={`avail-${item.id}`}
+                        checked={isItemAvailable}
+                        onCheckedChange={() => handleToggleAvailability(item, isItemAvailable)}
+                      />
+                      <Label
+                        htmlFor={`avail-${item.id}`}
+                        className={`text-xs cursor-pointer font-medium ${
+                          isItemAvailable ? 'text-emerald-700' : 'text-amber-800'
+                        }`}
+                      >
+                        {isItemAvailable ? 'Disponível' : 'Indisponível'}
+                      </Label>
+                    </div>
 
-                    <h3 className="font-serif font-bold text-base text-stone-900 leading-snug line-clamp-2">
-                      {item.title}
-                    </h3>
-
-                    {item.theme && (
-                      <p className="text-xs font-medium text-primary uppercase tracking-wide">
-                        Tema: {item.theme}
-                      </p>
-                    )}
-
-                    {item.description && (
-                      <p className="text-xs text-stone-600 line-clamp-3 leading-relaxed">
-                        {item.description}
-                      </p>
-                    )}
-
-                    {item.category === 'filme' && item.why_watch && (
-                      <div className="p-2.5 bg-metanoia-orange-50/80 rounded-md border border-metanoia-orange-200/60 text-xs text-metanoia-orange-950">
-                        <span className="font-semibold block mb-0.5">Por que assistir:</span>
-                        <p className="line-clamp-2 italic">{item.why_watch}</p>
-                      </div>
-                    )}
-
-                    {item.recommendation_reason && (
-                      <div className="p-2 bg-stone-50 rounded text-[11px] text-stone-600 border border-stone-200/80">
-                        <span className="font-medium text-stone-800">Recomendação: </span>
-                        {item.recommendation_reason}
-                      </div>
-                    )}
+                    {/* Ações da Ficha */}
+                    <div className="flex items-center gap-1">
+                      {item.link_url && (
+                        <a
+                          href={item.link_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="p-1.5 text-stone-500 hover:text-primary hover:bg-white rounded transition-colors"
+                          title="Abrir link externo"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleOpenEdit(item)}
+                        className="h-7 w-7 p-0"
+                        title="Editar conteúdo"
+                      >
+                        <Edit2 className="w-3.5 h-3.5 text-stone-700" />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setDeleteId(item.id)}
+                        className="h-7 w-7 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
+                        title="Excluir conteúdo"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </Button>
+                    </div>
                   </div>
-                </div>
+                </Card>
+              )
+            })}
+          </div>
+        )}
+      </div>
 
-                {/* Card Actions Footer */}
-                <div className="p-4 pt-0 border-t border-stone-100 flex items-center justify-between mt-3">
-                  {item.link_url ? (
-                    <a
-                      href={item.link_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-xs font-medium text-primary hover:underline flex items-center gap-1"
-                    >
-                      Acessar link <ExternalLink className="w-3 h-3" />
-                    </a>
-                  ) : (
-                    <span className="text-xs text-stone-400">Sem link externo</span>
-                  )}
-
-                  <div className="flex items-center gap-1">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => handleOpenEdit(item)}
-                      className="h-8 w-8 p-0"
-                    >
-                      <Edit2 className="w-3.5 h-3.5 text-stone-600" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => setDeleteId(item.id)}
-                      className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </Button>
-                  </div>
-                </div>
-              </Card>
-            )
-          })}
-        </div>
-      )}
-
-      {/* Modal de Criação / Edição */}
+      {/* Modal de Criação / Edição do Conteúdo */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="font-serif text-xl">
-              {editingContent ? 'Editar Conteúdo' : 'Novo Conteúdo para Aprofundar'}
+              {editingContent ? 'Editar Conteúdo da Biblioteca' : 'Cadastrar Novo Conteúdo'}
             </DialogTitle>
             <DialogDescription>
-              Cadastre livretes, audiobooks, podcasts, vídeos e filmes que compõem o repertório de
-              desenvolvimento.
+              Alimente o catálogo "Para aprofundar" disponível para recomendação pelos educadores.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-2">
-            {/* Categoria e Título */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="space-y-1.5 sm:col-span-1">
-                <Label>Categoria *</Label>
+            {/* Formato, Campo e Título */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label>Droplist 1: Formato *</Label>
                 <Select value={category} onValueChange={(val: ContentCategory) => setCategory(val)}>
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="livrete">Livrete</SelectItem>
-                    <SelectItem value="audiobook">Audiobook</SelectItem>
-                    <SelectItem value="podcast">Podcast</SelectItem>
-                    <SelectItem value="video">Vídeo</SelectItem>
-                    <SelectItem value="filme">Filme</SelectItem>
+                    {FORMAT_OPTIONS.map((f) => (
+                      <SelectItem key={f} value={f}>
+                        {FORMAT_CONFIG[f].label}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
 
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label>Título *</Label>
-                <Input
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Ex: O Poder da Conversa de Valor"
-                />
+              <div className="space-y-1.5">
+                <Label>Droplist 2: Campo *</Label>
+                <Select value={theme} onValueChange={(val) => setTheme(val)}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {FIELD_OPTIONS.map((fld) => (
+                      <SelectItem key={fld} value={fld}>
+                        {fld}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             </div>
 
-            {/* Tema e Duração */}
+            <div className="space-y-1.5">
+              <Label>Título do Conteúdo *</Label>
+              <Input
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Ex: Conversa de valor, Propósito, Trama do negócio..."
+              />
+            </div>
+
+            {/* Duração e Link */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <Label>Tema / Assunto</Label>
-                <Input
-                  value={theme}
-                  onChange={(e) => setTheme(e.target.value)}
-                  placeholder="Ex: Liderança e Autonomia, Confiança, Cultura"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Duração / Tempo</Label>
+                <Label>Duração / Tempo Estimado</Label>
                 <Input
                   value={duration}
                   onChange={(e) => setDuration(e.target.value)}
-                  placeholder="Ex: 15 min de leitura, 42 min, 1h 36min"
+                  placeholder="Ex: 15 min de leitura, 35 min, 1h 20min"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label>Link de Acesso (URL externa, áudio, vídeo, artigo)</Label>
+                <Input
+                  type="url"
+                  value={linkUrl}
+                  onChange={(e) => setLinkUrl(e.target.value)}
+                  placeholder="https://..."
                 />
               </div>
             </div>
 
             {/* Descrição */}
             <div className="space-y-1.5">
-              <Label>Descrição curta</Label>
+              <Label>Descrição Curta / Síntese do Conteúdo</Label>
               <Textarea
                 rows={3}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Breve resumo do conteúdo e seus principais pontos..."
+                placeholder="Breve resumo dos conceitos e provocações centrais..."
               />
             </div>
 
             {/* Se for filme: Por que assistir */}
             {category === 'filme' && (
               <div className="space-y-1.5 p-3.5 bg-metanoia-orange-50/60 rounded-lg border border-metanoia-orange-200">
-                <Label className="text-metanoia-orange-950 font-semibold">
-                  Por que assistir? (Conexão com o desenvolvimento)
+                <Label className="text-metanoia-orange-950 font-semibold text-xs">
+                  Por que assistir? (Conexão com a liderança)
                 </Label>
                 <Textarea
                   rows={2}
                   value={whyWatch}
                   onChange={(e) => setWhyWatch(e.target.value)}
-                  placeholder="Explique como este filme se relaciona aos desafios e decisões do participante..."
+                  placeholder="Explique a correlação do filme com os desafios práticos do participante..."
                 />
               </div>
             )}
 
-            {/* Link externo / URL */}
-            <div className="space-y-1.5">
-              <Label>Link de acesso (URL externa, YouTube, Spotify, IMDB, etc.)</Label>
-              <Input
-                type="url"
-                value={linkUrl}
-                onChange={(e) => setLinkUrl(e.target.value)}
-                placeholder="https://..."
-              />
-            </div>
-
             {/* Imagem de Capa */}
             <div className="space-y-2">
-              <Label>Capa / Poster / Thumbnail</Label>
+              <Label>Capa / Thumbnail</Label>
               <div className="flex items-center gap-4">
                 {coverPreview ? (
                   <img
@@ -643,17 +1092,36 @@ export default function ContentsAdmin() {
               </div>
             </div>
 
-            {/* Destaque e Frase de recomendação */}
-            <div className="space-y-3 pt-2">
+            {/* Checagem de Disponibilidade e Destaque */}
+            <div className="space-y-3 pt-2 border-t">
+              <div className="flex items-center justify-between p-3 bg-stone-50 rounded-lg border border-stone-200">
+                <div>
+                  <Label
+                    htmlFor="modal-available"
+                    className="font-semibold text-stone-900 cursor-pointer"
+                  >
+                    Disponibilidade na biblioteca
+                  </Label>
+                  <p className="text-xs text-muted-foreground">
+                    Quando desmarcado, fica indisponível para recomendação aos clientes.
+                  </p>
+                </div>
+                <Switch
+                  id="modal-available"
+                  checked={isAvailable}
+                  onCheckedChange={setIsAvailable}
+                />
+              </div>
+
               <div className="flex items-center gap-2">
                 <input
                   type="checkbox"
-                  id="is_featured"
+                  id="modal-featured"
                   checked={isFeatured}
                   onChange={(e) => setIsFeatured(e.target.checked)}
                   className="rounded border-stone-300 text-primary focus:ring-primary h-4 w-4"
                 />
-                <Label htmlFor="is_featured" className="cursor-pointer font-medium">
+                <Label htmlFor="modal-featured" className="cursor-pointer font-medium text-xs">
                   Marcar como Destaque em "Recomendado para você"
                 </Label>
               </div>
@@ -691,7 +1159,7 @@ export default function ContentsAdmin() {
           <AlertDialogHeader>
             <AlertDialogTitle>Excluir Conteúdo</AlertDialogTitle>
             <AlertDialogDescription>
-              Tem certeza que deseja remover este conteúdo do acervo? Esta ação não pode ser
+              Tem certeza que deseja remover este conteúdo da biblioteca? Esta ação não pode ser
               desfeita.
             </AlertDialogDescription>
           </AlertDialogHeader>

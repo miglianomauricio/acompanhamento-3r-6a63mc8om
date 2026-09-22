@@ -67,7 +67,7 @@ export default function Layout() {
     },
     { label: 'Conversas', path: '/conversations', icon: MessageCircle },
     { label: 'Compromissos', path: '/commitments', icon: CheckSquare },
-    { label: 'Conteúdos (Para Aprofundar)', path: '/admin/conteudos', icon: Sparkles },
+    { label: 'Para aprofundar', path: '/admin/conteudos', icon: Sparkles },
     { label: 'Indicador 3R', path: '/historia', icon: Compass },
   ]
 
