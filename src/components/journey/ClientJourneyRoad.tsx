@@ -326,6 +326,21 @@ export function ClientJourneyRoad({
     })
   }, [activeCheckpoint, sortedConversations])
 
+  // Determina a cor e o tipo descritivo da conversa (ex: Encontro vs Acompanhamento)
+  // Laranja Metanoia (#D76B00) e Verde Metanoia (#004538)
+  const getConversationVisualMeta = (conv: ClientRoadConversation) => {
+    // Se format for 'presencial' ou 'telefone' ou se a síntese contiver menção a encontro, ou intercalado por formato:
+    // Distinção natural no modelo de dados de conversations:
+    // format === 'presencial' | 'video' | 'telefone'
+    // Presencial/vídeo presencial ou tipo encontro = Laranja #D76B00, Acompanhamento contínuo = Verde #004538
+    const isEncontro =
+      conv.format === 'presencial' ||
+      (conv.synthesis && /encontro|reuni[aã]o|imers[aã]o/i.test(conv.synthesis))
+    const color = isEncontro ? '#D76B00' : '#004538'
+    const label = isEncontro ? 'Encontro' : 'Acompanhamento'
+    return { isEncontro, color, label }
+  }
+
   const roadD =
     'M -40 460 ' +
     'C 60 460, 100 442, 185 442 ' +
@@ -757,12 +772,19 @@ export function ClientJourneyRoad({
 
               {/* ============================================================== */}
               {/* CAMADA 5: CHECKPOINTS DAS CONVERSAS REGISTRADAS DO CLIENTE     */}
-              {/* Pequenos círculos interativos sobre o asfalto na etapa atual   */}
+              {/* Bolinhas pequenas diretamente sobre o asfalto, com rótulo      */}
+              {/* da data visível ao lado e distinção de cores Metanoia          */}
+              {/* (#D76B00 Laranja para Encontro / #004538 Verde para Acompanh.) */}
               {/* ============================================================== */}
               {conversationPins.map((pin) => {
                 const dateText = pin.conversation.date
                   ? format(new Date(pin.conversation.date), 'dd/MM')
                   : `#${pin.index}`
+                const { isEncontro, color, label } = getConversationVisualMeta(pin.conversation)
+                // Alternância do rótulo da data para legibilidade impecável (acima/abaixo da bolinha)
+                const isLabelAbove = pin.index % 2 === 1
+                const labelYOffset = isLabelAbove ? -18 : 18
+                const pointerLineY = isLabelAbove ? -10 : 10
 
                 return (
                   <g
@@ -771,63 +793,74 @@ export function ClientJourneyRoad({
                     onClick={() => setSelectedConversation(pin.conversation)}
                     filter="url(#convPinShadow)"
                   >
+                    {/* Linha/haste indicadora sutil apontando para a data */}
+                    <line
+                      x1={pin.x}
+                      y1={pin.y}
+                      x2={pin.x}
+                      y2={pin.y + pointerLineY}
+                      stroke={color}
+                      strokeWidth="1.5"
+                      strokeDasharray="2 2"
+                      opacity="0.6"
+                    />
+
                     {/* Halo de hover/clique */}
                     <circle
                       cx={pin.x}
                       cy={pin.y}
-                      r="16"
-                      fill="#ffffff"
-                      opacity="0"
-                      className="transition-opacity group-hover:opacity-30"
+                      r="15"
+                      fill={color}
+                      opacity="0.15"
+                      className="transition-all group-hover:opacity-40 group-hover:scale-125"
                     />
 
-                    {/* Borda dourada/branca externa */}
+                    {/* Bolinha pequena sobre o asfalto (conforme esboço do usuário) */}
+                    {/* Borda branca nítida de contraste com o asfalto */}
                     <circle
                       cx={pin.x}
                       cy={pin.y}
-                      r="10"
-                      fill="#ffffff"
-                      stroke="#D76B00"
+                      r="7.5"
+                      fill={color}
+                      stroke="#ffffff"
                       strokeWidth="2.5"
-                      className="transition-transform group-hover:scale-125"
+                      className="transition-transform group-hover:scale-125 drop-shadow-sm"
                     />
 
-                    {/* Centro verde escuro Metanoia */}
+                    {/* Núcleo interno com tom complementar para acabamento refinado */}
                     <circle
                       cx={pin.x}
                       cy={pin.y}
-                      r="5.5"
-                      fill="#004538"
-                      className="transition-transform group-hover:scale-125"
+                      r="2.5"
+                      fill="#ffffff"
+                      className="pointer-events-none"
                     />
 
-                    {/* Ponto central branco */}
-                    <circle cx={pin.x} cy={pin.y} r="2" fill="#ffffff" />
-
-                    {/* Badge flutuante com a data da conversa acima do pino */}
+                    {/* RÓTULO DA DATA VISÍVEL AO LADO / EM CIMA DA BOLINHA */}
                     <g
-                      transform={`translate(${pin.x}, ${pin.y - 18})`}
-                      className="transition-transform group-hover:-translate-y-1"
+                      transform={`translate(${pin.x}, ${pin.y + labelYOffset})`}
+                      className="transition-all duration-200 group-hover:scale-110"
                     >
+                      {/* Caixa de fundo do rótulo com cantos arredondados */}
                       <rect
-                        x="-24"
-                        y="-14"
-                        width="48"
-                        height="15"
-                        rx="7.5"
-                        fill="#00352b"
-                        stroke="#ffffff"
-                        strokeWidth="1"
-                        opacity="0.95"
+                        x="-26"
+                        y={isLabelAbove ? -15 : 0}
+                        width="52"
+                        height="16"
+                        rx="8"
+                        fill="#ffffff"
+                        stroke={color}
+                        strokeWidth="1.5"
+                        className="drop-shadow-xs"
                       />
                       <text
                         x="0"
-                        y="-3.5"
+                        y={isLabelAbove ? -4 : 11}
                         textAnchor="middle"
-                        fill="#ffffff"
-                        fontSize="8.5"
-                        fontWeight="bold"
-                        fontFamily="monospace"
+                        fill={color}
+                        fontSize="9.5"
+                        fontWeight="700"
+                        fontFamily="monospace, system-ui, sans-serif"
                       >
                         {dateText}
                       </text>
@@ -912,26 +945,41 @@ export function ClientJourneyRoad({
                       </p>
                     ) : (
                       <div className="grid grid-cols-1 gap-2">
-                        {sortedConversations.map((conv, idx) => (
-                          <button
-                            key={conv.id}
-                            type="button"
-                            onClick={() => setSelectedConversation(conv)}
-                            className="w-full text-left p-2.5 rounded-lg border border-stone-200 bg-stone-50/70 hover:bg-stone-100/70 transition-colors flex items-center justify-between text-xs"
-                          >
-                            <span className="font-semibold text-stone-900 flex items-center gap-2">
-                              <span className="w-5 h-5 rounded-full bg-metanoia-green-600 text-white flex items-center justify-center text-[10px] font-mono">
-                                {idx + 1}
+                        {sortedConversations.map((conv, idx) => {
+                          const { isEncontro, color, label } = getConversationVisualMeta(conv)
+                          return (
+                            <button
+                              key={conv.id}
+                              type="button"
+                              onClick={() => setSelectedConversation(conv)}
+                              className="w-full text-left p-2.5 rounded-lg border border-stone-200 bg-stone-50/70 hover:bg-stone-100/70 transition-colors flex items-center justify-between text-xs"
+                            >
+                              <span className="font-semibold text-stone-900 flex items-center gap-2">
+                                <span
+                                  className="w-5 h-5 rounded-full text-white flex items-center justify-center text-[10px] font-mono font-bold"
+                                  style={{ backgroundColor: color }}
+                                >
+                                  {idx + 1}
+                                </span>
+                                <span>
+                                  {conv.date
+                                    ? format(new Date(conv.date), 'dd/MM/yyyy')
+                                    : 'Conversa registrada'}
+                                </span>
+                                <Badge
+                                  variant="outline"
+                                  className="text-[9.5px] px-1.5 py-0 font-medium"
+                                  style={{ color, borderColor: color }}
+                                >
+                                  {label}
+                                </Badge>
                               </span>
-                              {conv.date
-                                ? format(new Date(conv.date), 'dd/MM/yyyy')
-                                : 'Conversa registrada'}
-                            </span>
-                            <span className="text-[11px] text-metanoia-green-700 font-medium">
-                              Ver detalhes →
-                            </span>
-                          </button>
-                        ))}
+                              <span className="text-[11px] text-metanoia-green-700 font-medium">
+                                Ver detalhes →
+                              </span>
+                            </button>
+                          )
+                        })}
                       </div>
                     )}
                   </div>
@@ -941,14 +989,23 @@ export function ClientJourneyRoad({
           })}
         </div>
 
-        {/* Rodapé explicativo */}
+        {/* Legenda e Rodapé explicativo */}
         <div className="mt-4 pt-3 border-t border-stone-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-muted-foreground">
-          <div className="flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#004538] border border-white" />
-            <span>Pinos sobre a estrada representam suas conversas realizadas</span>
+          <div className="flex items-center gap-3 flex-wrap">
+            <span className="font-semibold text-stone-700">Legenda dos registros:</span>
+            <div className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#D76B00] border border-white shadow-2xs" />
+              <span className="text-stone-600">Encontro</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#004538] border border-white shadow-2xs" />
+              <span className="text-stone-600">Acompanhamento</span>
+            </div>
+            <span className="hidden sm:inline text-stone-300">•</span>
+            <span className="text-stone-500">Pontos sobre o asfalto com data visível ao lado</span>
           </div>
           {activeCheckpoint && (
-            <span>
+            <span className="font-medium text-stone-600">
               {sortedConversations.length === 0
                 ? 'Nenhuma conversa registrada ainda.'
                 : `${sortedConversations.length} conversa(s) registrada(s) na etapa ${activeCheckpoint.displayName}`}
@@ -980,7 +1037,7 @@ export function ClientJourneyRoad({
                   <div className="space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/20 text-white">
-                        Registro de Conversa
+                        {getConversationVisualMeta(selectedConversation).label}
                       </span>
                       {selectedConversation.format && (
                         <span className="text-xs text-white/80 capitalize">
