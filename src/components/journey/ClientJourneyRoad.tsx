@@ -18,7 +18,6 @@ import {
   Gem,
   Flame,
   Award,
-  MessageSquare,
   CheckCircle2,
   TrendingUp,
   Lightbulb,
@@ -26,7 +25,8 @@ import {
   Target,
   User,
   Compass,
-  X,
+  ArrowRight,
+  Flag,
 } from 'lucide-react'
 import { format } from 'date-fns'
 
@@ -55,57 +55,25 @@ interface ClientJourneyRoadProps {
   className?: string
 }
 
-interface CheckpointConfig {
+export interface ProgramStepConfig {
   key: string
   displayName: string
   matchKeywords: string[]
   level: number
   subtitle: string
-  side: 'above' | 'below'
-  // Metanoia alternating color palette
-  color: {
-    primary: string
-    lightBg: string
-    border: string
-    glow: string
-    darkText: string
-  }
-  // Coordenadas na curva serpentina diagonal no viewBox 1400 x 620
-  pt: {
-    x: number
-    y: number
-    cardX: number
-    cardY: number
-  }
-  // Intervalo t (0 a 1) aproximado do trecho da estrada correspondente ao checkpoint
-  tSegment: {
-    start: number
-    end: number
-  }
+  color: string
+  accentColor: string
 }
 
-const CHECKPOINTS_CONFIG: CheckpointConfig[] = [
+export const ALL_PROGRAMS: ProgramStepConfig[] = [
   {
     key: 'sing',
     displayName: 'Sing',
     matchKeywords: ['sing'],
     level: 1,
     subtitle: 'O despertar da singularidade',
-    side: 'above',
-    color: {
-      primary: '#004538', // Verde escuro Metanoia
-      lightBg: '#ecf6f2',
-      border: '#a3d4c4',
-      glow: 'rgba(0, 69, 56, 0.25)',
-      darkText: '#003329',
-    },
-    pt: {
-      x: 185,
-      y: 442,
-      cardX: 185,
-      cardY: 155,
-    },
-    tSegment: { start: 0.08, end: 0.22 },
+    color: '#004538',
+    accentColor: '#10b981',
   },
   {
     key: 'alta-potencia',
@@ -113,21 +81,8 @@ const CHECKPOINTS_CONFIG: CheckpointConfig[] = [
     matchKeywords: ['alta potência', 'alta potencia'],
     level: 2,
     subtitle: 'Aceleração e performance',
-    side: 'below',
-    color: {
-      primary: '#D76B00', // Laranja Metanoia
-      lightBg: '#fef5eb',
-      border: '#f8c28a',
-      glow: 'rgba(215, 107, 0, 0.25)',
-      darkText: '#a34e00',
-    },
-    pt: {
-      x: 435,
-      y: 350,
-      cardX: 435,
-      cardY: 535,
-    },
-    tSegment: { start: 0.26, end: 0.42 },
+    color: '#D76B00',
+    accentColor: '#f97316',
   },
   {
     key: 'riquezas',
@@ -135,21 +90,8 @@ const CHECKPOINTS_CONFIG: CheckpointConfig[] = [
     matchKeywords: ['riquezas'],
     level: 3,
     subtitle: 'Prosperidade e consistência',
-    side: 'above',
-    color: {
-      primary: '#096350', // Verde Metanoia intermediário
-      lightBg: '#edf8f5',
-      border: '#9ed6c7',
-      glow: 'rgba(9, 99, 80, 0.25)',
-      darkText: '#06493b',
-    },
-    pt: {
-      x: 695,
-      y: 288,
-      cardX: 695,
-      cardY: 110,
-    },
-    tSegment: { start: 0.46, end: 0.62 },
+    color: '#096350',
+    accentColor: '#14b8a6',
   },
   {
     key: 'devir',
@@ -157,21 +99,8 @@ const CHECKPOINTS_CONFIG: CheckpointConfig[] = [
     matchKeywords: ['devir', 'já é'],
     level: 4,
     subtitle: 'Transformação contínua',
-    side: 'below',
-    color: {
-      primary: '#E57A08', // Laranja solar Metanoia
-      lightBg: '#fff7ed',
-      border: '#fed7aa',
-      glow: 'rgba(229, 122, 8, 0.25)',
-      darkText: '#9a3412',
-    },
-    pt: {
-      x: 955,
-      y: 220,
-      cardX: 955,
-      cardY: 465,
-    },
-    tSegment: { start: 0.66, end: 0.8 },
+    color: '#E57A08',
+    accentColor: '#f59e0b',
   },
   {
     key: 'maestria',
@@ -179,93 +108,65 @@ const CHECKPOINTS_CONFIG: CheckpointConfig[] = [
     matchKeywords: ['maestria'],
     level: 5,
     subtitle: 'Excelência e legado',
-    side: 'above',
-    color: {
-      primary: '#004538', // Verde nobre Metanoia
-      lightBg: '#ecf6f2',
-      border: '#a3d4c4',
-      glow: 'rgba(0, 69, 56, 0.25)',
-      darkText: '#003329',
-    },
-    pt: {
-      x: 1195,
-      y: 130,
-      cardX: 1195,
-      cardY: 55,
-    },
-    tSegment: { start: 0.83, end: 0.95 },
+    color: '#004538',
+    accentColor: '#10b981',
   },
 ]
 
-// Os 6 segmentos cúbicos que formam roadD:
-// M -40 460
-// C 60 460, 100 442, 185 442
-// C 280 442, 330 350, 435 350
-// C 540 350, 590 288, 695 288
-// C 800 288, 850 220, 955 220
-// C 1060 220, 1100 130, 1195 130
-// C 1270 130, 1340 90, 1440 80
-interface BezierSegment {
-  p0: { x: number; y: number }
-  p1: { x: number; y: number }
-  p2: { x: number; y: number }
-  p3: { x: number; y: number }
+// Identifica se um registro de conversa é um "Encontro" (#D76B00 laranja)
+// ou "Acompanhamento" (#004538 verde)
+export function classifyConversation(conv: ClientRoadConversation): {
+  isEncontro: boolean
+  typeLabel: string
+  color: string
+} {
+  const isEncontro =
+    conv.format === 'presencial' ||
+    Boolean(conv.synthesis && /encontro|reuni[aã]o|imers[aã]o/i.test(conv.synthesis))
+
+  if (isEncontro) {
+    return {
+      isEncontro: true,
+      typeLabel: 'Data de encontro',
+      color: '#D76B00',
+    }
+  }
+
+  return {
+    isEncontro: false,
+    typeLabel: 'Data de acompanhamento',
+    color: '#004538',
+  }
 }
 
-const ROAD_BEZIERS: BezierSegment[] = [
-  { p0: { x: -40, y: 460 }, p1: { x: 60, y: 460 }, p2: { x: 100, y: 442 }, p3: { x: 185, y: 442 } },
-  {
-    p0: { x: 185, y: 442 },
-    p1: { x: 280, y: 442 },
-    p2: { x: 330, y: 350 },
-    p3: { x: 435, y: 350 },
-  },
-  {
-    p0: { x: 435, y: 350 },
-    p1: { x: 540, y: 350 },
-    p2: { x: 590, y: 288 },
-    p3: { x: 695, y: 288 },
-  },
-  {
-    p0: { x: 695, y: 288 },
-    p1: { x: 800, y: 288 },
-    p2: { x: 850, y: 220 },
-    p3: { x: 955, y: 220 },
-  },
-  {
-    p0: { x: 955, y: 220 },
-    p1: { x: 1060, y: 220 },
-    p2: { x: 1100, y: 130 },
-    p3: { x: 1195, y: 130 },
-  },
-  {
-    p0: { x: 1195, y: 130 },
-    p1: { x: 1270, y: 130 },
-    p2: { x: 1340, y: 90 },
-    p3: { x: 1440, y: 80 },
-  },
-]
-
-function getPointOnBezier(b: BezierSegment, t: number): { x: number; y: number } {
-  const mt = 1 - t
+// Interpolação cúbica de Bézier para coordenadas (x, y) e vetor tangente/normal
+function getBezierPointAndNormal(
+  p0: { x: number; y: number },
+  p1: { x: number; y: number },
+  p2: { x: number; y: number },
+  p3: { x: number; y: number },
+  t: number,
+) {
+  const clampedT = Math.max(0, Math.min(1, t))
+  const mt = 1 - clampedT
   const mt2 = mt * mt
   const mt3 = mt2 * mt
-  const t2 = t * t
-  const t3 = t2 * t
+  const t2 = clampedT * clampedT
+  const t3 = t2 * clampedT
 
-  const x = mt3 * b.p0.x + 3 * mt2 * t * b.p1.x + 3 * mt * t2 * b.p2.x + t3 * b.p3.x
-  const y = mt3 * b.p0.y + 3 * mt2 * t * b.p1.y + 3 * mt * t2 * b.p2.y + t3 * b.p3.y
-  return { x, y }
-}
+  const x = mt3 * p0.x + 3 * mt2 * clampedT * p1.x + 3 * mt * t2 * p2.x + t3 * p3.x
+  const y = mt3 * p0.y + 3 * mt2 * clampedT * p1.y + 3 * mt * t2 * p2.y + t3 * p3.y
 
-function getPointOnRoad(globalT: number): { x: number; y: number } {
-  const clamped = Math.max(0, Math.min(1, globalT))
-  const numSegs = ROAD_BEZIERS.length
-  const scaled = clamped * numSegs
-  let segIdx = Math.floor(scaled)
-  if (segIdx >= numSegs) segIdx = numSegs - 1
-  const localT = scaled - segIdx
-  return getPointOnBezier(ROAD_BEZIERS[segIdx], localT)
+  // Derivada primeira (tangente)
+  const dx = 3 * mt2 * (p1.x - p0.x) + 6 * mt * clampedT * (p2.x - p1.x) + 3 * t2 * (p3.x - p2.x)
+  const dy = 3 * mt2 * (p1.y - p0.y) + 6 * mt * clampedT * (p2.y - p1.y) + 3 * t2 * (p3.y - p2.y)
+
+  const len = Math.hypot(dx, dy) || 1
+  // Normal perpendicular unitária (-dy, dx)
+  const nx = -dy / len
+  const ny = dx / len
+
+  return { x, y, nx, ny }
 }
 
 export function ClientJourneyRoad({
@@ -278,20 +179,44 @@ export function ClientJourneyRoad({
     null,
   )
 
-  // Identificar qual checkpoint corresponde ao programa atual do participante
-  const activeCheckpointKey = useMemo(() => {
-    if (!currentProgramName) return null
+  // Encontrar o índice do programa atual do participante
+  const currentProgramIndex = useMemo(() => {
+    if (!currentProgramName) return -1
     const lower = currentProgramName.toLowerCase()
-    const found = CHECKPOINTS_CONFIG.find((cp) => cp.matchKeywords.some((kw) => lower.includes(kw)))
-    return found ? found.key : null
+    return ALL_PROGRAMS.findIndex((p) => p.matchKeywords.some((kw) => lower.includes(kw)))
   }, [currentProgramName])
 
-  const activeCheckpoint = useMemo(
-    () => CHECKPOINTS_CONFIG.find((cp) => cp.key === activeCheckpointKey) || null,
-    [activeCheckpointKey],
-  )
+  const currentProgram = currentProgramIndex >= 0 ? ALL_PROGRAMS[currentProgramIndex] : null
 
-  // Conversas ordenadas por data (cronológica ascendente: da mais antiga para a mais recente)
+  // Determinar o ponto final do trecho:
+  // Se for Maestria (último programa), o trecho vivido é Maestria até Fechamento/Legado
+  // Se for qualquer outro programa (ex: Sing, Alta Potência, Riquezas, Devir),
+  // o ponto final é o programa seguinte (Sing → Alta Potência, Alta Potência → Riquezas, etc)
+  const endPointConfig = useMemo(() => {
+    if (currentProgramIndex < 0) return null
+    if (currentProgramIndex === ALL_PROGRAMS.length - 1) {
+      // Maestria: ponto final é o Fechamento / Legado
+      return {
+        key: 'legado',
+        displayName: 'Legado & Maestria',
+        subtitle: 'Consolidação e fechamento da jornada',
+        color: '#004538',
+        accentColor: '#10b981',
+        isClosure: true,
+      }
+    }
+    const next = ALL_PROGRAMS[currentProgramIndex + 1]
+    return {
+      key: next.key,
+      displayName: next.displayName,
+      subtitle: next.subtitle,
+      color: next.color,
+      accentColor: next.accentColor,
+      isClosure: false,
+    }
+  }, [currentProgramIndex])
+
+  // Conversas ordenadas cronologicamente (da mais antiga para a mais recente)
   const sortedConversations = useMemo(() => {
     return [...conversations].sort((a, b) => {
       const dateA = a.date ? new Date(a.date).getTime() : 0
@@ -300,70 +225,128 @@ export function ClientJourneyRoad({
     })
   }, [conversations])
 
-  // Distribuir os pinos das conversas sobre o asfalto ao longo do trecho da etapa atual
-  const conversationPins = useMemo(() => {
-    if (!activeCheckpoint || sortedConversations.length === 0) return []
+  // Separação em duas séries de dados:
+  // 1. Encontros (laranja #D76B00) - ficam SOBRE o asfalto da estrada
+  // 2. Acompanhamentos (verde #004538) - ficam AO LADO da estrada como marcos paralelos
+  const { encontros, acompanhamentos } = useMemo(() => {
+    const encList: ClientRoadConversation[] = []
+    const acpList: ClientRoadConversation[] = []
 
-    const { start, end } = activeCheckpoint.tSegment
-    const count = sortedConversations.length
-
-    return sortedConversations.map((conv, idx) => {
-      let tVal: number
-      if (count === 1) {
-        tVal = (start + end) / 2
+    sortedConversations.forEach((conv) => {
+      const meta = classifyConversation(conv)
+      if (meta.isEncontro) {
+        encList.push(conv)
       } else {
-        tVal = start + (idx / (count - 1)) * (end - start)
+        acpList.push(conv)
       }
-      const pt = getPointOnRoad(tVal)
-      // Leve alternância vertical para não sobrepor a linha central pontilhada
-      const yOffset = (idx % 2 === 0 ? -1 : 1) * 6
+    })
+
+    return { encontros: encList, acompanhamentos: acpList }
+  }, [sortedConversations])
+
+  // Geometria da curva serpentina do trecho:
+  // ViewBox 1200 x 480
+  // Início em (140, 370) no círculo do programa atual
+  // Ponto final em (1060, 110) no círculo seguinte
+  // Control points criando uma curva em S suave, diagonal e elegante
+  const curvePoints = {
+    p0: { x: 140, y: 370 },
+    p1: { x: 420, y: 440 },
+    p2: { x: 780, y: 50 },
+    p3: { x: 1060, y: 110 },
+  }
+
+  const roadD = `M ${curvePoints.p0.x} ${curvePoints.p0.y} C ${curvePoints.p1.x} ${curvePoints.p1.y}, ${curvePoints.p2.x} ${curvePoints.p2.y}, ${curvePoints.p3.x} ${curvePoints.p3.y}`
+
+  // Mapear posições para Encontros SOBRE o asfalto (t de 0.18 a 0.82)
+  const encontroMarkers = useMemo(() => {
+    if (encontros.length === 0) return []
+    const startT = 0.2
+    const endT = 0.8
+    const count = encontros.length
+
+    return encontros.map((conv, idx) => {
+      const t = count === 1 ? 0.5 : startT + (idx / (count - 1)) * (endT - startT)
+      const pt = getBezierPointAndNormal(
+        curvePoints.p0,
+        curvePoints.p1,
+        curvePoints.p2,
+        curvePoints.p3,
+        t,
+      )
+      // Alternância de rótulo acima/abaixo para legibilidade impecável
+      const isAbove = idx % 2 === 0
       return {
         conversation: conv,
         index: idx + 1,
         x: pt.x,
-        y: pt.y + yOffset,
+        y: pt.y,
+        isAbove,
+        dateFormatted: conv.date ? format(new Date(conv.date), 'dd/MM') : `#${idx + 1}`,
       }
     })
-  }, [activeCheckpoint, sortedConversations])
+  }, [encontros, curvePoints])
 
-  // Determina a cor e o tipo descritivo da conversa (ex: Encontro vs Acompanhamento)
-  // Laranja Metanoia (#D76B00) e Verde Metanoia (#004538)
-  const getConversationVisualMeta = (conv: ClientRoadConversation) => {
-    // Se format for 'presencial' ou 'telefone' ou se a síntese contiver menção a encontro, ou intercalado por formato:
-    // Distinção natural no modelo de dados de conversations:
-    // format === 'presencial' | 'video' | 'telefone'
-    // Presencial/vídeo presencial ou tipo encontro = Laranja #D76B00, Acompanhamento contínuo = Verde #004538
-    const isEncontro =
-      conv.format === 'presencial' ||
-      (conv.synthesis && /encontro|reuni[aã]o|imers[aã]o/i.test(conv.synthesis))
-    const color = isEncontro ? '#D76B00' : '#004538'
-    const label = isEncontro ? 'Encontro' : 'Acompanhamento'
-    return { isEncontro, color, label }
-  }
+  // Mapear posições para Acompanhamentos AO LADO da estrada (offset paralelo via normal da curva)
+  const acompanhamentoMarkers = useMemo(() => {
+    if (acompanhamentos.length === 0) return []
+    const startT = 0.16
+    const endT = 0.84
+    const count = acompanhamentos.length
 
-  const roadD =
-    'M -40 460 ' +
-    'C 60 460, 100 442, 185 442 ' +
-    'C 280 442, 330 350, 435 350 ' +
-    'C 540 350, 590 288, 695 288 ' +
-    'C 800 288, 850 220, 955 220 ' +
-    'C 1060 220, 1100 130, 1195 130 ' +
-    'C 1270 130, 1340 90, 1440 80'
+    return acompanhamentos.map((conv, idx) => {
+      const t = count === 1 ? 0.5 : startT + (idx / (count - 1)) * (endT - startT)
+      const pt = getBezierPointAndNormal(
+        curvePoints.p0,
+        curvePoints.p1,
+        curvePoints.p2,
+        curvePoints.p3,
+        t,
+      )
+      // Distância ao lado da estrada:
+      // O asfalto tem raio ~36 (largura 72).
+      // Colocamos o marco a 56px ao lado da linha central (fora da margem do asfalto)
+      // Alternamos lado superior/inferior para distribuir harmoniosamente ao longo da viagem
+      const side = idx % 2 === 0 ? 1 : -1
+      const offsetDist = 58 * side
+      const markerX = pt.x + pt.nx * offsetDist
+      const markerY = pt.y + pt.ny * offsetDist
 
-  const renderIconForCheckpoint = (key: string) => {
+      // Ponto de conexão na borda do asfalto
+      const roadEdgeX = pt.x + pt.nx * (36 * side)
+      const roadEdgeY = pt.y + pt.ny * (36 * side)
+
+      const isLabelAbove = side > 0
+
+      return {
+        conversation: conv,
+        index: idx + 1,
+        x: markerX,
+        y: markerY,
+        edgeX: roadEdgeX,
+        edgeY: roadEdgeY,
+        isLabelAbove,
+        dateFormatted: conv.date ? format(new Date(conv.date), 'dd/MM') : `#${idx + 1}`,
+      }
+    })
+  }, [acompanhamentos, curvePoints])
+
+  const renderIconForProgram = (key?: string) => {
     switch (key) {
       case 'sing':
-        return <Sparkles className="w-6 h-6" />
+        return <Sparkles className="w-7 h-7 text-white" />
       case 'alta-potencia':
-        return <Zap className="w-6 h-6" />
+        return <Zap className="w-7 h-7 text-white" />
       case 'riquezas':
-        return <Gem className="w-6 h-6" />
+        return <Gem className="w-7 h-7 text-white" />
       case 'devir':
-        return <Flame className="w-6 h-6" />
+        return <Flame className="w-7 h-7 text-white" />
       case 'maestria':
-        return <Award className="w-6 h-6" />
+        return <Award className="w-7 h-7 text-white" />
+      case 'legado':
+        return <Flag className="w-7 h-7 text-white" />
       default:
-        return <Milestone className="w-6 h-6" />
+        return <Milestone className="w-7 h-7 text-white" />
     }
   }
 
@@ -376,646 +359,663 @@ export function ClientJourneyRoad({
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <span className="text-[11px] font-bold uppercase tracking-wider text-metanoia-orange-700">
-                Mapa da Minha Jornada
+                Minha Jornada Metanoia
               </span>
-              {activeCheckpoint ? (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-metanoia-green-50 text-metanoia-green-800 border border-metanoia-green-300">
-                  <span className="w-2 h-2 rounded-full bg-metanoia-green-600 animate-pulse" />
-                  Sua etapa: {activeCheckpoint.displayName}
+              {currentProgram ? (
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-metanoia-orange-50 text-metanoia-orange-900 border border-metanoia-orange-200">
+                  <span className="w-2 h-2 rounded-full bg-metanoia-orange-600 animate-pulse" />
+                  Sua etapa: {currentProgram.displayName}
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-stone-100 text-stone-600">
-                  Sem etapa ativa
+                  Sem programa definido
                 </span>
               )}
             </div>
             <CardTitle className="text-xl sm:text-2xl font-serif font-bold text-stone-900 flex items-center gap-2">
               <Milestone className="w-5 h-5 text-metanoia-orange-500" />
-              Minha Jornada Metanoia
+              Trecho da Sua Jornada
             </CardTitle>
             <p className="text-xs sm:text-sm text-stone-600 max-w-2xl">
-              Sua trajetória através dos 5 programas Metanoia. A etapa em que você está inscrito
-              está em destaque, com cada conversa realizada marcada sobre a estrada.
+              Zoom exclusivo no trecho do programa em que você está inscrito. Acompanhe os marcos
+              vividos e veja para onde sua trajetória aponta.
             </p>
           </div>
 
-          <div className="flex items-center gap-1.5 text-xs text-muted-foreground self-start sm:self-auto flex-wrap">
-            {CHECKPOINTS_CONFIG.map((cp, idx) => {
-              const isActive = cp.key === activeCheckpointKey
-              return (
-                <span key={cp.key} className="flex items-center gap-1.5">
-                  <span
-                    className={
-                      isActive
-                        ? 'font-bold text-metanoia-green-800 bg-metanoia-green-50 px-2 py-0.5 rounded border border-metanoia-green-300'
-                        : 'text-stone-400 font-medium'
-                    }
-                  >
-                    {cp.displayName}
-                  </span>
-                  {idx < CHECKPOINTS_CONFIG.length - 1 && <span className="text-stone-300">→</span>}
-                </span>
-              )
-            })}
-          </div>
+          {/* Rótulo de navegação do trecho: Etapa Atual → Próxima Etapa */}
+          {currentProgram && endPointConfig && (
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-stone-200 shadow-2xs text-xs self-start sm:self-auto">
+              <span className="font-bold text-metanoia-orange-700">
+                {currentProgram.displayName}
+              </span>
+              <ArrowRight className="w-3.5 h-3.5 text-stone-400" />
+              <span className="font-medium text-stone-600">{endPointConfig.displayName}</span>
+            </div>
+          )}
         </div>
       </CardHeader>
 
       <CardContent className="p-3 sm:p-5">
-        {/* BANNER INFORMATIVO SE CLIENTE SEM ETAPA DEFINIDA */}
-        {!activeCheckpoint && (
-          <div className="mb-4 p-4 rounded-xl border border-dashed border-stone-300 bg-stone-50/70 text-center space-y-1.5">
-            <Compass className="w-8 h-8 text-stone-400 mx-auto" />
-            <p className="font-serif font-bold text-stone-800 text-base">
+        {/* ============================================================== */}
+        {/* ESTADO VAZIO: CLIENTE SEM PROGRAMA DEFINIDO                    */}
+        {/* ============================================================== */}
+        {!currentProgram ? (
+          <div className="p-8 sm:p-12 rounded-2xl border border-dashed border-stone-300 bg-stone-50/70 text-center space-y-3">
+            <div className="w-14 h-14 rounded-full bg-stone-100 flex items-center justify-center mx-auto text-stone-400">
+              <Compass className="w-7 h-7" />
+            </div>
+            <h3 className="font-serif font-bold text-stone-800 text-lg sm:text-xl">
               Pronto para iniciar sua Jornada?
-            </p>
-            <p className="text-xs text-stone-500 max-w-md mx-auto">
-              Sua conta ainda não está associada a uma etapa de programa. Converse com seu educador
-              Metanoia para ativar sua inscrição e começar sua trajetória.
+            </h3>
+            <p className="text-xs sm:text-sm text-stone-500 max-w-md mx-auto leading-relaxed">
+              Sua conta ainda não está vinculada a um programa ativo da Metanoia. Converse com seu
+              educador para definir sua etapa inicial e visualizar sua estrada de desenvolvimento.
             </p>
           </div>
-        )}
+        ) : (
+          <>
+            {/* ============================================================== */}
+            {/* VISÃO DESKTOP: TRECHO VIVIDO EM DIAGONAL COM ZOOM EXCLUSIVO    */}
+            {/* ============================================================== */}
+            <div className="hidden md:block relative w-full rounded-2xl overflow-hidden border border-emerald-950/15 shadow-inner bg-gradient-to-tr from-[#f4f8f5] via-[#fafcfb] to-[#f7f9f8]">
+              {/* Iluminação suave de fundo */}
+              <div className="absolute inset-0 pointer-events-none">
+                <div className="absolute -top-16 -right-16 w-96 h-96 bg-gradient-to-bl from-metanoia-orange-100/25 via-transparent to-transparent rounded-full blur-3xl" />
+                <div className="absolute -bottom-16 -left-16 w-96 h-96 bg-gradient-to-tr from-emerald-100/35 via-transparent to-transparent rounded-full blur-3xl" />
+              </div>
 
-        {/* ============================================================== */}
-        {/* VISÃO DESKTOP: Estrada Serpenteante com Pontos das Conversas   */}
-        {/* ============================================================== */}
-        <div className="hidden md:block relative w-full rounded-2xl overflow-hidden border border-emerald-950/15 shadow-inner bg-gradient-to-tr from-[#f4f8f5] via-[#fafcfb] to-[#f7f9f8]">
-          {/* Iluminação sutil de fundo */}
-          <div className="absolute inset-0 pointer-events-none">
-            <div className="absolute -top-16 -right-16 w-96 h-96 bg-gradient-to-bl from-metanoia-orange-100/20 via-transparent to-transparent rounded-full blur-3xl" />
-            <div className="absolute -bottom-16 -left-16 w-96 h-96 bg-gradient-to-tr from-emerald-100/30 via-transparent to-transparent rounded-full blur-3xl" />
-          </div>
-
-          <div className="relative w-full py-4 select-none">
-            <svg
-              viewBox="0 0 1400 620"
-              className="w-full h-auto drop-shadow-sm"
-              style={{ maxHeight: '640px' }}
-            >
-              <defs>
-                {/* Sombra da estrada */}
-                <filter id="clientRoadDropShadow" x="-10%" y="-10%" width="120%" height="130%">
-                  <feDropShadow
-                    dx="0"
-                    dy="10"
-                    stdDeviation="12"
-                    floodColor="#001a14"
-                    floodOpacity="0.25"
-                  />
-                </filter>
-
-                {/* Sombra dos cartões */}
-                <filter id="clientCardShadow" x="-20%" y="-20%" width="140%" height="140%">
-                  <feDropShadow
-                    dx="0"
-                    dy="6"
-                    stdDeviation="8"
-                    floodColor="#001a14"
-                    floodOpacity="0.12"
-                  />
-                </filter>
-
-                {/* Sombra do pino de conversa */}
-                <filter id="convPinShadow" x="-30%" y="-30%" width="160%" height="160%">
-                  <feDropShadow
-                    dx="0"
-                    dy="2"
-                    stdDeviation="3"
-                    floodColor="#000000"
-                    floodOpacity="0.35"
-                  />
-                </filter>
-
-                {/* Gradiente do asfalto escuro */}
-                <linearGradient id="clientAsphaltGrad" x1="0%" y1="100%" x2="100%" y2="0%">
-                  <stop offset="0%" stopColor="#002b22" />
-                  <stop offset="50%" stopColor="#00352b" />
-                  <stop offset="100%" stopColor="#004034" />
-                </linearGradient>
-              </defs>
-
-              {/* Linhas topográficas sutis */}
-              <path
-                d="M -50 520 C 300 550, 700 480, 1450 300"
-                fill="none"
-                stroke="#004538"
-                strokeWidth="1"
-                strokeOpacity="0.05"
-              />
-              <path
-                d="M -50 360 C 400 300, 800 240, 1450 140"
-                fill="none"
-                stroke="#004538"
-                strokeWidth="1"
-                strokeOpacity="0.05"
-              />
-              <path
-                d="M -50 200 C 350 170, 750 120, 1450 40"
-                fill="none"
-                stroke="#004538"
-                strokeWidth="1"
-                strokeOpacity="0.04"
-              />
-
-              {/* CAMADA 1: A ESTRADA SERPENTEANTE */}
-              <g filter="url(#clientRoadDropShadow)">
-                <path
-                  d={roadD}
-                  fill="none"
-                  stroke="url(#clientAsphaltGrad)"
-                  strokeWidth="78"
-                  strokeLinecap="butt"
-                  strokeLinejoin="round"
-                />
-                <path
-                  d={roadD}
-                  fill="none"
-                  stroke="#ffffff"
-                  strokeWidth="3.5"
-                  strokeOpacity="0.9"
-                  strokeLinecap="butt"
-                  strokeLinejoin="round"
-                  transform="translate(0, -36)"
-                />
-                <path
-                  d={roadD}
-                  fill="none"
-                  stroke="#ffffff"
-                  strokeWidth="3.5"
-                  strokeOpacity="0.9"
-                  strokeLinecap="butt"
-                  strokeLinejoin="round"
-                  transform="translate(0, 36)"
-                />
-                <path
-                  d={roadD}
-                  fill="none"
-                  stroke="#ffffff"
-                  strokeWidth="2.5"
-                  strokeDasharray="14 14"
-                  strokeOpacity="0.75"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </g>
-
-              {/* CAMADA 2: CONECTORES TRIANGULARES (PONTAS) */}
-              {CHECKPOINTS_CONFIG.map((cp) => {
-                const isActive = cp.key === activeCheckpointKey
-                const isAbove = cp.side === 'above'
-                const targetY = isAbove ? cp.pt.y - 10 : cp.pt.y + 10
-                const originY = isAbove ? cp.pt.cardY + 84 : cp.pt.cardY - 84
-                const halfW = 16
-
-                const triPath = `M ${cp.pt.cardX - halfW} ${originY} L ${cp.pt.cardX + halfW} ${originY} L ${cp.pt.cardX} ${targetY} Z`
-
-                return (
-                  <g
-                    key={`pin-triangle-${cp.key}`}
-                    className="transition-all"
-                    opacity={isActive ? 1 : 0.3}
-                  >
-                    <path
-                      d={triPath}
-                      fill={isActive ? cp.color.primary : '#94a3b8'}
-                      opacity={isActive ? 0.95 : 0.4}
-                    />
-                  </g>
-                )
-              })}
-
-              {/* CAMADA 3: PINOS DOS CHECKPOINTS PRINCIPAIS SOBRE O ASFALTO */}
-              {CHECKPOINTS_CONFIG.map((cp) => {
-                const isActive = cp.key === activeCheckpointKey
-
-                return (
-                  <g
-                    key={`road-pin-${cp.key}`}
-                    opacity={isActive ? 1 : 0.35}
-                    style={{ pointerEvents: 'none' }}
-                  >
-                    {/* Halo de destaque apenas para etapa ativa */}
-                    {isActive && (
-                      <circle
-                        cx={cp.pt.x}
-                        cy={cp.pt.y}
-                        r="24"
-                        fill={cp.color.primary}
-                        opacity="0.35"
-                        className="animate-pulse"
+              <div className="relative w-full py-4 select-none">
+                <svg
+                  viewBox="0 0 1200 480"
+                  className="w-full h-auto drop-shadow-sm"
+                  style={{ maxHeight: '560px' }}
+                >
+                  <defs>
+                    {/* Sombra da estrada */}
+                    <filter id="roadSegmentShadow" x="-10%" y="-10%" width="120%" height="130%">
+                      <feDropShadow
+                        dx="0"
+                        dy="8"
+                        stdDeviation="10"
+                        floodColor="#001a14"
+                        floodOpacity="0.28"
                       />
-                    )}
-                    <circle
-                      cx={cp.pt.x}
-                      cy={cp.pt.y}
-                      r={isActive ? '13' : '10'}
-                      fill={isActive ? '#002820' : '#475569'}
-                      stroke={isActive ? '#ffffff' : '#cbd5e1'}
-                      strokeWidth={isActive ? '3.5' : '2'}
-                      className="drop-shadow-xs"
+                    </filter>
+
+                    {/* Sombra dos círculos de etapa */}
+                    <filter id="endpointCircleShadow" x="-30%" y="-30%" width="160%" height="160%">
+                      <feDropShadow
+                        dx="0"
+                        dy="6"
+                        stdDeviation="8"
+                        floodColor="#001a14"
+                        floodOpacity="0.2"
+                      />
+                    </filter>
+
+                    {/* Sombra dos pontos/bolinhas */}
+                    <filter id="pointDropShadow" x="-40%" y="-40%" width="180%" height="180%">
+                      <feDropShadow
+                        dx="0"
+                        dy="2"
+                        stdDeviation="3"
+                        floodColor="#000000"
+                        floodOpacity="0.35"
+                      />
+                    </filter>
+
+                    {/* Gradiente do asfalto escuro Metanoia */}
+                    <linearGradient id="roadSegmentAsphalt" x1="0%" y1="100%" x2="100%" y2="0%">
+                      <stop offset="0%" stopColor="#002b22" />
+                      <stop offset="50%" stopColor="#00352b" />
+                      <stop offset="100%" stopColor="#004034" />
+                    </linearGradient>
+
+                    {/* Gradiente do selo SUA ETAPA */}
+                    <linearGradient id="badgeSuaEtapaGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stopColor="#D76B00" />
+                      <stop offset="100%" stopColor="#ff8a1e" />
+                    </linearGradient>
+                  </defs>
+
+                  {/* Linhas topográficas sutis de fundo */}
+                  <path
+                    d="M 50 430 C 400 460, 800 280, 1150 180"
+                    fill="none"
+                    stroke="#004538"
+                    strokeWidth="1"
+                    strokeOpacity="0.05"
+                  />
+                  <path
+                    d="M 50 300 C 450 330, 750 140, 1150 60"
+                    fill="none"
+                    stroke="#004538"
+                    strokeWidth="1"
+                    strokeOpacity="0.04"
+                  />
+
+                  {/* ============================================================== */}
+                  {/* CAMADA 1: A ESTRADA SERPENTEANTE DO TRECHO                     */}
+                  {/* Visual Metanoia: asfalto escuro, bordas brancas, faixa central */}
+                  {/* ============================================================== */}
+                  <g filter="url(#roadSegmentShadow)">
+                    {/* Asfalto escuro (largura 72) */}
+                    <path
+                      d={roadD}
+                      fill="none"
+                      stroke="url(#roadSegmentAsphalt)"
+                      strokeWidth="72"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
                     />
-                    <circle
-                      cx={cp.pt.x}
-                      cy={cp.pt.y}
-                      r={isActive ? '5.5' : '3.5'}
-                      fill={isActive ? cp.color.primary : '#94a3b8'}
+                    {/* Faixa branca da borda superior */}
+                    <path
+                      d={roadD}
+                      fill="none"
+                      stroke="#ffffff"
+                      strokeWidth="3"
+                      strokeOpacity="0.9"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      transform="translate(0, -32)"
+                    />
+                    {/* Faixa branca da borda inferior */}
+                    <path
+                      d={roadD}
+                      fill="none"
+                      stroke="#ffffff"
+                      strokeWidth="3"
+                      strokeOpacity="0.9"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      transform="translate(0, 32)"
+                    />
+                    {/* Faixa central tracejada (linhas brancas pontilhadas da estrada) */}
+                    <path
+                      d={roadD}
+                      fill="none"
+                      stroke="#ffffff"
+                      strokeWidth="2.5"
+                      strokeDasharray="12 12"
+                      strokeOpacity="0.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
                     />
                   </g>
-                )
-              })}
 
-              {/* CAMADA 4: CARTÕES GRANDES (ANÉIS ALTERNADOS ACIMA/ABAIXO) */}
-              {CHECKPOINTS_CONFIG.map((cp) => {
-                const isActive = cp.key === activeCheckpointKey
-                const isAbove = cp.side === 'above'
-                const ringR = 48
-                const ringStroke = 12
+                  {/* ============================================================== */}
+                  {/* CAMADA 2: ACOMPANHAMENTOS / CONVERSAS (AO LADO DA ESTRADA)     */}
+                  {/* Cor verde #004538, marcos paralelos que 'ajudam a mantê-lo     */}
+                  {/* na estrada', com data visível ao lado e guia pontilhada        */}
+                  {/* ============================================================== */}
+                  {acompanhamentoMarkers.map((marker) => {
+                    const labelYOffset = marker.isLabelAbove ? -14 : 16
 
-                return (
+                    return (
+                      <g
+                        key={`acp-marker-${marker.conversation.id}`}
+                        className="cursor-pointer group"
+                        onClick={() => setSelectedConversation(marker.conversation)}
+                        filter="url(#pointDropShadow)"
+                      >
+                        {/* Linha-guia conectando o ponto ao lado com a borda da estrada */}
+                        <line
+                          x1={marker.x}
+                          y1={marker.y}
+                          x2={marker.edgeX}
+                          y2={marker.edgeY}
+                          stroke="#004538"
+                          strokeWidth="1.5"
+                          strokeDasharray="3 3"
+                          opacity="0.55"
+                        />
+
+                        {/* Halo ao passar o mouse */}
+                        <circle
+                          cx={marker.x}
+                          cy={marker.y}
+                          r="16"
+                          fill="#004538"
+                          opacity="0.15"
+                          className="transition-all group-hover:opacity-35 group-hover:scale-125"
+                        />
+
+                        {/* Ponto pequeno verde ao lado da estrada */}
+                        <circle
+                          cx={marker.x}
+                          cy={marker.y}
+                          r="7"
+                          fill="#004538"
+                          stroke="#ffffff"
+                          strokeWidth="2.5"
+                          className="transition-transform group-hover:scale-125"
+                        />
+                        <circle
+                          cx={marker.x}
+                          cy={marker.y}
+                          r="2"
+                          fill="#ffffff"
+                          className="pointer-events-none"
+                        />
+
+                        {/* Rótulo da data visível ao lado do ponto */}
+                        <g
+                          transform={`translate(${marker.x}, ${marker.y + labelYOffset})`}
+                          className="transition-all duration-200 group-hover:scale-110"
+                        >
+                          <rect
+                            x="-25"
+                            y={marker.isLabelAbove ? -15 : 0}
+                            width="50"
+                            height="16"
+                            rx="8"
+                            fill="#ffffff"
+                            stroke="#004538"
+                            strokeWidth="1.5"
+                            className="drop-shadow-xs"
+                          />
+                          <text
+                            x="0"
+                            y={marker.isLabelAbove ? -3.5 : 11.5}
+                            textAnchor="middle"
+                            fill="#004538"
+                            fontSize="9"
+                            fontWeight="700"
+                            fontFamily="monospace, system-ui, sans-serif"
+                          >
+                            {marker.dateFormatted}
+                          </text>
+                        </g>
+                      </g>
+                    )
+                  })}
+
+                  {/* ============================================================== */}
+                  {/* CAMADA 3: ENCONTROS (BOLINHAS PEQUENAS SOBRE O ASFALTO)       */}
+                  {/* Cor laranja #D76B00, ordenadas por data, rótulo visível ao lado*/}
+                  {/* ============================================================== */}
+                  {encontroMarkers.map((marker) => {
+                    const labelYOffset = marker.isAbove ? -20 : 20
+                    const pointerLineY = marker.isAbove ? -10 : 10
+
+                    return (
+                      <g
+                        key={`enc-marker-${marker.conversation.id}`}
+                        className="cursor-pointer group"
+                        onClick={() => setSelectedConversation(marker.conversation)}
+                        filter="url(#pointDropShadow)"
+                      >
+                        {/* Haste sutil para afastar a caixinha da data */}
+                        <line
+                          x1={marker.x}
+                          y1={marker.y}
+                          x2={marker.x}
+                          y2={marker.y + pointerLineY}
+                          stroke="#D76B00"
+                          strokeWidth="1.5"
+                          strokeDasharray="2 2"
+                          opacity="0.7"
+                        />
+
+                        {/* Halo ao passar o mouse */}
+                        <circle
+                          cx={marker.x}
+                          cy={marker.y}
+                          r="16"
+                          fill="#D76B00"
+                          opacity="0.2"
+                          className="transition-all group-hover:opacity-40 group-hover:scale-125"
+                        />
+
+                        {/* Bolinha pequena laranja sobre o asfalto */}
+                        <circle
+                          cx={marker.x}
+                          cy={marker.y}
+                          r="7.5"
+                          fill="#D76B00"
+                          stroke="#ffffff"
+                          strokeWidth="2.5"
+                          className="transition-transform group-hover:scale-125"
+                        />
+                        <circle
+                          cx={marker.x}
+                          cy={marker.y}
+                          r="2.5"
+                          fill="#ffffff"
+                          className="pointer-events-none"
+                        />
+
+                        {/* Rótulo da data visível ao lado da bolinha */}
+                        <g
+                          transform={`translate(${marker.x}, ${marker.y + labelYOffset})`}
+                          className="transition-all duration-200 group-hover:scale-110"
+                        >
+                          <rect
+                            x="-26"
+                            y={marker.isAbove ? -15 : 0}
+                            width="52"
+                            height="16"
+                            rx="8"
+                            fill="#ffffff"
+                            stroke="#D76B00"
+                            strokeWidth="1.5"
+                            className="drop-shadow-xs"
+                          />
+                          <text
+                            x="0"
+                            y={marker.isAbove ? -3.5 : 11.5}
+                            textAnchor="middle"
+                            fill="#D76B00"
+                            fontSize="9.5"
+                            fontWeight="700"
+                            fontFamily="monospace, system-ui, sans-serif"
+                          >
+                            {marker.dateFormatted}
+                          </text>
+                        </g>
+                      </g>
+                    )
+                  })}
+
+                  {/* ============================================================== */}
+                  {/* CAMADA 4: CÍRCULO INICIAL DO TRECHO (PROGRAMA ATUAL)           */}
+                  {/* Selo 'SUA ETAPA' em destaque sobre o círculo                   */}
+                  {/* ============================================================== */}
                   <g
-                    key={`card-group-${cp.key}`}
-                    className="transition-all duration-300"
-                    opacity={isActive ? 1 : 0.3}
-                    filter={isActive ? 'url(#clientCardShadow)' : undefined}
-                    style={{ pointerEvents: 'none' }}
+                    transform={`translate(${curvePoints.p0.x}, ${curvePoints.p0.y})`}
+                    filter="url(#endpointCircleShadow)"
                   >
-                    {/* Título textual */}
-                    <g>
+                    {/* Pulso / Halo suave */}
+                    <circle
+                      cx="0"
+                      cy="0"
+                      r="54"
+                      fill={currentProgram.color}
+                      opacity="0.18"
+                      className="animate-pulse"
+                    />
+
+                    {/* Fundo do círculo inicial */}
+                    <circle
+                      cx="0"
+                      cy="0"
+                      r="42"
+                      fill="#ffffff"
+                      stroke={currentProgram.color}
+                      strokeWidth="6"
+                    />
+                    <circle cx="0" cy="0" r="36" fill={currentProgram.color} />
+
+                    {/* Ícone no centro do círculo inicial */}
+                    <g transform="translate(-14, -14)">
+                      {renderIconForProgram(currentProgram.key)}
+                    </g>
+
+                    {/* SELO 'SUA ETAPA' NO CÍRCULO INICIAL */}
+                    <g transform="translate(-46, -64)">
+                      <rect
+                        width="92"
+                        height="22"
+                        rx="11"
+                        fill="url(#badgeSuaEtapaGrad)"
+                        stroke="#ffffff"
+                        strokeWidth="2"
+                        className="drop-shadow-sm"
+                      />
                       <text
-                        x={cp.pt.cardX}
-                        y={isAbove ? cp.pt.cardY - 76 : cp.pt.cardY + 84}
+                        x="46"
+                        y="14.5"
                         textAnchor="middle"
-                        className={`font-serif text-[15px] ${
-                          isActive ? 'font-bold fill-stone-900' : 'font-medium fill-stone-400'
-                        }`}
-                        style={{ fontFamily: 'Georgia, serif' }}
+                        fill="#ffffff"
+                        fontSize="10"
+                        fontWeight="800"
+                        letterSpacing="0.06em"
                       >
-                        {cp.displayName}
-                      </text>
-                      <text
-                        x={cp.pt.cardX}
-                        y={isAbove ? cp.pt.cardY - 58 : cp.pt.cardY + 102}
-                        textAnchor="middle"
-                        className={`text-[11px] font-medium ${
-                          isActive ? 'fill-metanoia-green-800 font-semibold' : 'fill-stone-400'
-                        }`}
-                      >
-                        {isActive
-                          ? `${sortedConversations.length} ${
-                              sortedConversations.length === 1
-                                ? 'conversa registrada'
-                                : 'conversas registradas'
-                            }`
-                          : cp.subtitle}
+                        SUA ETAPA
                       </text>
                     </g>
 
-                    {/* Fundo do anel */}
-                    <circle
-                      cx={cp.pt.cardX}
-                      cy={cp.pt.cardY}
-                      r={ringR}
-                      fill="#ffffff"
-                      opacity={isActive ? 1 : 0.7}
-                    />
-                    {/* Fundo interno suave */}
-                    <circle
-                      cx={cp.pt.cardX}
-                      cy={cp.pt.cardY}
-                      r={ringR - ringStroke / 2}
-                      fill={isActive ? cp.color.lightBg : '#f1f5f9'}
-                    />
-                    {/* Anel grosso colorido */}
-                    <circle
-                      cx={cp.pt.cardX}
-                      cy={cp.pt.cardY}
-                      r={ringR - ringStroke / 2}
-                      fill="none"
-                      stroke={isActive ? cp.color.primary : '#cbd5e1'}
-                      strokeWidth={isActive ? ringStroke + 2 : ringStroke}
-                    />
-                    {/* Borda fina externa */}
-                    <circle
-                      cx={cp.pt.cardX}
-                      cy={cp.pt.cardY}
-                      r={ringR}
-                      fill="none"
-                      stroke="#ffffff"
-                      strokeWidth="2"
-                    />
-
-                    {/* Ícone no centro do anel */}
-                    <foreignObject
-                      x={cp.pt.cardX - 24}
-                      y={cp.pt.cardY - 24}
-                      width="48"
-                      height="48"
-                      className="pointer-events-none"
-                    >
-                      <div
-                        className="w-full h-full flex items-center justify-center"
-                        style={{ color: isActive ? cp.color.primary : '#94a3b8' }}
+                    {/* Rótulo de texto abaixo do círculo */}
+                    <g transform="translate(0, 62)">
+                      <text
+                        x="0"
+                        y="0"
+                        textAnchor="middle"
+                        className="font-serif font-bold text-[15px] fill-stone-900"
+                        style={{ fontFamily: 'Georgia, serif' }}
                       >
-                        {renderIconForCheckpoint(cp.key)}
-                      </div>
-                    </foreignObject>
-
-                    {/* Badge numérica #1, #2... */}
-                    <circle
-                      cx={cp.pt.cardX + 34}
-                      cy={cp.pt.cardY - 34}
-                      r="12"
-                      fill="#ffffff"
-                      stroke={isActive ? cp.color.primary : '#cbd5e1'}
-                      strokeWidth="2"
-                    />
-                    <text
-                      x={cp.pt.cardX + 34}
-                      y={cp.pt.cardY - 30}
-                      textAnchor="middle"
-                      className={`text-[10px] font-bold ${
-                        isActive ? 'fill-stone-900' : 'fill-stone-400'
-                      }`}
-                      style={{ fontFamily: 'system-ui, sans-serif' }}
-                    >
-                      {cp.level}
-                    </text>
-
-                    {/* Tag "SUA ETAPA" flutuante para a etapa ativa */}
-                    {isActive && (
-                      <g
-                        transform={`translate(${cp.pt.cardX - 42}, ${isAbove ? cp.pt.cardY - 110 : cp.pt.cardY + 115})`}
+                        {currentProgram.displayName}
+                      </text>
+                      <text
+                        x="0"
+                        y="16"
+                        textAnchor="middle"
+                        className="text-[11px] font-medium fill-stone-500"
                       >
+                        Ponto de partida atual
+                      </text>
+                    </g>
+                  </g>
+
+                  {/* ============================================================== */}
+                  {/* CAMADA 5: CÍRCULO FINAL DO TRECHO (PROGRAMA SEGUINTE)          */}
+                  {/* Mostra o que o cliente pode viver pela frente                 */}
+                  {/* ============================================================== */}
+                  {endPointConfig && (
+                    <g
+                      transform={`translate(${curvePoints.p3.x}, ${curvePoints.p3.y})`}
+                      filter="url(#endpointCircleShadow)"
+                    >
+                      {/* Círculo do ponto final */}
+                      <circle
+                        cx="0"
+                        cy="0"
+                        r="38"
+                        fill="#ffffff"
+                        stroke={endPointConfig.color}
+                        strokeWidth="5"
+                        strokeDasharray={endPointConfig.isClosure ? 'none' : '6 3'}
+                      />
+                      <circle cx="0" cy="0" r="32" fill={endPointConfig.color} />
+
+                      {/* Ícone no centro */}
+                      <g transform="translate(-14, -14)">
+                        {renderIconForProgram(endPointConfig.key)}
+                      </g>
+
+                      {/* Selo 'O QUE VEM PELA FRENTE' ou 'FECHAMENTO' */}
+                      <g transform="translate(-62, -56)">
                         <rect
-                          width="84"
+                          width="124"
                           height="20"
                           rx="10"
-                          fill="#D76B00"
+                          fill="#004538"
+                          stroke="#ffffff"
+                          strokeWidth="1.5"
                           className="drop-shadow-xs"
                         />
                         <text
-                          x="42"
+                          x="62"
                           y="13.5"
                           textAnchor="middle"
                           fill="#ffffff"
-                          fontSize="9.5"
-                          fontWeight="bold"
-                          letterSpacing="0.05em"
+                          fontSize="9"
+                          fontWeight="700"
+                          letterSpacing="0.04em"
                         >
-                          SUA ETAPA
+                          {endPointConfig.isClosure ? 'FECHAMENTO' : 'O QUE VEM PELA FRENTE'}
                         </text>
                       </g>
-                    )}
-                  </g>
-                )
-              })}
 
-              {/* ============================================================== */}
-              {/* CAMADA 5: CHECKPOINTS DAS CONVERSAS REGISTRADAS DO CLIENTE     */}
-              {/* Bolinhas pequenas diretamente sobre o asfalto, com rótulo      */}
-              {/* da data visível ao lado e distinção de cores Metanoia          */}
-              {/* (#D76B00 Laranja para Encontro / #004538 Verde para Acompanh.) */}
-              {/* ============================================================== */}
-              {conversationPins.map((pin) => {
-                const dateText = pin.conversation.date
-                  ? format(new Date(pin.conversation.date), 'dd/MM')
-                  : `#${pin.index}`
-                const { isEncontro, color, label } = getConversationVisualMeta(pin.conversation)
-                // Alternância do rótulo da data para legibilidade impecável (acima/abaixo da bolinha)
-                const isLabelAbove = pin.index % 2 === 1
-                const labelYOffset = isLabelAbove ? -18 : 18
-                const pointerLineY = isLabelAbove ? -10 : 10
-
-                return (
-                  <g
-                    key={`conv-pin-${pin.conversation.id}`}
-                    className="cursor-pointer group"
-                    onClick={() => setSelectedConversation(pin.conversation)}
-                    filter="url(#convPinShadow)"
-                  >
-                    {/* Linha/haste indicadora sutil apontando para a data */}
-                    <line
-                      x1={pin.x}
-                      y1={pin.y}
-                      x2={pin.x}
-                      y2={pin.y + pointerLineY}
-                      stroke={color}
-                      strokeWidth="1.5"
-                      strokeDasharray="2 2"
-                      opacity="0.6"
-                    />
-
-                    {/* Halo de hover/clique */}
-                    <circle
-                      cx={pin.x}
-                      cy={pin.y}
-                      r="15"
-                      fill={color}
-                      opacity="0.15"
-                      className="transition-all group-hover:opacity-40 group-hover:scale-125"
-                    />
-
-                    {/* Bolinha pequena sobre o asfalto (conforme esboço do usuário) */}
-                    {/* Borda branca nítida de contraste com o asfalto */}
-                    <circle
-                      cx={pin.x}
-                      cy={pin.y}
-                      r="7.5"
-                      fill={color}
-                      stroke="#ffffff"
-                      strokeWidth="2.5"
-                      className="transition-transform group-hover:scale-125 drop-shadow-sm"
-                    />
-
-                    {/* Núcleo interno com tom complementar para acabamento refinado */}
-                    <circle
-                      cx={pin.x}
-                      cy={pin.y}
-                      r="2.5"
-                      fill="#ffffff"
-                      className="pointer-events-none"
-                    />
-
-                    {/* RÓTULO DA DATA VISÍVEL AO LADO / EM CIMA DA BOLINHA */}
-                    <g
-                      transform={`translate(${pin.x}, ${pin.y + labelYOffset})`}
-                      className="transition-all duration-200 group-hover:scale-110"
-                    >
-                      {/* Caixa de fundo do rótulo com cantos arredondados */}
-                      <rect
-                        x="-26"
-                        y={isLabelAbove ? -15 : 0}
-                        width="52"
-                        height="16"
-                        rx="8"
-                        fill="#ffffff"
-                        stroke={color}
-                        strokeWidth="1.5"
-                        className="drop-shadow-xs"
-                      />
-                      <text
-                        x="0"
-                        y={isLabelAbove ? -4 : 11}
-                        textAnchor="middle"
-                        fill={color}
-                        fontSize="9.5"
-                        fontWeight="700"
-                        fontFamily="monospace, system-ui, sans-serif"
-                      >
-                        {dateText}
-                      </text>
+                      {/* Rótulo de texto abaixo do círculo */}
+                      <g transform="translate(0, 56)">
+                        <text
+                          x="0"
+                          y="0"
+                          textAnchor="middle"
+                          className="font-serif font-bold text-[15px] fill-stone-900"
+                          style={{ fontFamily: 'Georgia, serif' }}
+                        >
+                          {endPointConfig.displayName}
+                        </text>
+                        <text
+                          x="0"
+                          y="16"
+                          textAnchor="middle"
+                          className="text-[11px] font-medium fill-stone-500"
+                        >
+                          {endPointConfig.subtitle}
+                        </text>
+                      </g>
                     </g>
-                  </g>
-                )
-              })}
-            </svg>
-          </div>
-        </div>
+                  )}
+                </svg>
+              </div>
+            </div>
 
-        {/* ============================================================== */}
-        {/* VISÃO MOBILE: Lista Vertical Interativa dos 5 Checkpoints      */}
-        {/* ============================================================== */}
-        <div className="block md:hidden space-y-3">
-          <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground px-1 flex items-center justify-between">
-            <span>Sequência dos Programas (5 Etapas)</span>
-            {activeCheckpoint && (
-              <span className="text-[11px] font-bold text-metanoia-green-800">
-                Inscrito em: {activeCheckpoint.displayName}
-              </span>
-            )}
-          </div>
-
-          {CHECKPOINTS_CONFIG.map((cp) => {
-            const isActive = cp.key === activeCheckpointKey
-
-            return (
-              <div
-                key={cp.key}
-                className={`w-full p-4 rounded-xl border transition-all ${
-                  isActive
-                    ? 'border-metanoia-green-500 bg-white shadow-sm ring-2 ring-metanoia-green-100'
-                    : 'border-stone-200 bg-stone-50/50 opacity-40'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-3">
+            {/* ============================================================== */}
+            {/* VISÃO MOBILE: FALLBACK EM LISTA DO TRECHO ATUAL                */}
+            {/* ============================================================== */}
+            <div className="block md:hidden space-y-4">
+              {/* Card do Programa Atual (Início do trecho) */}
+              <div className="p-4 rounded-xl border-2 border-metanoia-orange-500 bg-white shadow-sm space-y-3">
+                <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
                     <div
-                      className={`w-11 h-11 rounded-full flex items-center justify-center font-bold text-sm shrink-0 border-2 ${
-                        isActive
-                          ? 'text-white border-white shadow-sm'
-                          : 'text-stone-400 bg-stone-200 border-stone-300'
-                      }`}
-                      style={{
-                        background: isActive ? cp.color.primary : undefined,
-                      }}
+                      className="w-12 h-12 rounded-full flex items-center justify-center font-bold text-white shadow-xs"
+                      style={{ backgroundColor: currentProgram.color }}
                     >
-                      {cp.level}
+                      {renderIconForProgram(currentProgram.key)}
                     </div>
-
                     <div>
                       <div className="flex items-center gap-2">
-                        <span
-                          className={`font-bold text-base ${
-                            isActive ? 'text-stone-900' : 'text-stone-500'
-                          }`}
-                        >
-                          {cp.displayName}
+                        <span className="font-bold text-base text-stone-900">
+                          {currentProgram.displayName}
                         </span>
-                        {isActive && (
-                          <Badge className="bg-metanoia-orange-500 text-white text-[10px] px-2 py-0">
-                            Sua Etapa
-                          </Badge>
-                        )}
+                        <Badge className="bg-metanoia-orange-500 text-white text-[10px] px-2 py-0">
+                          SUA ETAPA
+                        </Badge>
                       </div>
-                      <p className="text-xs text-stone-500 mt-0.5">{cp.subtitle}</p>
+                      <p className="text-xs text-stone-500">{currentProgram.subtitle}</p>
                     </div>
                   </div>
                 </div>
 
-                {/* Se for a etapa ativa e houver conversas, listar no mobile */}
-                {isActive && (
-                  <div className="mt-4 pt-3 border-t border-stone-100 space-y-2">
-                    <span className="text-[11px] font-semibold text-stone-700 block">
-                      Conversas nesta etapa ({sortedConversations.length}):
-                    </span>
+                {/* Lista das conversas do trecho no mobile */}
+                <div className="pt-3 border-t border-stone-100 space-y-2">
+                  <div className="flex items-center justify-between text-xs text-stone-600 font-semibold">
+                    <span>Marcos registrados nesta etapa ({sortedConversations.length}):</span>
+                  </div>
 
-                    {sortedConversations.length === 0 ? (
-                      <p className="text-xs text-stone-400 italic py-2">
-                        Nenhuma conversa registrada ainda.
-                      </p>
-                    ) : (
-                      <div className="grid grid-cols-1 gap-2">
-                        {sortedConversations.map((conv, idx) => {
-                          const { isEncontro, color, label } = getConversationVisualMeta(conv)
-                          return (
-                            <button
-                              key={conv.id}
-                              type="button"
-                              onClick={() => setSelectedConversation(conv)}
-                              className="w-full text-left p-2.5 rounded-lg border border-stone-200 bg-stone-50/70 hover:bg-stone-100/70 transition-colors flex items-center justify-between text-xs"
-                            >
-                              <span className="font-semibold text-stone-900 flex items-center gap-2">
-                                <span
-                                  className="w-5 h-5 rounded-full text-white flex items-center justify-center text-[10px] font-mono font-bold"
-                                  style={{ backgroundColor: color }}
-                                >
-                                  {idx + 1}
-                                </span>
-                                <span>
+                  {sortedConversations.length === 0 ? (
+                    <p className="text-xs text-stone-400 italic py-2 text-center">
+                      Nenhuma conversa registrada ainda.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {sortedConversations.map((conv, idx) => {
+                        const meta = classifyConversation(conv)
+                        return (
+                          <button
+                            key={conv.id}
+                            type="button"
+                            onClick={() => setSelectedConversation(conv)}
+                            className="w-full text-left p-3 rounded-lg border border-stone-200 bg-stone-50/70 hover:bg-stone-100/70 transition-colors flex items-center justify-between text-xs"
+                          >
+                            <div className="flex items-center gap-2.5">
+                              <span
+                                className="w-5 h-5 rounded-full text-white flex items-center justify-center text-[10px] font-mono font-bold shrink-0"
+                                style={{ backgroundColor: meta.color }}
+                              >
+                                {idx + 1}
+                              </span>
+                              <div>
+                                <span className="font-semibold text-stone-900 block">
                                   {conv.date
                                     ? format(new Date(conv.date), 'dd/MM/yyyy')
                                     : 'Conversa registrada'}
                                 </span>
-                                <Badge
-                                  variant="outline"
-                                  className="text-[9.5px] px-1.5 py-0 font-medium"
-                                  style={{ color, borderColor: color }}
+                                <span
+                                  className="text-[10px] font-medium"
+                                  style={{ color: meta.color }}
                                 >
-                                  {label}
-                                </Badge>
-                              </span>
-                              <span className="text-[11px] text-metanoia-green-700 font-medium">
-                                Ver detalhes →
-                              </span>
-                            </button>
-                          )
-                        })}
-                      </div>
-                    )}
+                                  {meta.typeLabel}
+                                </span>
+                              </div>
+                            </div>
+                            <span className="text-[11px] text-metanoia-green-700 font-medium">
+                              Ver detalhes →
+                            </span>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Indicador de continuidade para o programa seguinte */}
+              {endPointConfig && (
+                <div className="p-3.5 rounded-xl border border-dashed border-stone-300 bg-stone-50/70 flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div
+                      className="w-9 h-9 rounded-full flex items-center justify-center font-bold text-white shrink-0"
+                      style={{ backgroundColor: endPointConfig.color }}
+                    >
+                      {renderIconForProgram(endPointConfig.key)}
+                    </div>
+                    <div>
+                      <span className="text-[10px] uppercase font-bold text-stone-500 block">
+                        {endPointConfig.isClosure ? 'Fechamento' : 'O que vem pela frente'}
+                      </span>
+                      <span className="font-serif font-bold text-stone-800 text-sm">
+                        {endPointConfig.displayName}
+                      </span>
+                    </div>
                   </div>
+                  <ArrowRight className="w-4 h-4 text-stone-400" />
+                </div>
+              )}
+            </div>
+
+            {/* ============================================================== */}
+            {/* LEGENDA NO RODAPÉ: AS DUAS SÉRIES DE DADOS                     */}
+            {/* 'Data de encontro' / 'Data de acompanhamento'                  */}
+            {/* ============================================================== */}
+            <div className="mt-4 pt-3 border-t border-stone-200/70 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-stone-600">
+              <div className="flex items-center gap-4 flex-wrap">
+                <span className="font-bold text-stone-800">Legenda da estrada:</span>
+                <div className="flex items-center gap-1.5">
+                  <span className="w-3 h-3 rounded-full bg-[#D76B00] border-2 border-white shadow-xs" />
+                  <span className="font-medium text-stone-700">Data de encontro</span>
+                  <span className="text-[11px] text-stone-400">(sobre o asfalto)</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="w-3 h-3 rounded-full bg-[#004538] border-2 border-white shadow-xs" />
+                  <span className="font-medium text-stone-700">Data de acompanhamento</span>
+                  <span className="text-[11px] text-stone-400">(ao lado da estrada)</span>
+                </div>
+              </div>
+
+              <div>
+                {sortedConversations.length === 0 ? (
+                  <span className="italic text-stone-400">Nenhuma conversa registrada ainda.</span>
+                ) : (
+                  <span className="font-medium text-stone-600">
+                    {sortedConversations.length}{' '}
+                    {sortedConversations.length === 1
+                      ? 'conversa registrada'
+                      : 'conversas registradas'}
+                  </span>
                 )}
               </div>
-            )
-          })}
-        </div>
-
-        {/* Legenda e Rodapé explicativo */}
-        <div className="mt-4 pt-3 border-t border-stone-100 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-muted-foreground">
-          <div className="flex items-center gap-3 flex-wrap">
-            <span className="font-semibold text-stone-700">Legenda dos registros:</span>
-            <div className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#D76B00] border border-white shadow-2xs" />
-              <span className="text-stone-600">Encontro</span>
             </div>
-            <div className="flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#004538] border border-white shadow-2xs" />
-              <span className="text-stone-600">Acompanhamento</span>
-            </div>
-            <span className="hidden sm:inline text-stone-300">•</span>
-            <span className="text-stone-500">Pontos sobre o asfalto com data visível ao lado</span>
-          </div>
-          {activeCheckpoint && (
-            <span className="font-medium text-stone-600">
-              {sortedConversations.length === 0
-                ? 'Nenhuma conversa registrada ainda.'
-                : `${sortedConversations.length} conversa(s) registrada(s) na etapa ${activeCheckpoint.displayName}`}
-            </span>
-          )}
-        </div>
+          </>
+        )}
       </CardContent>
 
       {/* ============================================================== */}
-      {/* POPUP (DIALOG) COM O REGISTRO COMPLETO DA CONVERSA             */}
+      {/* POPUP COM O REGISTRO COMPLETO DA CONVERSA (100% DADOS REAIS)   */}
       {/* ============================================================== */}
       <Dialog
         open={!!selectedConversation}
@@ -1030,31 +1030,34 @@ export function ClientJourneyRoad({
               <DialogHeader
                 className="p-5 sm:p-6 pb-4 text-white"
                 style={{
-                  background: 'linear-gradient(135deg, #004538 0%, #12584a 100%)',
+                  background:
+                    classifyConversation(selectedConversation).color === '#D76B00'
+                      ? 'linear-gradient(135deg, #a34e00 0%, #D76B00 100%)'
+                      : 'linear-gradient(135deg, #004538 0%, #12584a 100%)',
                 }}
               >
                 <div className="flex items-center justify-between gap-3 pr-6">
                   <div className="space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/20 text-white">
-                        {getConversationVisualMeta(selectedConversation).label}
+                        {classifyConversation(selectedConversation).typeLabel}
                       </span>
                       {selectedConversation.format && (
-                        <span className="text-xs text-white/80 capitalize">
+                        <span className="text-xs text-white/85 capitalize">
                           • {selectedConversation.format}
                         </span>
                       )}
                       {selectedConversation.duration && (
-                        <span className="text-xs text-white/80 flex items-center gap-1">
+                        <span className="text-xs text-white/85 flex items-center gap-1">
                           <Clock className="w-3 h-3" /> {selectedConversation.duration} min
                         </span>
                       )}
                     </div>
                     <DialogTitle className="text-2xl font-serif font-bold text-white tracking-tight flex items-center gap-2">
-                      <Calendar className="w-5 h-5 text-metanoia-orange-400" />
+                      <Calendar className="w-5 h-5 text-white/90" />
                       {selectedConversation.date
                         ? format(new Date(selectedConversation.date), 'dd/MM/yyyy')
-                        : 'Conversa Registrada'}
+                        : 'Registro de Conversa'}
                     </DialogTitle>
                   </div>
                 </div>
@@ -1064,7 +1067,7 @@ export function ClientJourneyRoad({
                 </DialogDescription>
               </DialogHeader>
 
-              {/* Corpo com todos os campos da conversa (mesmo do Diário) */}
+              {/* Corpo com todos os campos da conversa */}
               <div className="p-5 sm:p-6 space-y-5 overflow-y-auto flex-1">
                 {/* Síntese da Conversa */}
                 {selectedConversation.synthesis && (
@@ -1171,7 +1174,7 @@ export function ClientJourneyRoad({
                   </div>
                 )}
 
-                {/* Autoavaliação / Índice de Percepção se houver */}
+                {/* Autoavaliação / Índice de Percepção */}
                 {selectedConversation.self_perception_index != null && (
                   <div className="p-3 bg-stone-50 rounded-xl border border-stone-200 flex items-center justify-between text-xs">
                     <span className="font-semibold text-stone-700">
