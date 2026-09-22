@@ -63,6 +63,7 @@ export interface PerceptionStatsResponse {
   conversations: Array<{
     id: string
     participant_id: string
+    program_id?: string
     date?: string
     self_perception_index: number
     expand?: {

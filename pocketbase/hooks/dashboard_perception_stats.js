@@ -22,14 +22,13 @@ routerAdd(
         }
       }
 
-      // 2. Fetch all conversations with self_perception_index != null (raw SQL or filter)
-      // Query raw SQL or findRecordsByFilter with self_perception_index >= 0
+      // 2. Fetch all conversations with self_perception_index != null
       var rows = []
       try {
         var query = $app
           .db()
           .newQuery(
-            'SELECT id, participant_id, date, self_perception_index FROM conversations WHERE self_perception_index IS NOT NULL',
+            'SELECT id, participant_id, program_id, date, self_perception_index FROM conversations WHERE self_perception_index IS NOT NULL',
           )
         rows = query.all()
       } catch (sqlErr) {
@@ -46,13 +45,14 @@ routerAdd(
           rows.push({
             id: cr.id,
             participant_id: cr.getString('participant_id'),
+            program_id: cr.getString('program_id'),
             date: cr.getString('date'),
             self_perception_index: cr.get('self_perception_index'),
           })
         }
       }
 
-      // 3. Format into a sanitized, aggregated payload containing only perception index, date and participant info
+      // 3. Format into a sanitized, aggregated payload containing perception index, program_id, date and participant info
       var perceptionConversations = []
       for (var j = 0; j < rows.length; j++) {
         var r = rows[j]
@@ -66,6 +66,7 @@ routerAdd(
           perceptionConversations.push({
             id: r.id,
             participant_id: r.participant_id,
+            program_id: r.program_id || (pInfo ? pInfo.program_id : ''),
             date: r.date,
             self_perception_index: score,
             expand: pInfo
