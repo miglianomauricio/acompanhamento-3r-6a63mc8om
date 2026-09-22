@@ -35,7 +35,7 @@ export default function Login() {
     setError('')
     setLoading(true)
     try {
-      const { error: signInError } = await signIn(email.trim(), password)
+      const { error: signInError } = await signIn(email.trim().toLowerCase(), password)
       setLoading(false)
 
       if (signInError) {
@@ -64,7 +64,7 @@ export default function Login() {
     e.preventDefault()
     setResetLoading(true)
     try {
-      await pb.collection('users').requestPasswordReset(resetEmail)
+      await pb.collection('users').requestPasswordReset(resetEmail.trim().toLowerCase())
     } catch {
       // intentionally swallowed — show the same success message
       // to prevent email enumeration

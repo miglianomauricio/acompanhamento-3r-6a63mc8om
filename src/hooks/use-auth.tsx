@@ -49,7 +49,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, [])
 
   const signIn = async (email: string, password: string) => {
-    const cleanEmail = (email || '').trim()
+    const cleanEmail = (email || '').trim().toLowerCase()
     try {
       // 1. Tentar via endpoint customizado /backend/v1/login (checa active flag e retorna record + token)
       const result = await pb.send('/backend/v1/login', {

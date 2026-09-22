@@ -1,7 +1,8 @@
 routerAdd('POST', '/backend/v1/login', (e) => {
   const body = e.requestInfo().body || {}
-  const email = body.email || ''
-  const password = body.password || ''
+  const rawEmail = typeof body.email === 'string' ? body.email : ''
+  const email = rawEmail.trim().toLowerCase()
+  const password = typeof body.password === 'string' ? body.password : ''
 
   if (!email || !password) {
     return e.json(400, { error: 'E-mail e senha são obrigatórios.' })
