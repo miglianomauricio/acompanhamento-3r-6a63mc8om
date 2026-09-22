@@ -356,18 +356,21 @@ export default function ParticipantReport() {
 
     window.addEventListener('afterprint', restoreTitle)
 
-    window.print()
+    // Dar um pequeno tempo para garantir que todas as imagens e estilos estejam prontos
+    setTimeout(() => {
+      window.print()
+    }, 50)
 
     // Fallback caso afterprint não dispare em alguns browsers/modais
     setTimeout(() => {
       if (document.title === reportTitle) {
         document.title = originalTitle
       }
-    }, 1500)
+    }, 2000)
   }
 
   return (
-    <div className="report-print-container max-w-6xl mx-auto space-y-6 pb-20 print:p-0 print:m-0 print:space-y-6 print:max-w-none print:w-full print:bg-white bg-stone-50/40 min-h-screen print:min-h-0">
+    <div className="report-print-container max-w-6xl mx-auto space-y-6 pb-20 print:p-0 print:m-0 print:space-y-4 print:max-w-none print:w-full print:bg-white bg-stone-50/40 min-h-screen print:min-h-0">
       {/* Barra de Ações Superior (Oculta na Impressão) */}
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden bg-white p-3.5 sm:p-4 rounded-2xl border border-stone-200/90 shadow-2xs">
         <div className="flex items-center gap-2">
@@ -422,24 +425,24 @@ export default function ParticipantReport() {
       )}
 
       {/* DOCUMENTO PRINCIPAL / MAPA DA JORNADA */}
-      <main className="report-print-sheet bg-white rounded-3xl border border-stone-200/90 shadow-xs p-6 sm:p-10 print:p-0 print:border-none print:shadow-none print:rounded-none space-y-8">
+      <main className="report-print-sheet bg-white rounded-3xl border border-stone-200/90 shadow-xs p-6 sm:p-10 print:p-0 print:border-none print:shadow-none print:rounded-none space-y-8 print:space-y-5">
         {/* ========================================================================= */}
         {/* A. CABEÇALHO EXECUTIVO                                                    */}
         {/* ========================================================================= */}
         <section
           aria-label="Cabeçalho Executivo do Relatório"
-          className="report-executive-header border-b border-stone-200 pb-8 space-y-6 break-inside-avoid print:block"
+          className="report-executive-header border-b border-stone-200 pb-8 print:pb-3 space-y-6 print:space-y-3 break-inside-avoid print:block"
         >
-          <div className="flex flex-col md:flex-row md:items-start justify-between gap-6 print:flex-row print:items-start print:justify-between">
+          <div className="flex flex-col md:flex-row md:items-start justify-between gap-6 print:flex-row print:items-start print:justify-between print:gap-4">
             {/* Esquerda: Nome do cliente em destaque + Obra e Programa */}
             <div className="flex-1 text-left space-y-1">
-              <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-stone-500 block">
+              <span className="text-[11px] print:text-[9px] font-bold uppercase tracking-[0.18em] text-stone-500 block">
                 RELATÓRIO DA JORNADA
               </span>
-              <h1 className="text-3xl sm:text-4xl font-serif font-bold text-stone-900 tracking-tight leading-tight">
+              <h1 className="text-3xl sm:text-4xl print:text-2xl font-serif font-bold text-stone-900 tracking-tight leading-tight">
                 {p.name}
               </h1>
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-stone-700 pt-0.5">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm print:text-xs text-stone-700 pt-0.5">
                 {p.company && (
                   <span className="font-semibold text-stone-900">
                     Obra: <span className="font-normal text-stone-700">{p.company}</span>
@@ -455,34 +458,40 @@ export default function ParticipantReport() {
             </div>
 
             {/* Direita: Metadados (Período, Geração) + Chip Laranja do Programa */}
-            <div className="shrink-0 flex flex-col items-start md:items-end print:items-end gap-3 text-xs text-stone-600">
+            <div className="shrink-0 flex flex-col items-start md:items-end print:items-end gap-3 print:gap-1.5 text-xs print:text-[10px] text-stone-600">
               {/* Período da Jornada */}
-              <div className="flex items-start md:items-center print:items-center gap-2">
-                <Calendar className="w-4 h-4 text-stone-500 mt-0.5 md:mt-0" />
+              <div className="flex items-start md:items-center print:items-center gap-2 print:gap-1.5">
+                <Calendar className="w-4 h-4 print:w-3.5 print:h-3.5 text-stone-500 mt-0.5 md:mt-0" />
                 <div className="text-left md:text-right print:text-right">
-                  <span className="font-semibold text-stone-800 block text-[11px]">
+                  <span className="font-semibold text-stone-800 block text-[11px] print:text-[9px]">
                     Período da Jornada
                   </span>
-                  <span className="text-stone-600 text-xs font-mono">{periodRange}</span>
+                  <span className="text-stone-600 text-xs print:text-[10px] font-mono">
+                    {periodRange}
+                  </span>
                 </div>
               </div>
 
               {/* Data de Geração */}
-              <div className="flex items-start md:items-center print:items-center gap-2">
-                <Clock className="w-4 h-4 text-stone-500 mt-0.5 md:mt-0" />
+              <div className="flex items-start md:items-center print:items-center gap-2 print:gap-1.5">
+                <Clock className="w-4 h-4 print:w-3.5 print:h-3.5 text-stone-500 mt-0.5 md:mt-0" />
                 <div className="text-left md:text-right print:text-right">
-                  <span className="font-semibold text-stone-800 block text-[11px]">
+                  <span className="font-semibold text-stone-800 block text-[11px] print:text-[9px]">
                     Relatório gerado em
                   </span>
-                  <span className="text-stone-600 text-xs font-mono">{generationDate}</span>
+                  <span className="text-stone-600 text-xs print:text-[10px] font-mono">
+                    {generationDate}
+                  </span>
                 </div>
               </div>
 
               {/* Chip Laranja do Programa */}
               {p.program_name && (
-                <div className="mt-1 flex flex-col items-start md:items-end print:items-end">
-                  <span className="text-[10px] text-stone-500 font-medium">Programa</span>
-                  <Badge className="bg-[#D76B00] hover:bg-[#c16000] text-white font-bold text-xs px-3 py-1 uppercase tracking-wider rounded-md shadow-2xs border-0 print-preserve-colors">
+                <div className="mt-1 print:mt-0 flex flex-col items-start md:items-end print:items-end">
+                  <span className="text-[10px] print:text-[8px] text-stone-500 font-medium print:hidden">
+                    Programa
+                  </span>
+                  <Badge className="bg-[#D76B00] hover:bg-[#c16000] text-white font-bold text-xs print:text-[9px] px-3 print:px-2 py-1 print:py-0.5 uppercase tracking-wider rounded-md shadow-2xs border-0 print-preserve-colors">
                     {p.program_name.replace(/^metanoia\s+/i, '')}
                   </Badge>
                 </div>
@@ -500,7 +509,7 @@ export default function ParticipantReport() {
         {/* C. LINHA DO TEMPO MENSAL CONSOLIDADA (ESTAÇÕES MENSAIS)                    */}
         {/* ========================================================================= */}
         {months.length === 0 ? (
-          <div className="text-center py-16 text-muted-foreground bg-stone-50/60 border rounded-3xl border-dashed">
+          <div className="text-center py-16 print:py-8 text-muted-foreground bg-stone-50/60 border rounded-3xl border-dashed">
             <MessageSquare className="w-8 h-8 text-stone-300 mx-auto mb-2" />
             <p className="font-medium text-stone-700">Nenhum encontro mensal registrado.</p>
             <p className="text-xs text-stone-500 mt-1">
@@ -508,14 +517,14 @@ export default function ParticipantReport() {
             </p>
           </div>
         ) : (
-          <div className="relative pt-4">
+          <div className="relative pt-4 print:pt-1">
             {/* Linha vertical contínua conectando as estações */}
             <div
-              className="absolute left-[39px] sm:left-[43px] top-6 bottom-6 w-0.5 bg-stone-300 pointer-events-none hidden md:block"
+              className="absolute left-[39px] sm:left-[43px] top-6 bottom-6 w-0.5 bg-stone-300 pointer-events-none hidden md:block print:hidden"
               aria-hidden="true"
             />
 
-            <div className="space-y-12 sm:space-y-16">
+            <div className="space-y-12 sm:space-y-16 print:space-y-5">
               {months.map((m, index) => {
                 const { month, year } = formatMonthBadge(m.key)
                 const isEven = index % 2 === 0
@@ -524,19 +533,19 @@ export default function ParticipantReport() {
                 return (
                   <section
                     key={m.key}
-                    className="station-break-avoid relative flex flex-col md:flex-row items-start gap-5 sm:gap-8 break-inside-avoid print:pt-4 print:flex-row print:items-start print:gap-5 print:break-inside-avoid"
+                    className="station-break-avoid relative flex flex-col md:flex-row items-start gap-5 sm:gap-8 print:gap-3.5 print:pt-1 print:flex-row print:items-start"
                   >
                     {/* Badge do Mês na Linha do Tempo */}
-                    <div className="shrink-0 flex md:flex-col items-center gap-2 self-start z-10 w-full md:w-24 print:w-20 print:flex-col print:items-center break-inside-avoid">
+                    <div className="station-badge-wrapper shrink-0 flex md:flex-col items-center gap-2 print:gap-1 self-start z-10 w-full md:w-24 print:w-16 print:flex-col print:items-center break-inside-avoid">
                       {/* Círculo destacado */}
                       <div
-                        className={`w-20 h-20 sm:w-[86px] sm:h-[86px] print:w-16 print:h-16 rounded-full ${badgeBg} text-white flex flex-col items-center justify-center shadow-md ring-4 ring-white border-2 border-white/20 select-none print-preserve-colors`}
+                        className={`w-20 h-20 sm:w-[86px] sm:h-[86px] print:w-14 print:h-14 rounded-full ${badgeBg} text-white flex flex-col items-center justify-center shadow-md print:shadow-none ring-4 print:ring-2 ring-white border-2 border-white/20 select-none print-preserve-colors`}
                       >
-                        <span className="font-serif font-extrabold text-sm sm:text-base print:text-xs tracking-wider uppercase leading-tight">
+                        <span className="font-serif font-extrabold text-sm sm:text-base print:text-[11px] tracking-wider uppercase leading-tight">
                           {month}
                         </span>
                         {year && (
-                          <span className="text-[11px] print:text-[9px] font-medium text-white/85 tracking-widest leading-none mt-0.5">
+                          <span className="text-[11px] print:text-[8px] font-medium text-white/85 tracking-widest leading-none mt-0.5">
                             {year}
                           </span>
                         )}
@@ -544,7 +553,7 @@ export default function ParticipantReport() {
 
                       {/* Contagem de conversas abaixo do círculo (Apenas se > 0) */}
                       {m.conversations_count > 0 && (
-                        <div className="flex items-center gap-1 text-[11px] print:text-[9px] font-semibold text-stone-600 bg-white px-2 py-0.5 rounded-full border border-stone-200/80 shadow-2xs print:mt-1 print:bg-white whitespace-nowrap">
+                        <div className="flex items-center gap-1 text-[11px] print:text-[8px] font-semibold text-stone-600 bg-white px-2 print:px-1.5 py-0.5 rounded-full border border-stone-200/80 shadow-2xs print:mt-0.5 print:bg-white whitespace-nowrap">
                           <MessageSquare className="w-3 h-3 text-stone-400 print:w-2.5 print:h-2.5" />
                           <span>
                             {m.conversations_count}{' '}
@@ -576,13 +585,13 @@ export default function ParticipantReport() {
 
                       return (
                         <div
-                          className={`flex-1 w-full bg-white rounded-2xl border border-stone-200/80 shadow-2xs break-inside-avoid print:p-4 print:space-y-3.5 ${isOnlyDiscoveries ? 'p-4 sm:p-5 space-y-3' : 'p-5 sm:p-6 space-y-5'}`}
+                          className={`flex-1 w-full bg-white rounded-2xl border border-stone-200/80 shadow-2xs print:shadow-none print:p-3 print:space-y-2.5 ${isOnlyDiscoveries ? 'p-4 sm:p-5 space-y-3' : 'p-5 sm:p-6 space-y-5'}`}
                         >
                           {/* Topo do Bloco da Síntese: Título + Média do Mês */}
-                          <div className="flex items-center justify-between gap-4 border-b border-stone-100 pb-3">
+                          <div className="flex items-center justify-between gap-4 border-b border-stone-100 pb-3 print:pb-1.5">
                             <div className="flex items-center gap-2">
-                              <Sparkles className="w-4 h-4 text-[#D76B00]" />
-                              <h3 className="text-xs font-bold uppercase tracking-wider text-[#D76B00]">
+                              <Sparkles className="w-4 h-4 print:w-3.5 print:h-3.5 text-[#D76B00]" />
+                              <h3 className="text-xs print:text-[10px] font-bold uppercase tracking-wider text-[#D76B00]">
                                 {isOnlyDiscoveries
                                   ? 'Descobertas & Evidências do Mês'
                                   : 'Síntese Consolidada do Mês'}
@@ -591,11 +600,11 @@ export default function ParticipantReport() {
 
                             {/* Média do Mês (1 casa decimal) */}
                             {m.average_score != null && (
-                              <div className="flex items-center gap-1.5 bg-stone-50 px-3 py-1 rounded-full border border-stone-200/80 text-xs shadow-2xs print:py-0.5">
-                                <span className="text-stone-500 font-medium text-[11px]">
+                              <div className="flex items-center gap-1.5 bg-stone-50 px-3 py-1 rounded-full border border-stone-200/80 text-xs print:text-[10px] shadow-2xs print:shadow-none print:py-0.5 print:px-2">
+                                <span className="text-stone-500 font-medium text-[11px] print:text-[9px]">
                                   Média do mês:
                                 </span>
-                                <span className="font-serif font-bold text-stone-900 text-sm">
+                                <span className="font-serif font-bold text-stone-900 text-sm print:text-xs">
                                   {`${m.average_score.toLocaleString('pt-BR', {
                                     minimumFractionDigits: 1,
                                     maximumFractionDigits: 1,
@@ -607,11 +616,11 @@ export default function ParticipantReport() {
 
                           {/* FRASE SÍNTESE DO MÊS */}
                           {m.synthesis?.frase_sintese && (
-                            <div className="space-y-1 break-inside-avoid station-card-avoid">
-                              <span className="text-[11px] font-bold uppercase tracking-wider text-[#D76B00] block">
+                            <div className="space-y-1 station-card-avoid">
+                              <span className="text-[11px] print:text-[9px] font-bold uppercase tracking-wider text-[#D76B00] block">
                                 FRASE SÍNTESE DO MÊS
                               </span>
-                              <p className="text-stone-800 text-sm sm:text-base print:text-xs font-medium leading-relaxed">
+                              <p className="text-stone-800 text-sm sm:text-base print:text-[11px] print:leading-snug font-medium leading-relaxed">
                                 {m.synthesis.frase_sintese}
                               </p>
                             </div>
@@ -619,18 +628,18 @@ export default function ParticipantReport() {
 
                           {/* Se TODOS os 7 cards estiverem vazios, omitir a fileira de cards inteira */}
                           {anyCardHasContent && (
-                            <div className="space-y-3 pt-1 print:space-y-2.5">
+                            <div className="space-y-3 pt-1 print:space-y-2">
                               {/* Linha 1: Cards Revelação / Significado / Experimentação / Incorporação */}
                               {hasLine1Any && (
-                                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 print:grid-cols-2 gap-3 print:gap-2.5">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 print:grid-cols-4 gap-3 print:gap-2">
                                   {/* Revelação */}
                                   {hasRev && (
-                                    <div className="bg-stone-50/60 rounded-xl p-3.5 print:p-2.5 border border-stone-200/80 space-y-1.5 flex flex-col justify-start station-card-avoid break-inside-avoid">
-                                      <div className="flex items-center gap-1.5 text-stone-900 font-bold text-xs">
-                                        <Sparkles className="w-3.5 h-3.5 text-[#004538]" />
+                                    <div className="bg-stone-50/60 rounded-xl p-3.5 print:p-2 border border-stone-200/80 space-y-1.5 print:space-y-1 flex flex-col justify-start station-card-avoid">
+                                      <div className="flex items-center gap-1.5 text-stone-900 font-bold text-xs print:text-[10px]">
+                                        <Sparkles className="w-3.5 h-3.5 print:w-3 print:h-3 text-[#004538]" />
                                         <span>Revelação</span>
                                       </div>
-                                      <p className="text-xs text-stone-700 leading-relaxed whitespace-pre-wrap">
+                                      <p className="text-xs print:text-[10px] print:leading-tight text-stone-700 leading-relaxed whitespace-pre-wrap">
                                         {m.synthesis?.revelacao}
                                       </p>
                                     </div>
@@ -638,12 +647,12 @@ export default function ParticipantReport() {
 
                                   {/* Significado */}
                                   {hasSig && (
-                                    <div className="bg-stone-50/60 rounded-xl p-3.5 print:p-2.5 border border-stone-200/80 space-y-1.5 flex flex-col justify-start station-card-avoid break-inside-avoid">
-                                      <div className="flex items-center gap-1.5 text-stone-900 font-bold text-xs">
-                                        <Lightbulb className="w-3.5 h-3.5 text-[#004538]" />
+                                    <div className="bg-stone-50/60 rounded-xl p-3.5 print:p-2 border border-stone-200/80 space-y-1.5 print:space-y-1 flex flex-col justify-start station-card-avoid">
+                                      <div className="flex items-center gap-1.5 text-stone-900 font-bold text-xs print:text-[10px]">
+                                        <Lightbulb className="w-3.5 h-3.5 print:w-3 print:h-3 text-[#004538]" />
                                         <span>Significado</span>
                                       </div>
-                                      <p className="text-xs text-stone-700 leading-relaxed whitespace-pre-wrap">
+                                      <p className="text-xs print:text-[10px] print:leading-tight text-stone-700 leading-relaxed whitespace-pre-wrap">
                                         {m.synthesis?.significado}
                                       </p>
                                     </div>
@@ -651,12 +660,12 @@ export default function ParticipantReport() {
 
                                   {/* Experimentação */}
                                   {hasExp && (
-                                    <div className="bg-stone-50/60 rounded-xl p-3.5 print:p-2.5 border border-stone-200/80 space-y-1.5 flex flex-col justify-start station-card-avoid break-inside-avoid">
-                                      <div className="flex items-center gap-1.5 text-stone-900 font-bold text-xs">
-                                        <Wrench className="w-3.5 h-3.5 text-[#D76B00]" />
+                                    <div className="bg-stone-50/60 rounded-xl p-3.5 print:p-2 border border-stone-200/80 space-y-1.5 print:space-y-1 flex flex-col justify-start station-card-avoid">
+                                      <div className="flex items-center gap-1.5 text-stone-900 font-bold text-xs print:text-[10px]">
+                                        <Wrench className="w-3.5 h-3.5 print:w-3 print:h-3 text-[#D76B00]" />
                                         <span>Experimentação</span>
                                       </div>
-                                      <p className="text-xs text-stone-700 leading-relaxed whitespace-pre-wrap">
+                                      <p className="text-xs print:text-[10px] print:leading-tight text-stone-700 leading-relaxed whitespace-pre-wrap">
                                         {m.synthesis?.experimentacao}
                                       </p>
                                     </div>
@@ -664,12 +673,12 @@ export default function ParticipantReport() {
 
                                   {/* Incorporação */}
                                   {hasInc && (
-                                    <div className="bg-stone-50/60 rounded-xl p-3.5 print:p-2.5 border border-stone-200/80 space-y-1.5 flex flex-col justify-start station-card-avoid break-inside-avoid">
-                                      <div className="flex items-center gap-1.5 text-stone-900 font-bold text-xs">
-                                        <Target className="w-3.5 h-3.5 text-[#D76B00]" />
+                                    <div className="bg-stone-50/60 rounded-xl p-3.5 print:p-2 border border-stone-200/80 space-y-1.5 print:space-y-1 flex flex-col justify-start station-card-avoid">
+                                      <div className="flex items-center gap-1.5 text-stone-900 font-bold text-xs print:text-[10px]">
+                                        <Target className="w-3.5 h-3.5 print:w-3 print:h-3 text-[#D76B00]" />
                                         <span>Incorporação</span>
                                       </div>
-                                      <p className="text-xs text-stone-700 leading-relaxed whitespace-pre-wrap">
+                                      <p className="text-xs print:text-[10px] print:leading-tight text-stone-700 leading-relaxed whitespace-pre-wrap">
                                         {m.synthesis?.incorporacao}
                                       </p>
                                     </div>
@@ -684,26 +693,28 @@ export default function ParticipantReport() {
                                     (hasRz ? 1 : 0) + (hasRes ? 1 : 0) + (hasRl ? 1 : 0)
                                   const gridClass =
                                     line2Count === 3
-                                      ? 'grid grid-cols-1 sm:grid-cols-3 print:grid-cols-3 gap-3 print:gap-2.5'
+                                      ? 'grid grid-cols-1 sm:grid-cols-3 print:grid-cols-3 gap-3 print:gap-2'
                                       : line2Count === 2
-                                        ? 'grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-3 print:gap-2.5'
-                                        : 'grid grid-cols-1 gap-3 print:gap-2.5'
+                                        ? 'grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-3 print:gap-2'
+                                        : 'grid grid-cols-1 gap-3 print:gap-2'
 
                                   return (
                                     <div className={gridClass}>
                                       {/* Realizações (3R) */}
                                       {hasRz && (
-                                        <div className="bg-stone-50/60 rounded-xl p-3.5 print:p-2.5 border border-stone-200/80 space-y-2 station-card-avoid break-inside-avoid">
-                                          <div className="flex items-center gap-1.5 text-stone-900 font-bold text-xs">
-                                            <CheckCircle2 className="w-3.5 h-3.5 text-[#004538]" />
+                                        <div className="bg-stone-50/60 rounded-xl p-3.5 print:p-2 border border-stone-200/80 space-y-2 print:space-y-1 station-card-avoid">
+                                          <div className="flex items-center gap-1.5 text-stone-900 font-bold text-xs print:text-[10px]">
+                                            <CheckCircle2 className="w-3.5 h-3.5 print:w-3 print:h-3 text-[#004538]" />
                                             <span>Realizações (3R)</span>
                                           </div>
-                                          <ul className="space-y-1 text-xs text-stone-700">
+                                          <ul className="space-y-1 print:space-y-0.5 text-xs print:text-[10px] text-stone-700">
                                             {m.synthesis.realizacoes
                                               .filter(hasRealText)
                                               .map((item, rIdx) => (
                                                 <li key={rIdx} className="flex items-start gap-1.5">
-                                                  <span className="text-stone-400 mt-1">•</span>
+                                                  <span className="text-stone-400 mt-0.5 leading-none">
+                                                    •
+                                                  </span>
                                                   <span className="leading-tight">{item}</span>
                                                 </li>
                                               ))}
@@ -713,12 +724,12 @@ export default function ParticipantReport() {
 
                                       {/* Resultados (3R) */}
                                       {hasRes && (
-                                        <div className="bg-stone-50/60 rounded-xl p-3.5 print:p-2.5 border border-stone-200/80 space-y-2 station-card-avoid break-inside-avoid">
-                                          <div className="flex items-center gap-1.5 text-stone-900 font-bold text-xs">
-                                            <TrendingUp className="w-3.5 h-3.5 text-[#004538]" />
+                                        <div className="bg-stone-50/60 rounded-xl p-3.5 print:p-2 border border-stone-200/80 space-y-2 print:space-y-1 station-card-avoid">
+                                          <div className="flex items-center gap-1.5 text-stone-900 font-bold text-xs print:text-[10px]">
+                                            <TrendingUp className="w-3.5 h-3.5 print:w-3 print:h-3 text-[#004538]" />
                                             <span>Resultados (3R)</span>
                                           </div>
-                                          <ul className="space-y-1 text-xs text-stone-700">
+                                          <ul className="space-y-1 print:space-y-0.5 text-xs print:text-[10px] text-stone-700">
                                             {m.synthesis.resultados
                                               .filter(hasRealText)
                                               .map((item, resIdx) => (
@@ -726,7 +737,9 @@ export default function ParticipantReport() {
                                                   key={resIdx}
                                                   className="flex items-start gap-1.5"
                                                 >
-                                                  <span className="text-stone-400 mt-1">•</span>
+                                                  <span className="text-stone-400 mt-0.5 leading-none">
+                                                    •
+                                                  </span>
                                                   <span className="leading-tight">{item}</span>
                                                 </li>
                                               ))}
@@ -736,12 +749,12 @@ export default function ParticipantReport() {
 
                                       {/* Região de Lucro (3R) */}
                                       {hasRl && (
-                                        <div className="bg-stone-50/60 rounded-xl p-3.5 print:p-2.5 border border-stone-200/80 space-y-2 station-card-avoid break-inside-avoid">
-                                          <div className="flex items-center gap-1.5 text-stone-900 font-bold text-xs">
-                                            <Coins className="w-3.5 h-3.5 text-[#D76B00]" />
+                                        <div className="bg-stone-50/60 rounded-xl p-3.5 print:p-2 border border-stone-200/80 space-y-2 print:space-y-1 station-card-avoid">
+                                          <div className="flex items-center gap-1.5 text-stone-900 font-bold text-xs print:text-[10px]">
+                                            <Coins className="w-3.5 h-3.5 print:w-3 print:h-3 text-[#D76B00]" />
                                             <span>Região de Lucro (3R)</span>
                                           </div>
-                                          <ul className="space-y-1 text-xs text-stone-700">
+                                          <ul className="space-y-1 print:space-y-0.5 text-xs print:text-[10px] text-stone-700">
                                             {m.synthesis.regiao_de_lucro
                                               .filter(hasRealText)
                                               .map((item, rlIdx) => (
@@ -749,7 +762,9 @@ export default function ParticipantReport() {
                                                   key={rlIdx}
                                                   className="flex items-start gap-1.5"
                                                 >
-                                                  <span className="text-stone-400 mt-1">•</span>
+                                                  <span className="text-stone-400 mt-0.5 leading-none">
+                                                    •
+                                                  </span>
                                                   <span className="leading-tight">{item}</span>
                                                 </li>
                                               ))}
@@ -765,26 +780,26 @@ export default function ParticipantReport() {
                           {/* Descobertas e Evidências Integradas à Síntese (Abaixo da linha de cards 3R como último elemento) */}
                           {m.evidences && m.evidences.length > 0 && (
                             <div
-                              className={`space-y-3 ${isOnlyDiscoveries ? 'pt-1' : 'pt-2'} station-card-avoid break-inside-avoid`}
+                              className={`space-y-3 print:space-y-2 ${isOnlyDiscoveries ? 'pt-1' : 'pt-2 print:pt-1'} station-card-avoid`}
                             >
                               <div
-                                className={`flex items-center justify-between ${isOnlyDiscoveries ? '' : 'border-t border-stone-100 pt-3'}`}
+                                className={`flex items-center justify-between ${isOnlyDiscoveries ? '' : 'border-t border-stone-100 pt-3 print:pt-1.5'}`}
                               >
                                 <div className="flex items-center gap-2">
-                                  <Lightbulb className="w-4 h-4 text-[#D76B00]" />
-                                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#D76B00]">
+                                  <Lightbulb className="w-4 h-4 print:w-3 print:h-3 text-[#D76B00]" />
+                                  <span className="text-[11px] print:text-[9px] font-bold uppercase tracking-wider text-[#D76B00]">
                                     {isOnlyDiscoveries
                                       ? 'Evidências Registradas'
                                       : 'Descobertas e Evidências Integradas à Síntese'}
                                   </span>
                                 </div>
-                                <span className="text-[10px] text-stone-500 font-mono">
+                                <span className="text-[10px] print:text-[8px] text-stone-500 font-mono">
                                   {m.evidences.length}{' '}
                                   {m.evidences.length === 1 ? 'registro' : 'registros'}
                                 </span>
                               </div>
 
-                              <div className="grid grid-cols-1 md:grid-cols-2 print:grid-cols-2 gap-4 print:gap-3">
+                              <div className="grid grid-cols-1 md:grid-cols-2 print:grid-cols-2 gap-4 print:gap-2.5">
                                 {m.evidences.map((ev, evIdx) => {
                                   const evTitle = getEvidenceName(ev)
                                   const evDate = fmtDate(ev.discovery_date || ev.created)
@@ -794,30 +809,30 @@ export default function ParticipantReport() {
                                   return (
                                     <div
                                       key={ev.id || evIdx}
-                                      className={`bg-stone-50/70 rounded-xl border border-stone-200/90 flex flex-col justify-between hover:bg-stone-50 transition-colors shadow-2xs station-card-avoid break-inside-avoid ${
+                                      className={`bg-stone-50/70 rounded-xl border border-stone-200/90 flex flex-col justify-between hover:bg-stone-50 transition-colors shadow-2xs print:shadow-none station-card-avoid ${
                                         isOnlyDiscoveries
-                                          ? 'p-3 print:p-2.5 space-y-2'
-                                          : 'p-4 print:p-3 space-y-3'
+                                          ? 'p-3 print:p-2 space-y-2 print:space-y-1'
+                                          : 'p-4 print:p-2.5 space-y-3 print:space-y-1.5'
                                       }`}
                                     >
                                       {' '}
-                                      <div className="space-y-2">
+                                      <div className="space-y-2 print:space-y-1">
                                         {/* Cabeçalho do Card da Descoberta */}
                                         <div className="flex items-start justify-between gap-2">
                                           <div className="flex items-center gap-2">
-                                            <span className="w-2 h-2 rounded-full bg-[#D76B00] shrink-0" />
-                                            <h4 className="text-xs font-bold text-stone-900 leading-snug">
+                                            <span className="w-2 h-2 print:w-1.5 print:h-1.5 rounded-full bg-[#D76B00] shrink-0" />
+                                            <h4 className="text-xs print:text-[10px] font-bold text-stone-900 leading-snug">
                                               {evTitle}
                                             </h4>
                                           </div>
-                                          <span className="text-[10px] text-stone-500 font-mono shrink-0">
+                                          <span className="text-[10px] print:text-[8px] text-stone-500 font-mono shrink-0">
                                             {evDate}
                                           </span>
                                         </div>
 
-                                        {/* Imagem em tamanho legível (~300-400px de largura) */}
+                                        {/* Imagem em tamanho compacto para impressão */}
                                         {hasImg && resolvedUrl && (
-                                          <div className="rounded-lg overflow-hidden border border-stone-200 bg-white shadow-2xs group station-card-avoid break-inside-avoid">
+                                          <div className="rounded-lg overflow-hidden border border-stone-200 bg-white shadow-2xs print:shadow-none group station-card-avoid">
                                             <a
                                               href={resolvedUrl}
                                               target="_blank"
@@ -828,16 +843,16 @@ export default function ParticipantReport() {
                                               <img
                                                 src={resolvedUrl}
                                                 alt={evTitle}
-                                                className={`w-full ${isOnlyDiscoveries ? 'max-h-[260px] print:max-h-[220px]' : 'max-h-[380px] print:max-h-[260px]'} object-contain object-center bg-stone-100 hover:scale-[1.01] transition-transform duration-200`}
-                                                loading="lazy"
+                                                className={`w-full ${isOnlyDiscoveries ? 'max-h-[260px] print:max-h-[170px]' : 'max-h-[380px] print:max-h-[190px]'} object-contain object-center bg-stone-100 hover:scale-[1.01] transition-transform duration-200`}
+                                                loading="eager"
                                               />
                                               <div className="absolute bottom-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity bg-black/75 text-white text-[10px] px-2 py-1 rounded flex items-center gap-1 shadow print:hidden">
                                                 <ExternalLink className="w-3 h-3" />
                                                 <span>Ampliar</span>
                                               </div>
                                             </a>
-                                            <div className="p-2 bg-stone-50/90 border-t border-stone-200 flex items-center justify-between text-[11px] print:py-1 print:text-[10px]">
-                                              <span className="truncate max-w-[220px] font-mono text-[10px] text-stone-500">
+                                            <div className="p-2 print:p-1 bg-stone-50/90 border-t border-stone-200 flex items-center justify-between text-[11px] print:text-[8px]">
+                                              <span className="truncate max-w-[220px] print:max-w-none font-mono text-[10px] print:text-[8px] text-stone-500">
                                                 {ev.attachment}
                                               </span>
                                               <a
@@ -855,10 +870,10 @@ export default function ParticipantReport() {
 
                                         {/* Anexo não imagem (PDF / arquivo) */}
                                         {!hasImg && ev.attachment && (
-                                          <div className="p-3 rounded-lg border border-stone-200 bg-white flex items-center justify-between gap-2 shadow-2xs">
+                                          <div className="p-3 print:p-1.5 rounded-lg border border-stone-200 bg-white flex items-center justify-between gap-2 shadow-2xs print:shadow-none">
                                             <div className="flex items-center gap-2 min-w-0">
-                                              <FileText className="w-4 h-4 text-stone-500 shrink-0" />
-                                              <span className="text-xs text-stone-700 truncate font-mono">
+                                              <FileText className="w-4 h-4 print:w-3 print:h-3 text-stone-500 shrink-0" />
+                                              <span className="text-xs print:text-[9px] text-stone-700 truncate font-mono">
                                                 {ev.attachment}
                                               </span>
                                             </div>
@@ -867,7 +882,7 @@ export default function ParticipantReport() {
                                                 href={resolvedUrl}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
-                                                className="text-xs text-[#004538] font-semibold hover:underline inline-flex items-center gap-1 shrink-0"
+                                                className="text-xs print:text-[9px] text-[#004538] font-semibold hover:underline inline-flex items-center gap-1 shrink-0 print:hidden"
                                               >
                                                 <ExternalLink className="w-3 h-3" />
                                                 Abrir anexo
@@ -877,9 +892,9 @@ export default function ParticipantReport() {
                                         )}
 
                                         {/* Textos informativos da descoberta */}
-                                        <div className="space-y-1.5 text-xs text-stone-700 pt-1">
+                                        <div className="space-y-1.5 print:space-y-0.5 text-xs print:text-[9.5px] text-stone-700 pt-1 print:pt-0.5">
                                           {ev.personal_history && (
-                                            <p className="leading-relaxed whitespace-pre-wrap">
+                                            <p className="leading-relaxed print:leading-tight whitespace-pre-wrap">
                                               <strong className="text-stone-900 font-semibold">
                                                 Experiências:
                                               </strong>{' '}
@@ -887,7 +902,7 @@ export default function ParticipantReport() {
                                             </p>
                                           )}
                                           {ev.company_challenge && (
-                                            <p className="leading-relaxed">
+                                            <p className="leading-relaxed print:leading-tight">
                                               <strong className="text-stone-900 font-semibold">
                                                 Desafio da obra:
                                               </strong>{' '}
@@ -895,7 +910,7 @@ export default function ParticipantReport() {
                                             </p>
                                           )}
                                           {ev.personal_challenge && (
-                                            <p className="leading-relaxed">
+                                            <p className="leading-relaxed print:leading-tight">
                                               <strong className="text-stone-900 font-semibold">
                                                 Desafio pessoal:
                                               </strong>{' '}
@@ -903,7 +918,7 @@ export default function ParticipantReport() {
                                             </p>
                                           )}
                                           {ev.indispensable && (
-                                            <p className="leading-relaxed">
+                                            <p className="leading-relaxed print:leading-tight">
                                               <strong className="text-stone-900 font-semibold">
                                                 Indispensável:
                                               </strong>{' '}
@@ -911,7 +926,7 @@ export default function ParticipantReport() {
                                             </p>
                                           )}
                                           {ev.desires && (
-                                            <p className="leading-relaxed">
+                                            <p className="leading-relaxed print:leading-tight">
                                               <strong className="text-stone-900 font-semibold">
                                                 Desejos:
                                               </strong>{' '}
@@ -937,36 +952,36 @@ export default function ParticipantReport() {
         )}
 
         {/* ========================================================================= */}
-        {/* D. RECOMENDAÇÕES DO EDUCADOR (Apenas Educador/Admin vê e edita)            */}
+        {/* D. RECOMENDAÇÕES DO EDUCADOR                                              */}
         {/* ========================================================================= */}
-        {isEducatorOrAdmin && (
-          <section
-            aria-label="Recomendações do Educador"
-            className="pt-8 border-t border-stone-200 space-y-4 break-inside-avoid print:pt-6 print:space-y-3"
-          >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <div className="w-7 h-7 rounded-lg bg-emerald-50 border border-emerald-200/80 flex items-center justify-center text-[#004538] shrink-0 print:border-none print:p-0">
-                  <GraduationCap className="w-4 h-4 text-[#004538]" />
-                </div>
-                <div>
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-stone-900 flex items-center gap-2">
-                    <span>Recomendações do Educador</span>
-                    <Badge
-                      variant="outline"
-                      className="print:hidden text-[10px] font-semibold text-stone-500 border-stone-200 bg-stone-50"
-                    >
-                      Exclusivo Educador & Gestão
-                    </Badge>
-                  </h3>
-                  <p className="text-[11px] text-stone-500 print:hidden">
-                    Orientações de desenvolvimento contínuo, próximos passos sugeridos e percepções
-                    pedagógicas do educador.
-                  </p>
-                </div>
+        <section
+          aria-label="Recomendações do Educador"
+          className="pt-6 print:pt-3 border-t border-stone-200 space-y-3 print:space-y-2 break-inside-avoid print:block"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <div className="w-7 h-7 print:w-5 print:h-5 rounded-lg bg-emerald-50 border border-emerald-200/80 flex items-center justify-center text-[#004538] shrink-0 print:border-none print:p-0">
+                <GraduationCap className="w-4 h-4 print:w-3.5 print:h-3.5 text-[#004538]" />
               </div>
+              <div>
+                <h3 className="text-xs print:text-[10px] font-bold uppercase tracking-wider text-stone-900 flex items-center gap-2">
+                  <span>Recomendações do Educador</span>
+                  <Badge
+                    variant="outline"
+                    className="print:hidden text-[10px] font-semibold text-stone-500 border-stone-200 bg-stone-50"
+                  >
+                    Exclusivo Educador & Gestão
+                  </Badge>
+                </h3>
+                <p className="text-[11px] text-stone-500 print:hidden">
+                  Orientações de desenvolvimento contínuo, próximos passos sugeridos e percepções
+                  pedagógicas do educador.
+                </p>
+              </div>
+            </div>
 
-              {/* Controles de salvamento na tela (ocultos na impressão) */}
+            {/* Controles de salvamento na tela (ocultos na impressão, visíveis apenas se educator/admin) */}
+            {isEducatorOrAdmin && (
               <div className="flex items-center gap-2 self-end sm:self-center print:hidden">
                 {saveStatus === 'saved' && (
                   <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200/80 transition-all">
@@ -997,9 +1012,11 @@ export default function ParticipantReport() {
                   )}
                 </Button>
               </div>
-            </div>
+            )}
+          </div>
 
-            {/* Versão Interativa na Tela (Textarea com autosave onBlur) */}
+          {/* Versão Interativa na Tela (Textarea com autosave onBlur se educator/admin) */}
+          {isEducatorOrAdmin ? (
             <div className="print:hidden space-y-1.5">
               <Textarea
                 value={recommendations}
@@ -1012,71 +1029,75 @@ export default function ParticipantReport() {
                     handleSaveRecommendations(recommendations)
                   }
                 }}
-                rows={5}
-                className="w-full text-xs sm:text-sm bg-white border-stone-300 focus-visible:ring-[#004538] focus-visible:border-[#004538] resize-y rounded-xl leading-relaxed placeholder:text-stone-400 p-3.5 shadow-2xs"
+                rows={4}
+                className="w-full text-xs sm:text-sm bg-white border-stone-300 focus-visible:ring-[#004538] focus-visible:border-[#004538] resize-y rounded-xl leading-relaxed placeholder:text-stone-400 p-3 shadow-2xs"
               />
               <div className="flex items-center justify-between text-[11px] text-stone-400 px-1">
                 <span>Salvamento automático ao sair do campo (onBlur) ou pelo botão Salvar.</span>
                 {recommendations && <span>{recommendations.length} caracteres</span>}
               </div>
             </div>
-
-            {/* Versão Impressa (Somente Leitura, estilizada como bloco nobre A4 com break-inside: avoid) */}
-            <div className="hidden print:block bg-stone-50/50 rounded-xl p-4 border border-stone-200/90 break-inside-avoid">
-              {recommendations && recommendations.trim().length > 0 ? (
-                <div className="text-xs text-stone-800 font-sans leading-relaxed whitespace-pre-wrap">
-                  {recommendations}
-                </div>
-              ) : (
-                <p className="text-xs italic text-stone-400">
-                  Nenhuma recomendação registrada pelo educador até o momento.
-                </p>
-              )}
+          ) : (
+            <div className="print:hidden bg-stone-50/50 rounded-xl p-3.5 border border-stone-200/90 text-xs text-stone-700 leading-relaxed whitespace-pre-wrap">
+              {recommendations || 'Nenhuma recomendação registrada até o momento.'}
             </div>
-          </section>
-        )}
+          )}
+
+          {/* Versão Impressa (Somente Leitura, estilizada compacta com break-inside: avoid) */}
+          <div className="hidden print:block bg-stone-50/50 rounded-xl p-3 border border-stone-200/90 break-inside-avoid">
+            {recommendations && recommendations.trim().length > 0 ? (
+              <div className="text-[10px] text-stone-800 font-sans leading-relaxed whitespace-pre-wrap">
+                {recommendations}
+              </div>
+            ) : (
+              <p className="text-[9.5px] italic text-stone-400">
+                Nenhuma recomendação registrada pelo educador até o momento.
+              </p>
+            )}
+          </div>
+        </section>
 
         {/* ========================================================================= */}
         {/* E. COMPROMISSOS DA JORNADA                                                */}
         {/* ========================================================================= */}
         {commitments.length > 0 && (
-          <div className="pt-8 border-t border-stone-200 space-y-4 break-inside-avoid">
+          <div className="pt-6 print:pt-3 border-t border-stone-200 space-y-3 print:space-y-2 break-inside-avoid">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-[#004538]" />
-                <h3 className="text-xs font-bold uppercase tracking-wider text-stone-800">
+                <CheckCircle2 className="w-4 h-4 print:w-3.5 print:h-3.5 text-[#004538]" />
+                <h3 className="text-xs print:text-[10px] font-bold uppercase tracking-wider text-stone-800">
                   Compromissos & Próximos Desafios da Jornada
                 </h3>
               </div>
-              <span className="text-xs text-stone-500 font-mono">
+              <span className="text-xs print:text-[9px] text-stone-500 font-mono">
                 {commitments.filter((c) => c.status === 'realizado').length} concluído(s) de{' '}
                 {commitments.length}
               </span>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-2 print:grid-cols-2 gap-3 print:gap-2">
               {commitments.map((c) => {
                 const isCompleted = c.status === 'realizado'
                 return (
                   <div
                     key={c.id}
-                    className={`p-3.5 rounded-xl border flex items-start gap-3 ${
+                    className={`p-3 print:p-2 rounded-xl border flex items-start gap-2.5 print:gap-2 break-inside-avoid ${
                       isCompleted
                         ? 'bg-stone-50/60 border-stone-200 text-stone-600'
-                        : 'bg-white border-stone-200 shadow-2xs text-stone-900'
+                        : 'bg-white border-stone-200 shadow-2xs print:shadow-none text-stone-900'
                     }`}
                   >
                     <div className="shrink-0 mt-0.5">
                       {isCompleted ? (
-                        <CheckCircle2 className="w-4 h-4 text-[#004538]" />
+                        <CheckCircle2 className="w-4 h-4 print:w-3.5 print:h-3.5 text-[#004538]" />
                       ) : (
-                        <Clock className="w-4 h-4 text-[#D76B00]" />
+                        <Clock className="w-4 h-4 print:w-3.5 print:h-3.5 text-[#D76B00]" />
                       )}
                     </div>
-                    <div className="flex-1 min-w-0 space-y-1">
+                    <div className="flex-1 min-w-0 space-y-1 print:space-y-0.5">
                       <div className="flex items-start justify-between gap-2">
                         <p
-                          className={`font-semibold text-xs leading-snug ${
+                          className={`font-semibold text-xs print:text-[10px] leading-snug ${
                             isCompleted ? 'line-through text-stone-500' : 'text-stone-900'
                           }`}
                         >
@@ -1084,7 +1105,7 @@ export default function ParticipantReport() {
                         </p>
                         <Badge
                           variant="outline"
-                          className={`shrink-0 text-[10px] font-semibold uppercase ${
+                          className={`shrink-0 text-[10px] print:text-[8px] font-semibold uppercase px-1.5 py-0.5 ${
                             isCompleted
                               ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
                               : 'border-amber-300 bg-amber-50 text-amber-800'
@@ -1094,13 +1115,13 @@ export default function ParticipantReport() {
                         </Badge>
                       </div>
                       {c.result_expected && (
-                        <p className="text-[11px] text-stone-600">
+                        <p className="text-[11px] print:text-[9px] print:leading-tight text-stone-600">
                           <strong className="text-stone-700">Resultado esperado:</strong>{' '}
                           {c.result_expected}
                         </p>
                       )}
                       {c.deadline && (
-                        <span className="text-[10px] text-stone-400 font-mono block">
+                        <span className="text-[10px] print:text-[8px] text-stone-400 font-mono block">
                           Prazo: {fmtDate(c.deadline)}
                         </span>
                       )}
@@ -1113,7 +1134,7 @@ export default function ParticipantReport() {
         )}
 
         {/* Rodapé institucional impresso */}
-        <div className="pt-6 border-t border-stone-100 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-stone-400">
+        <div className="pt-4 print:pt-2 border-t border-stone-100 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] print:text-[9px] text-stone-400 break-inside-avoid">
           <div className="flex items-center gap-2">
             <span className="font-serif font-bold text-stone-600 lowercase">metanoia</span>
             <span>• Educação para Realizações & Resultados</span>

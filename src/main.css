@@ -126,7 +126,7 @@
     overflow: visible !important;
   }
 
-  /* Ocultar elementos marcados para não impressão (apenas barras de navegação do app, NÃO o cabeçalho executivo do relatório) */
+  /* Ocultar elementos marcados para não impressão */
   .print\:hidden,
   [data-sidebar='sidebar'],
   [data-sidebar='trigger'],
@@ -136,11 +136,13 @@
     display: none !important;
   }
 
-  /* Resetar altura e overflow de contêineres e wrappers do app para permitir paginação natural */
+  /* Resetar altura, overflow e flexbox restritivos de todos os contêineres ancestrais para permitir paginação natural contínua */
+  html,
+  body,
+  #root,
   .group\/sidebar-wrapper,
   .group\/sidebar-wrapper > div,
   main,
-  #root,
   .h-screen,
   .min-h-screen,
   .min-h-svh,
@@ -161,6 +163,12 @@
     width: 100% !important;
   }
 
+  /* Permitir que elementos flex no layout ancestral não restrinjam a altura */
+  .group\/sidebar-wrapper,
+  .group\/sidebar-wrapper > div {
+    display: block !important;
+  }
+
   /* Garantir que o cabeçalho executivo do relatório SEMPRE seja visível na impressão */
   .report-executive-header {
     display: block !important;
@@ -168,6 +176,8 @@
     opacity: 1 !important;
     break-inside: avoid !important;
     page-break-inside: avoid !important;
+    margin-bottom: 1.5rem !important;
+    padding-bottom: 1.25rem !important;
   }
 
   /* Garantir que o contêiner do relatório preencha a largura total do A4 */
@@ -191,26 +201,42 @@
     width: 100% !important;
   }
 
+  /* Regras de quebra de página:
+     Evitar quebrar ESTAÇÕES inteiras e blocos principais quando couberem,
+     mas permitir break-inside auto na estação caso ela seja maior que uma página A4 */
   .break-inside-avoid {
     break-inside: avoid !important;
     page-break-inside: avoid !important;
   }
 
   .station-break-avoid {
-    break-inside: avoid !important;
-    page-break-inside: avoid !important;
+    break-inside: auto !important;
+    page-break-inside: auto !important;
     break-after: auto !important;
     page-break-after: auto !important;
     display: flex !important;
     flex-direction: row !important;
     align-items: flex-start !important;
     width: 100% !important;
+    page-break-before: auto !important;
+    margin-bottom: 1rem !important;
   }
 
-  /* Cards e blocos internos da estação nunca quebram internamente */
+  /* Evitar que órfãos e viúvas criem páginas com 1 linha só */
+  p,
+  h1,
+  h2,
+  h3,
+  h4,
+  li {
+    orphans: 3 !important;
+    widows: 3 !important;
+  }
+
+  /* Cards e blocos atômicos dentro da estação nunca quebram no meio */
   .station-break-avoid .station-card-avoid,
+  .station-break-avoid .station-badge-wrapper,
   .station-break-avoid .grid > div,
-  .station-break-avoid .grid,
   .report-card,
   [data-slot='card'],
   .card {
@@ -218,6 +244,14 @@
     page-break-inside: avoid !important;
   }
 
+  /* Garantir que imagens não transbordem verticalmente na impressão */
+  img {
+    max-width: 100% !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  /* Forçar quebra de página somente quando solicitado explicitamente */
   .print-page-break-after {
     page-break-after: always !important;
     break-after: page !important;
@@ -231,8 +265,23 @@
   .report-cover-page {
     page-break-after: always !important;
     break-after: page !important;
-    min-height: 100vh !important;
+    height: 100vh !important;
+    max-height: 100vh !important;
+    min-height: 0 !important;
     box-sizing: border-box !important;
-    margin-bottom: 2rem !important;
+    margin-bottom: 0 !important;
+    padding: 2.5rem !important;
+  }
+
+  /* Otimizações de densidade e economia de papel para impressão */
+  .print-compact-text {
+    font-size: 0.8125rem !important;
+    line-height: 1.35 !important;
+  }
+
+  .print-compact-img {
+    max-height: 220px !important;
+    width: auto !important;
+    object-fit: contain !important;
   }
 }

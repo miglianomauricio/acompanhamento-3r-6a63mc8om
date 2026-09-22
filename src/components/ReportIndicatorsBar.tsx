@@ -49,48 +49,48 @@ export function ReportIndicatorsBar({ indicators, mergulhos }: ReportIndicatorsB
   }
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 print:grid-cols-12 gap-2.5 pt-1">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 print:grid-cols-12 gap-2.5 print:gap-2 pt-1">
       {/* 1. Conversas realizadas */}
-      <div className="lg:col-span-2 print:col-span-2 bg-stone-50/80 rounded-xl border border-stone-200/80 p-2.5 flex items-center gap-2.5 shadow-2xs">
-        <div className="w-8 h-8 rounded-lg bg-white border border-stone-200/80 flex items-center justify-center text-stone-700 shrink-0 shadow-2xs">
-          <MessageSquare className="w-4 h-4 text-[#004538]" />
+      <div className="lg:col-span-2 print:col-span-2 bg-stone-50/80 rounded-xl border border-stone-200/80 p-2.5 print:p-2 flex items-center gap-2.5 print:gap-2 shadow-2xs">
+        <div className="w-8 h-8 print:w-7 print:h-7 rounded-lg bg-white border border-stone-200/80 flex items-center justify-center text-stone-700 shrink-0 shadow-2xs">
+          <MessageSquare className="w-4 h-4 print:w-3.5 print:h-3.5 text-[#004538]" />
         </div>
         <div className="min-w-0">
-          <span className="text-[10px] font-semibold text-stone-500 block leading-tight truncate">
+          <span className="text-[10px] print:text-[9px] font-semibold text-stone-500 block leading-tight truncate">
             Conversas realizadas
           </span>
-          <span className="text-lg font-serif font-bold text-stone-900 block leading-tight mt-0.5">
+          <span className="text-lg print:text-base font-serif font-bold text-stone-900 block leading-tight mt-0.5">
             {indicators.conversations_count}
           </span>
         </div>
       </div>
 
       {/* 2. Descobertas registradas */}
-      <div className="lg:col-span-2 print:col-span-2 bg-stone-50/80 rounded-xl border border-stone-200/80 p-2.5 flex items-center gap-2.5 shadow-2xs">
-        <div className="w-8 h-8 rounded-lg bg-white border border-stone-200/80 flex items-center justify-center text-stone-700 shrink-0 shadow-2xs">
-          <Lightbulb className="w-4 h-4 text-[#D76B00]" />
+      <div className="lg:col-span-2 print:col-span-2 bg-stone-50/80 rounded-xl border border-stone-200/80 p-2.5 print:p-2 flex items-center gap-2.5 print:gap-2 shadow-2xs">
+        <div className="w-8 h-8 print:w-7 print:h-7 rounded-lg bg-white border border-stone-200/80 flex items-center justify-center text-stone-700 shrink-0 shadow-2xs">
+          <Lightbulb className="w-4 h-4 print:w-3.5 print:h-3.5 text-[#D76B00]" />
         </div>
         <div className="min-w-0">
-          <span className="text-[10px] font-semibold text-stone-500 block leading-tight truncate">
+          <span className="text-[10px] print:text-[9px] font-semibold text-stone-500 block leading-tight truncate">
             Descobertas registradas
           </span>
-          <span className="text-lg font-serif font-bold text-stone-900 block leading-tight mt-0.5">
+          <span className="text-lg print:text-base font-serif font-bold text-stone-900 block leading-tight mt-0.5">
             {indicators.discoveries_count}
           </span>
         </div>
       </div>
 
       {/* 3. Progresso geral da jornada */}
-      <div className="lg:col-span-3 print:col-span-3 bg-stone-50/80 rounded-xl border border-stone-200/80 p-2.5 flex items-center gap-2.5 shadow-2xs">
-        <div className="w-8 h-8 rounded-lg bg-white border border-stone-200/80 flex items-center justify-center text-stone-700 shrink-0 shadow-2xs">
-          <TrendingUp className="w-4 h-4 text-[#004538]" />
+      <div className="lg:col-span-3 print:col-span-3 bg-stone-50/80 rounded-xl border border-stone-200/80 p-2.5 print:p-2 flex items-center gap-2.5 print:gap-2 shadow-2xs">
+        <div className="w-8 h-8 print:w-7 print:h-7 rounded-lg bg-white border border-stone-200/80 flex items-center justify-center text-stone-700 shrink-0 shadow-2xs">
+          <TrendingUp className="w-4 h-4 print:w-3.5 print:h-3.5 text-[#004538]" />
         </div>
         <div className="min-w-0">
-          <span className="text-[10px] font-semibold text-stone-500 block leading-tight truncate">
+          <span className="text-[10px] print:text-[9px] font-semibold text-stone-500 block leading-tight truncate">
             Progresso geral da jornada
           </span>
           <div className="flex items-baseline gap-1 leading-tight mt-0.5">
-            <span className="text-lg font-serif font-bold text-[#004538] leading-none">
+            <span className="text-lg print:text-base font-serif font-bold text-[#004538] leading-none">
               {indicators.journey_average_score != null
                 ? indicators.journey_average_score.toLocaleString('pt-BR', {
                     minimumFractionDigits: 1,
@@ -98,8 +98,10 @@ export function ReportIndicatorsBar({ indicators, mergulhos }: ReportIndicatorsB
                   })
                 : '—'}
             </span>
-            <span className="text-[10px] text-stone-400 font-medium leading-none">/10</span>
-            <span className="text-[9px] text-stone-400 truncate leading-none ml-1">
+            <span className="text-[10px] print:text-[8px] text-stone-400 font-medium leading-none">
+              /10
+            </span>
+            <span className="text-[9px] print:text-[8px] text-stone-400 truncate leading-none ml-1">
               média da jornada
             </span>
           </div>
@@ -107,18 +109,20 @@ export function ReportIndicatorsBar({ indicators, mergulhos }: ReportIndicatorsB
       </div>
 
       {/* 4. Conteúdos acessados (Podcast, Audiobook, Filmes, Livrete) */}
-      <div className="lg:col-span-5 print:col-span-5 bg-stone-50/80 rounded-xl border border-stone-200/80 p-2.5 flex flex-col justify-between shadow-2xs gap-1.5">
-        <span className="text-[10px] font-semibold uppercase tracking-wider text-stone-500 block leading-tight truncate">
+      <div className="lg:col-span-5 print:col-span-5 bg-stone-50/80 rounded-xl border border-stone-200/80 p-2.5 print:p-2 flex flex-col justify-between shadow-2xs gap-1.5 print:gap-1">
+        <span className="text-[10px] print:text-[9px] font-semibold uppercase tracking-wider text-stone-500 block leading-tight truncate">
           Conteúdos acessados
         </span>
-        <div className="grid grid-cols-2 sm:grid-cols-4 print:grid-cols-4 gap-1.5">
+        <div className="grid grid-cols-2 sm:grid-cols-4 print:grid-cols-4 gap-1.5 print:gap-1">
           {deepenItems.map((item) => (
             <div
               key={item.key}
-              className="bg-white rounded-lg border border-stone-200/90 px-2 py-1 flex items-center justify-between gap-1 shadow-2xs"
+              className="bg-white rounded-lg border border-stone-200/90 px-2 py-1 print:px-1.5 print:py-0.5 flex items-center justify-between gap-1 shadow-2xs"
             >
-              <span className="text-[11px] font-medium text-stone-700 truncate">{item.label}</span>
-              <span className="text-[11px] font-bold font-mono text-[#004538] shrink-0">
+              <span className="text-[11px] print:text-[9px] font-medium text-stone-700 truncate">
+                {item.label}
+              </span>
+              <span className="text-[11px] print:text-[9px] font-bold font-mono text-[#004538] shrink-0">
                 {item.percentageStr}
               </span>
             </div>
