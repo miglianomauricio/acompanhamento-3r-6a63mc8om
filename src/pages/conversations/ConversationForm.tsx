@@ -42,6 +42,11 @@ import { getPrograms } from '@/services/programs'
 import { AltaPotenciaSpeedometer } from '@/components/AltaPotenciaSpeedometer'
 import { ClientContextCard, ClientContextParticipant } from '@/components/ClientContextCard'
 import { DeepeningQuestionsPopover } from '@/components/conversations/DeepeningQuestionsPopover'
+import { ConversationContentCascadeSelector } from '@/components/conversations/ConversationContentCascadeSelector'
+import {
+  getParticipantDeepenContents,
+  appendParticipantDeepenContents,
+} from '@/services/participant-deepen'
 
 const ACCEPTED_EXTS = ['.txt', '.docx']
 const MAX_FILE_SIZE = 10 * 1024 * 1024 // 10MB
@@ -122,6 +127,10 @@ export default function ConversationForm() {
   const [loadingParticipants, setLoadingParticipants] = useState(false)
   const [programs, setPrograms] = useState<any[]>([])
   const [selectedProgramId, setSelectedProgramId] = useState<string>('')
+
+  // Selected content IDs to be made available for participant from this conversation
+  const [selectedConversationContentIds, setSelectedConversationContentIds] = useState<string[]>([])
+  const [alreadyLinkedDeepenIds, setAlreadyLinkedDeepenIds] = useState<string[]>([])
 
   // Identify if selected participant belongs to METANOIA ALTA POTÊNCIA
   const selectedParticipant =
@@ -235,6 +244,7 @@ export default function ConversationForm() {
   useEffect(() => {
     if (!selectedParticipantId) {
       setSelectedParticipantData(null)
+      setAlreadyLinkedDeepenIds([])
       return
     }
 
@@ -254,6 +264,17 @@ export default function ConversationForm() {
         if (isMounted && fallback) {
           setSelectedParticipantData(fallback)
         }
+      })
+
+    // Carregar conteúdos já vinculados para marcar no seletor
+    getParticipantDeepenContents(selectedParticipantId)
+      .then((records) => {
+        if (isMounted) {
+          setAlreadyLinkedDeepenIds(records.map((r) => r.content_id))
+        }
+      })
+      .catch((err) => {
+        console.error('Erro ao buscar conteúdos vinculados do participante:', err)
       })
 
     return () => {
@@ -470,11 +491,24 @@ export default function ConversationForm() {
           is_draft: false,
           is_authorized: true,
         })
-        navigate(`/conversations/diary/${selectedParticipantId}`)
       } else if (convId) {
         await pb.collection('conversations').update(convId, payload)
-        navigate(`/conversations/diary/${selectedParticipantId}`)
       }
+
+      // Sincronizar conteúdos selecionados nesta conversa para o cliente (somar aos já existentes)
+      if (selectedConversationContentIds.length > 0) {
+        try {
+          await appendParticipantDeepenContents(
+            selectedParticipantId,
+            selectedConversationContentIds,
+            user?.id,
+          )
+        } catch (deepenErr) {
+          console.warn('Aviso: Falha ao sincronizar conteúdos disponibilizados:', deepenErr)
+        }
+      }
+
+      navigate(`/conversations/diary/${selectedParticipantId}`)
       toast({ description: 'Conversa salva com sucesso.' })
     } catch (e) {
       console.error(e)
@@ -1049,6 +1083,14 @@ export default function ConversationForm() {
               )}
             </CardContent>
           </Card>
+
+          {/* Seletor de Conteúdo em Cascata (Tipo -> Categoria/Tema -> Conteúdos com Caixas Múltiplas) */}
+          <ConversationContentCascadeSelector
+            selectedContentIds={selectedConversationContentIds}
+            onChange={setSelectedConversationContentIds}
+            disabled={loading}
+            alreadyLinkedIds={alreadyLinkedDeepenIds}
+          />
 
           {/* Main Section 6: Síntese e Continuidade */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">

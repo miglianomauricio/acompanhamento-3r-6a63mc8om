@@ -62,6 +62,44 @@ export async function getParticipantRecommendedContents(
  * Sincroniza a seleção múltipla de conteúdos para um participante:
  * Remove os desmarcados e insere os novos selecionados.
  */
+/**
+ * Adiciona conteúdos à lista de "Para aprofundar" do participante sem remover os existentes (soma/append).
+ */
+export async function appendParticipantDeepenContents(
+  participantId: string,
+  contentIdsToAdd: string[],
+  selectedByUserId?: string,
+): Promise<void> {
+  if (!participantId || !contentIdsToAdd || contentIdsToAdd.length === 0) return
+
+  const targetIds = Array.from(new Set(contentIdsToAdd.filter(Boolean)))
+  if (targetIds.length === 0) return
+
+  // 1. Obter vínculos atuais para não duplicar
+  const currentList = await pb
+    .collection('participant_deepen_contents')
+    .getFullList<ParticipantDeepenContentRecord>({
+      filter: `participant_id = "${participantId}"`,
+    })
+
+  const existingSet = new Set(currentList.map((item) => item.content_id))
+
+  // 2. Criar somente os que ainda não foram vinculados
+  for (const contentId of targetIds) {
+    if (!existingSet.has(contentId)) {
+      try {
+        await pb.collection('participant_deepen_contents').create({
+          participant_id: participantId,
+          content_id: contentId,
+          selected_by: selectedByUserId || pb.authStore.record?.id || '',
+        })
+      } catch (err) {
+        console.warn(`Erro ao vincular conteúdo ${contentId} ao participante:`, err)
+      }
+    }
+  }
+}
+
 export async function syncParticipantDeepenContents(
   participantId: string,
   selectedContentIds: string[],
