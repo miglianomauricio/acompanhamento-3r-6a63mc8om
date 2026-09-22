@@ -185,13 +185,13 @@ export default function JourneyTrajectory() {
 
     setTimeout(() => {
       window.print()
-    }, 50)
+    }, 150)
 
     setTimeout(() => {
       if (document.title === reportTitle) {
         document.title = originalTitle
       }
-    }, 2000)
+    }, 2500)
   }
 
   if (loading) {
@@ -439,19 +439,19 @@ export default function JourneyTrajectory() {
                 return (
                   <section
                     key={m.key}
-                    className="station-break-avoid relative flex flex-col md:flex-row items-start gap-5 sm:gap-8 print:gap-3.5 print:pt-1 print:flex-row print:items-start"
+                    className="station-break-avoid relative flex flex-col md:flex-row items-start gap-5 sm:gap-8 print:gap-2.5 print:pt-1 print:flex-row print:items-start"
                   >
                     {/* Badge do Mês na Linha do Tempo */}
-                    <div className="station-badge-wrapper shrink-0 flex md:flex-col items-center gap-2 print:gap-1 self-start z-10 w-full md:w-24 print:w-16 print:flex-col print:items-center break-inside-avoid">
+                    <div className="station-badge-col shrink-0 flex md:flex-col items-center gap-2 print:gap-1 self-start z-10 w-full md:w-24 print:w-14 print:flex-col print:items-center break-inside-avoid">
                       {/* Círculo destacado */}
                       <div
-                        className={`w-20 h-20 sm:w-[86px] sm:h-[86px] print:w-14 print:h-14 rounded-full ${badgeBg} text-white flex flex-col items-center justify-center shadow-md print:shadow-none ring-4 print:ring-2 ring-white border-2 border-white/20 select-none print-preserve-colors`}
+                        className={`w-20 h-20 sm:w-[86px] sm:h-[86px] print:w-12 print:h-12 rounded-full ${badgeBg} text-white flex flex-col items-center justify-center shadow-md print:shadow-none ring-4 print:ring-1 ring-white border-2 border-white/20 select-none print-preserve-colors shrink-0`}
                       >
-                        <span className="font-serif font-extrabold text-sm sm:text-base print:text-[11px] tracking-wider uppercase leading-tight">
+                        <span className="font-serif font-extrabold text-sm sm:text-base print:text-[10px] tracking-wider uppercase leading-tight">
                           {month}
                         </span>
                         {year && (
-                          <span className="text-[11px] print:text-[8px] font-medium text-white/85 tracking-widest leading-none mt-0.5">
+                          <span className="text-[11px] print:text-[7.5px] font-medium text-white/85 tracking-widest leading-none mt-0.5">
                             {year}
                           </span>
                         )}
@@ -459,8 +459,8 @@ export default function JourneyTrajectory() {
 
                       {/* Contagem de conversas abaixo do círculo (Apenas se > 0) */}
                       {m.conversations_count > 0 && (
-                        <div className="flex items-center gap-1 text-[11px] print:text-[8px] font-semibold text-stone-600 bg-white px-2 print:px-1.5 py-0.5 rounded-full border border-stone-200/80 shadow-2xs print:mt-0.5 print:bg-white whitespace-nowrap">
-                          <MessageSquare className="w-3 h-3 text-stone-400 print:w-2.5 print:h-2.5" />
+                        <div className="flex items-center gap-1 text-[11px] print:text-[7.5px] font-semibold text-stone-600 bg-white px-2 print:px-1 py-0.5 rounded-full border border-stone-200/80 shadow-2xs print:mt-0.5 print:bg-white whitespace-nowrap">
+                          <MessageSquare className="w-3 h-3 text-stone-400 print:w-2 print:h-2" />
                           <span>
                             {m.conversations_count}{' '}
                             {m.conversations_count === 1 ? 'conversa' : 'conversas'}
@@ -491,7 +491,7 @@ export default function JourneyTrajectory() {
 
                       return (
                         <div
-                          className={`flex-1 w-full bg-white rounded-2xl border border-stone-200/80 shadow-2xs print:shadow-none print:p-3 print:space-y-2.5 ${isOnlyDiscoveries ? 'p-4 sm:p-5 space-y-3' : 'p-5 sm:p-6 space-y-5'}`}
+                          className={`station-content-col flex-1 w-full bg-white rounded-2xl border border-stone-200/80 shadow-2xs print:shadow-none print:p-2.5 print:space-y-2 ${isOnlyDiscoveries ? 'p-4 sm:p-5 space-y-3' : 'p-5 sm:p-6 space-y-5'}`}
                         >
                           {/* Topo do Bloco da Síntese: Título + Média do Mês */}
                           <div className="flex items-center justify-between gap-4 border-b border-stone-100 pb-3 print:pb-1.5">

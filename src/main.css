@@ -103,8 +103,8 @@
 
 @media print {
   @page {
-    size: A4;
-    margin: 12mm;
+    size: A4 portrait;
+    margin: 10mm 12mm;
   }
 
   *,
@@ -112,37 +112,47 @@
   *::after {
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
+    box-sizing: border-box !important;
   }
 
   html,
   body {
     background-color: #ffffff !important;
     background: #ffffff !important;
+    color: #1c1917 !important;
     margin: 0 !important;
     padding: 0 !important;
     width: 100% !important;
     height: auto !important;
     min-height: 0 !important;
     overflow: visible !important;
+    font-size: 11px !important;
+    line-height: 1.35 !important;
   }
 
-  /* Ocultar elementos marcados para não impressão */
+  /* Ocultar elementos não imprimíveis e navegação */
   .print\:hidden,
   [data-sidebar='sidebar'],
   [data-sidebar='trigger'],
   [data-sidebar='rail'],
   .app-header,
+  header,
+  footer.print\:hidden,
   nav {
     display: none !important;
+    height: 0 !important;
+    width: 0 !important;
+    overflow: hidden !important;
   }
 
-  /* Resetar altura, overflow e flexbox restritivos de todos os contêineres ancestrais para permitir paginação natural contínua */
-  html,
-  body,
+  /* CRÍTICO PARA IMPRESSÃO NO CHROME/BLINK:
+     Resetar altura, max-height, overflow e display restritivo de TODOS os nós ancestrais (#root, wrappers de layout, sidebars, main).
+     Se qualquer pai tiver overflow: hidden/auto ou display: flex com height restrita, o Chrome trunca o PDF na primeira ou segunda página! */
   #root,
   .group\/sidebar-wrapper,
   .group\/sidebar-wrapper > div,
   main,
+  div:has(> .report-print-container),
   .h-screen,
   .min-h-screen,
   .min-h-svh,
@@ -161,49 +171,50 @@
     padding: 0 !important;
     margin: 0 !important;
     width: 100% !important;
+    display: block !important;
+    transform: none !important;
   }
 
-  /* Permitir que elementos flex no layout ancestral não restrinjam a altura */
-  .group\/sidebar-wrapper,
-  .group\/sidebar-wrapper > div {
+  /* O contêiner de impressão deve preencher 100% da folha A4 sem scrollbars */
+  .report-print-container {
+    max-width: 100% !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    border: none !important;
+    overflow: visible !important;
     display: block !important;
   }
 
-  /* Garantir que o cabeçalho executivo do relatório SEMPRE seja visível na impressão */
+  .report-print-sheet {
+    max-width: 100% !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+    border: none !important;
+    overflow: visible !important;
+    display: block !important;
+  }
+
+  /* Cabeçalho executivo sempre mantido intacto */
   .report-executive-header {
     display: block !important;
     visibility: visible !important;
     opacity: 1 !important;
     break-inside: avoid !important;
     page-break-inside: avoid !important;
-    margin-bottom: 1.5rem !important;
-    padding-bottom: 1.25rem !important;
-  }
-
-  /* Garantir que o contêiner do relatório preencha a largura total do A4 */
-  .report-print-container {
-    max-width: 100% !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    background: transparent !important;
-    box-shadow: none !important;
-    border: none !important;
+    margin-bottom: 0.75rem !important;
+    padding-bottom: 0.75rem !important;
     width: 100% !important;
   }
 
-  .report-print-sheet {
-    max-width: 100% !important;
-    margin: 0 !important;
-    background: #ffffff !important;
-    border: none !important;
-    box-shadow: none !important;
-    padding: 0 !important;
-    width: 100% !important;
-  }
-
-  /* Regras de quebra de página:
-     Evitar quebrar ESTAÇÕES inteiras e blocos principais quando couberem,
-     mas permitir break-inside auto na estação caso ela seja maior que uma página A4 */
+  /* REGRAS DE PAGINAÇÃO:
+     No Chrome, elementos com 'display: flex' tendem a ser cortados ou empurrados inteiros como bloco para outra página,
+     causando grandes páginas em branco. As estações usam table/grid ou block com float/flex controlado */
   .break-inside-avoid {
     break-inside: avoid !important;
     page-break-inside: avoid !important;
@@ -214,15 +225,48 @@
     page-break-inside: auto !important;
     break-after: auto !important;
     page-break-after: auto !important;
+    page-break-before: auto !important;
     display: flex !important;
     flex-direction: row !important;
     align-items: flex-start !important;
     width: 100% !important;
-    page-break-before: auto !important;
-    margin-bottom: 1rem !important;
+    margin-bottom: 0.85rem !important;
+    padding-top: 0.25rem !important;
+    overflow: visible !important;
   }
 
-  /* Evitar que órfãos e viúvas criem páginas com 1 linha só */
+  .station-badge-col {
+    width: 58px !important;
+    min-width: 58px !important;
+    max-width: 58px !important;
+    flex-shrink: 0 !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: center !important;
+  }
+
+  .station-content-col {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    width: calc(100% - 66px) !important;
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+    overflow: visible !important;
+  }
+
+  /* Cards e blocos atômicos dentro da estação evitam quebra no meio */
+  .station-card-avoid,
+  .report-card,
+  [data-slot='card'],
+  .card {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    overflow: visible !important;
+  }
+
+  /* Evitar órfãos e viúvas */
   p,
   h1,
   h2,
@@ -233,18 +277,7 @@
     widows: 3 !important;
   }
 
-  /* Cards e blocos atômicos dentro da estação nunca quebram no meio */
-  .station-break-avoid .station-card-avoid,
-  .station-break-avoid .station-badge-wrapper,
-  .station-break-avoid .grid > div,
-  .report-card,
-  [data-slot='card'],
-  .card {
-    break-inside: avoid !important;
-    page-break-inside: avoid !important;
-  }
-
-  /* Garantir que imagens não transbordem verticalmente na impressão */
+  /* Imagens compactas e sem transbordo */
   img {
     max-width: 100% !important;
     page-break-inside: avoid !important;
@@ -265,23 +298,17 @@
   .report-cover-page {
     page-break-after: always !important;
     break-after: page !important;
-    height: 100vh !important;
-    max-height: 100vh !important;
+    height: 98vh !important;
+    max-height: 98vh !important;
     min-height: 0 !important;
     box-sizing: border-box !important;
     margin-bottom: 0 !important;
-    padding: 2.5rem !important;
+    padding: 2rem !important;
   }
 
-  /* Otimizações de densidade e economia de papel para impressão */
+  /* Textos compactos */
   .print-compact-text {
-    font-size: 0.8125rem !important;
-    line-height: 1.35 !important;
-  }
-
-  .print-compact-img {
-    max-height: 220px !important;
-    width: auto !important;
-    object-fit: contain !important;
+    font-size: 0.75rem !important;
+    line-height: 1.3 !important;
   }
 }
