@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { useAuth } from '@/hooks/use-auth'
 import { getParticipantJourneyData, ParticipantJourneyData } from '@/services/journey'
+import { ClientJourneyRoad } from '@/components/journey/ClientJourneyRoad'
 import { JourneyMilestonesLine } from '@/components/journey/JourneyMilestonesLine'
 import { NextStepCard } from '@/components/journey/NextStepCard'
 import { RecommendedSection } from '@/components/journey/RecommendedSection'
@@ -163,7 +164,14 @@ export default function JourneyHome() {
         </div>
       </div>
 
-      {/* 1. VISÃO GERAL DA JORNADA (Linha da Jornada) */}
+      {/* 1. MAPA VISUAL "MINHA JORNADA" (Estrada dos 5 Programas com Checkpoints das Conversas) */}
+      <ClientJourneyRoad
+        currentProgramName={participant.expand?.program_id?.name}
+        conversations={data?.conversations || []}
+        educatorName={participant.expand?.educador_id?.name}
+      />
+
+      {/* 2. LINHA DA JORNADA (Etapas do Processo de Desenvolvimento) */}
       <JourneyMilestonesLine
         programName={participant.expand?.program_id?.name}
         currentStage={participant.stage}
