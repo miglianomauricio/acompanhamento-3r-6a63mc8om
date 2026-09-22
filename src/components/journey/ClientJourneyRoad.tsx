@@ -470,12 +470,6 @@ export function ClientJourneyRoad({
                       <stop offset="50%" stopColor="#00352b" />
                       <stop offset="100%" stopColor="#004034" />
                     </linearGradient>
-
-                    {/* Gradiente do selo SUA ETAPA */}
-                    <linearGradient id="badgeSuaEtapaGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                      <stop offset="0%" stopColor="#D76B00" />
-                      <stop offset="100%" stopColor="#ff8a1e" />
-                    </linearGradient>
                   </defs>
 
                   {/* Linhas topográficas sutis de fundo */}
@@ -719,7 +713,7 @@ export function ClientJourneyRoad({
 
                   {/* ============================================================== */}
                   {/* CAMADA 4: CÍRCULO INICIAL DO TRECHO (PROGRAMA ATUAL)           */}
-                  {/* Selo 'SUA ETAPA' em destaque sobre o círculo                   */}
+                  {/* Ponto inicial do trecho                                        */}
                   {/* ============================================================== */}
                   <g
                     transform={`translate(${curvePoints.p0.x}, ${curvePoints.p0.y})`}
@@ -751,30 +745,6 @@ export function ClientJourneyRoad({
                       {renderIconForProgram(currentProgram.key)}
                     </g>
 
-                    {/* SELO 'SUA ETAPA' NO CÍRCULO INICIAL */}
-                    <g transform="translate(-46, -64)">
-                      <rect
-                        width="92"
-                        height="22"
-                        rx="11"
-                        fill="url(#badgeSuaEtapaGrad)"
-                        stroke="#ffffff"
-                        strokeWidth="2"
-                        className="drop-shadow-sm"
-                      />
-                      <text
-                        x="46"
-                        y="14.5"
-                        textAnchor="middle"
-                        fill="#ffffff"
-                        fontSize="10"
-                        fontWeight="800"
-                        letterSpacing="0.06em"
-                      >
-                        SUA ETAPA
-                      </text>
-                    </g>
-
                     {/* Rótulo de texto abaixo do círculo */}
                     <g transform="translate(0, 62)">
                       <text
@@ -804,65 +774,42 @@ export function ClientJourneyRoad({
                   {endPointConfig && (
                     <g
                       transform={`translate(${curvePoints.p3.x}, ${curvePoints.p3.y})`}
-                      filter="url(#endpointCircleShadow)"
+                      className="opacity-45 hover:opacity-75 transition-opacity"
                     >
-                      {/* Círculo do ponto final */}
+                      {/* Círculo do ponto final - discreto / esmaecido */}
                       <circle
                         cx="0"
                         cy="0"
-                        r="38"
+                        r="28"
                         fill="#ffffff"
                         stroke={endPointConfig.color}
-                        strokeWidth="5"
-                        strokeDasharray={endPointConfig.isClosure ? 'none' : '6 3'}
+                        strokeWidth="2.5"
+                        strokeDasharray="4 3"
+                        strokeOpacity="0.6"
                       />
-                      <circle cx="0" cy="0" r="32" fill={endPointConfig.color} />
+                      <circle cx="0" cy="0" r="22" fill={endPointConfig.color} fillOpacity="0.45" />
 
-                      {/* Ícone no centro */}
-                      <g transform="translate(-14, -14)">
+                      {/* Ícone sutil no centro */}
+                      <g transform="translate(-10, -10) scale(0.7)">
                         {renderIconForProgram(endPointConfig.key)}
                       </g>
 
-                      {/* Selo 'O QUE VEM PELA FRENTE' ou 'FECHAMENTO' */}
-                      <g transform="translate(-62, -56)">
-                        <rect
-                          width="124"
-                          height="20"
-                          rx="10"
-                          fill="#004538"
-                          stroke="#ffffff"
-                          strokeWidth="1.5"
-                          className="drop-shadow-xs"
-                        />
-                        <text
-                          x="62"
-                          y="13.5"
-                          textAnchor="middle"
-                          fill="#ffffff"
-                          fontSize="9"
-                          fontWeight="700"
-                          letterSpacing="0.04em"
-                        >
-                          {endPointConfig.isClosure ? 'FECHAMENTO' : 'O QUE VEM PELA FRENTE'}
-                        </text>
-                      </g>
-
                       {/* Rótulo de texto abaixo do círculo */}
-                      <g transform="translate(0, 56)">
+                      <g transform="translate(0, 42)">
                         <text
                           x="0"
                           y="0"
                           textAnchor="middle"
-                          className="font-serif font-bold text-[15px] fill-stone-900"
+                          className="font-serif font-medium text-[13px] fill-stone-500"
                           style={{ fontFamily: 'Georgia, serif' }}
                         >
                           {endPointConfig.displayName}
                         </text>
                         <text
                           x="0"
-                          y="16"
+                          y="14"
                           textAnchor="middle"
-                          className="text-[11px] font-medium fill-stone-500"
+                          className="text-[10px] font-normal fill-stone-400"
                         >
                           {endPointConfig.subtitle}
                         </text>
@@ -892,9 +839,6 @@ export function ClientJourneyRoad({
                         <span className="font-bold text-base text-stone-900">
                           {currentProgram.displayName}
                         </span>
-                        <Badge className="bg-metanoia-orange-500 text-white text-[10px] px-2 py-0">
-                          SUA ETAPA
-                        </Badge>
                       </div>
                       <p className="text-xs text-stone-500">{currentProgram.subtitle}</p>
                     </div>
@@ -954,26 +898,23 @@ export function ClientJourneyRoad({
                 </div>
               </div>
 
-              {/* Indicador de continuidade para o programa seguinte */}
+              {/* Indicador de continuidade para o programa seguinte (discreto) */}
               {endPointConfig && (
-                <div className="p-3.5 rounded-xl border border-dashed border-stone-300 bg-stone-50/70 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
+                <div className="p-3 rounded-xl border border-dashed border-stone-200 bg-stone-50/40 opacity-60 flex items-center justify-between">
+                  <div className="flex items-center gap-2.5">
                     <div
-                      className="w-9 h-9 rounded-full flex items-center justify-center font-bold text-white shrink-0"
+                      className="w-7 h-7 rounded-full flex items-center justify-center font-bold text-white shrink-0 opacity-70"
                       style={{ backgroundColor: endPointConfig.color }}
                     >
-                      {renderIconForProgram(endPointConfig.key)}
+                      <div className="scale-75">{renderIconForProgram(endPointConfig.key)}</div>
                     </div>
                     <div>
-                      <span className="text-[10px] uppercase font-bold text-stone-500 block">
-                        {endPointConfig.isClosure ? 'Fechamento' : 'O que vem pela frente'}
-                      </span>
-                      <span className="font-serif font-bold text-stone-800 text-sm">
+                      <span className="font-serif text-xs text-stone-600 block">
                         {endPointConfig.displayName}
                       </span>
                     </div>
                   </div>
-                  <ArrowRight className="w-4 h-4 text-stone-400" />
+                  <ArrowRight className="w-3.5 h-3.5 text-stone-300" />
                 </div>
               )}
             </div>

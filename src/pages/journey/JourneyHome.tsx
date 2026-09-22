@@ -3,28 +3,23 @@ import { Link, useOutletContext } from 'react-router-dom'
 import { useAuth } from '@/hooks/use-auth'
 import { getParticipantJourneyData, ParticipantJourneyData } from '@/services/journey'
 import { ClientJourneyRoad } from '@/components/journey/ClientJourneyRoad'
-import { JourneyMilestonesLine } from '@/components/journey/JourneyMilestonesLine'
 import { NextStepCard } from '@/components/journey/NextStepCard'
 import { RecommendedSection } from '@/components/journey/RecommendedSection'
 import { ProgramName } from '@/components/ProgramName'
-import { AltaPotenciaSpeedometer } from '@/components/AltaPotenciaSpeedometer'
-import { isAltaPotenciaProgram } from '@/lib/program-utils'
 import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import {
   MessageSquare,
-  Sparkles,
   Trophy,
   ArrowRight,
   Calendar,
   Clock,
   CheckCircle2,
-  TrendingUp,
   Compass,
   Loader2,
-  HelpCircle,
   BookOpen,
+  Sparkles,
+  Lightbulb,
 } from 'lucide-react'
 import { format } from 'date-fns'
 
@@ -75,10 +70,24 @@ export default function JourneyHome() {
   }
 
   const latestConversation = data?.conversations?.[0]
-  const isAltaPotencia = isAltaPotenciaProgram(participant?.expand?.program_id?.name)
-  const selfPerception = latestConversation?.self_perception_index
 
-  // Primeiro compromisso pendente/em andamento como "Meu Próximo Passo"
+  // Próxima conversa agendada (se houver conversa com status "agendada" ou future_date definida)
+  const nextScheduledConversation = data?.conversations?.find((c) => {
+    if (c.status === 'agendada') return true
+    if (c.future_date) {
+      const fDate = new Date(c.future_date).getTime()
+      return !Number.isNaN(fDate) && fDate >= Date.now() - 24 * 60 * 60 * 1000
+    }
+    return false
+  })
+  const nextScheduledConversationDate =
+    nextScheduledConversation?.future_date ||
+    (nextScheduledConversation?.status === 'agendada' ? nextScheduledConversation.date : null)
+
+  // Data do próximo encontro do programa (registrado na ficha do participante)
+  const nextProgramDate = participant?.next_date || null
+
+  // Próximos passos acordados na última conversa ou compromisso em andamento/agendado
   const nextStepCommitment =
     data?.commitments?.find((c) => c.status === 'em_andamento' || c.status === 'agendado') ||
     data?.commitments?.[0]
@@ -171,147 +180,95 @@ export default function JourneyHome() {
         educatorName={participant.expand?.educador_id?.name}
       />
 
-      {/* 2. LINHA DA JORNADA (Etapas do Processo de Desenvolvimento) */}
-      <JourneyMilestonesLine
-        programName={participant.expand?.program_id?.name}
-        currentStage={participant.stage}
-        completedCount={data?.conversations.length || 0}
-        nextDate={
-          participant.next_date ? format(new Date(participant.next_date), 'dd/MM/yyyy') : undefined
-        }
+      {/* 2. PRÓXIMOS PASSOS (com data do próximo encontro e da próxima conversa) */}
+      <NextStepCard
+        commitment={nextStepCommitment}
+        onStatusChange={loadAll}
+        nextProgramDate={nextProgramDate}
+        nextScheduledConversationDate={nextScheduledConversationDate}
       />
 
-      {/* 2. DESTAQUE: MEU PRÓXIMO PASSO */}
-      <NextStepCard commitment={nextStepCommitment} onStatusChange={loadAll} />
-
-      {/* Grid: Índice de Percepção & Última Conversa */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Card: Índice de Percepção de Progresso */}
-        <Card className="border-stone-200 bg-white shadow-sm flex flex-col justify-between">
-          <CardContent className="p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Autoavaliação
+      {/* 3. CARD: ÚLTIMO ENCONTRO / CONVERSA COM SÍNTESE EM DESTAQUE */}
+      <Card className="border-stone-200 bg-white shadow-sm flex flex-col justify-between">
+        <CardContent className="p-6 space-y-4">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+              <MessageSquare className="w-3.5 h-3.5 text-primary" />
+              Último Encontro / Conversa
+            </span>
+            {latestConversation?.date && (
+              <span className="text-xs font-medium text-stone-500 flex items-center gap-1">
+                <Calendar className="w-3.5 h-3.5 text-stone-400" />
+                {format(new Date(latestConversation.date), 'dd/MM/yyyy')}
               </span>
-              <TrendingUp className="w-4 h-4 text-primary" />
-            </div>
+            )}
+          </div>
 
-            <div>
-              <h3 className="font-serif font-bold text-lg text-stone-900">
-                Índice de Percepção de Progresso
-              </h3>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Sua percepção de avanço e consolidação das práticas
-              </p>
-            </div>
-
-            <div className="py-2 flex flex-col items-center justify-center">
-              {selfPerception != null ? (
-                isAltaPotencia ? (
-                  <AltaPotenciaSpeedometer
-                    value={selfPerception}
-                    max={10}
-                    size="md"
-                    showNeedle
-                    showScaleLabels
-                    showValueText
-                  />
-                ) : (
-                  <div className="w-full space-y-2 py-4">
-                    <div className="flex items-baseline justify-between">
-                      <span className="text-3xl font-serif font-bold text-primary">
-                        {selfPerception}
-                      </span>
-                      <span className="text-xs text-muted-foreground">de 10 pontos</span>
-                    </div>
-                    <div className="w-full h-3 bg-stone-100 rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-primary rounded-full transition-all duration-500"
-                        style={{ width: `${(selfPerception / 10) * 100}%` }}
-                      />
-                    </div>
-                    <div className="flex justify-between text-[10px] text-stone-400">
-                      <span>Início</span>
-                      <span>Evolução</span>
-                      <span>Consolidação</span>
-                    </div>
-                  </div>
-                )
+          {latestConversation ? (
+            <div className="space-y-4">
+              {/* Síntese da última conversa - texto real do registro */}
+              {latestConversation.synthesis ? (
+                <div className="p-4 rounded-xl bg-metanoia-orange-50/60 border-l-4 border-metanoia-orange-500 text-stone-900 space-y-1">
+                  <span className="text-xs font-bold uppercase tracking-wider text-metanoia-orange-800 block">
+                    Síntese da Conversa
+                  </span>
+                  <p className="font-serif text-base sm:text-lg italic text-stone-900 leading-relaxed">
+                    "{latestConversation.synthesis}"
+                  </p>
+                </div>
               ) : (
-                <div className="text-center py-6 text-xs text-stone-400">
-                  Índice será calibrado nas próximas conversas
+                <div className="p-4 rounded-xl bg-stone-50 border border-stone-200 text-stone-700">
+                  <span className="text-xs font-bold uppercase tracking-wider text-stone-500 block mb-1">
+                    Síntese da Conversa
+                  </span>
+                  <p className="text-sm italic text-stone-600">
+                    Conversa de acompanhamento realizada com o educador.
+                  </p>
                 </div>
               )}
-            </div>
-          </CardContent>
 
-          <div className="p-4 pt-0 border-t border-stone-100">
-            <p className="text-[11px] text-stone-500 text-center">
-              Registrado na conversa de{' '}
-              {latestConversation?.date
-                ? format(new Date(latestConversation.date), 'dd/MM/yyyy')
-                : 'recente'}
-            </p>
-          </div>
-        </Card>
-
-        {/* Card: Última Conversa & Reflexão */}
-        <Card className="lg:col-span-2 border-stone-200 bg-white shadow-sm flex flex-col justify-between">
-          <CardContent className="p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Último Encontro / Conversa
-              </span>
-              {latestConversation?.date && (
-                <span className="text-xs font-medium text-stone-500 flex items-center gap-1">
-                  <Calendar className="w-3.5 h-3.5" />
-                  {format(new Date(latestConversation.date), 'dd/MM/yyyy')}
-                </span>
-              )}
-            </div>
-
-            {latestConversation ? (
-              <div className="space-y-3">
-                <h3 className="font-serif font-bold text-lg text-stone-900">
-                  {latestConversation.synthesis
-                    ? `"${latestConversation.synthesis}"`
-                    : 'Conversa de Acompanhamento'}
-                </h3>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 text-xs">
+              {/* Blocos de Revelação e Significação se presentes */}
+              {(latestConversation.consciencia || latestConversation.escolha) && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 text-xs">
                   {latestConversation.consciencia && (
-                    <div className="p-3 bg-stone-50 rounded-lg border border-stone-100">
-                      <strong className="text-primary block mb-1">Revelação:</strong>
-                      <p className="text-stone-600 line-clamp-3">
+                    <div className="p-3 bg-stone-50 rounded-lg border border-stone-100 space-y-1">
+                      <strong className="text-primary inline-flex items-center gap-1 font-semibold">
+                        <Sparkles className="w-3 h-3" /> Revelação (Consciência):
+                      </strong>
+                      <p className="text-stone-600 line-clamp-3 leading-relaxed">
                         {latestConversation.consciencia}
                       </p>
                     </div>
                   )}
 
                   {latestConversation.escolha && (
-                    <div className="p-3 bg-stone-50 rounded-lg border border-stone-100">
-                      <strong className="text-primary block mb-1">Significação & Escolha:</strong>
-                      <p className="text-stone-600 line-clamp-3">{latestConversation.escolha}</p>
+                    <div className="p-3 bg-stone-50 rounded-lg border border-stone-100 space-y-1">
+                      <strong className="text-primary inline-flex items-center gap-1 font-semibold">
+                        <Lightbulb className="w-3 h-3" /> Significação & Escolha:
+                      </strong>
+                      <p className="text-stone-600 line-clamp-3 leading-relaxed">
+                        {latestConversation.escolha}
+                      </p>
                     </div>
                   )}
                 </div>
-              </div>
-            ) : (
-              <div className="py-8 text-center text-stone-400 text-sm">
-                Nenhuma conversa registrada ainda.
-              </div>
-            )}
-          </CardContent>
+              )}
+            </div>
+          ) : (
+            <div className="py-8 text-center text-stone-400 text-sm">
+              Nenhuma conversa registrada ainda.
+            </div>
+          )}
+        </CardContent>
 
-          <div className="p-4 pt-0 border-t border-stone-100 flex justify-end">
-            <Button variant="ghost" size="sm" asChild className="text-xs text-primary">
-              <Link to="/jornada/conversas" className="flex items-center gap-1">
-                Ver histórico de conversas <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            </Button>
-          </div>
-        </Card>
-      </div>
+        <div className="p-4 pt-0 border-t border-stone-100 flex justify-end">
+          <Button variant="ghost" size="sm" asChild className="text-xs text-primary">
+            <Link to="/jornada/conversas" className="flex items-center gap-1">
+              Ver histórico completo de conversas <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </Button>
+        </div>
+      </Card>
 
       {/* 4. RECOMENDADO PARA VOCÊ (Conteúdos em Destaque) */}
       <RecommendedSection

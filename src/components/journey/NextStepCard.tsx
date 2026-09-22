@@ -11,23 +11,71 @@ interface NextStepCardProps {
   commitment?: any
   onStatusChange?: () => void
   showTitle?: boolean
+  nextProgramDate?: string | null
+  nextScheduledConversationDate?: string | null
 }
 
-export function NextStepCard({ commitment, onStatusChange, showTitle = true }: NextStepCardProps) {
+export function NextStepCard({
+  commitment,
+  onStatusChange,
+  showTitle = true,
+  nextProgramDate,
+  nextScheduledConversationDate,
+}: NextStepCardProps) {
   const { toast } = useToast()
   const [updating, setUpdating] = useState(false)
 
+  const hasExtraDates = Boolean(nextProgramDate || nextScheduledConversationDate)
+
   if (!commitment) {
     return (
-      <Card className="border-dashed border-stone-200 bg-stone-50/50">
-        <CardContent className="p-6 text-center text-stone-500">
-          <Clock className="w-8 h-8 mx-auto text-stone-300 mb-2" />
-          <p className="text-sm font-medium">Nenhum próximo passo definido no momento.</p>
-          <p className="text-xs text-stone-400 mt-1">
-            Seus próximos compromissos e experimentações acordados nas conversas aparecerão aqui.
-          </p>
-        </CardContent>
-      </Card>
+      <div className="space-y-3">
+        {showTitle && (
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-serif font-bold text-stone-900 flex items-center gap-2">
+              <span className="w-2.5 h-2.5 rounded-full bg-primary" /> Próximos Passos
+            </h2>
+          </div>
+        )}
+
+        <Card className="border-dashed border-stone-200 bg-stone-50/50">
+          <CardContent className="p-6 text-center text-stone-500 space-y-3">
+            <div>
+              <Clock className="w-8 h-8 mx-auto text-stone-300 mb-2" />
+              <p className="text-sm font-medium">
+                Nenhum próximo passo definido na última conversa no momento.
+              </p>
+              <p className="text-xs text-stone-400 mt-1">
+                Seus próximos compromissos e experimentações acordados nas conversas aparecerão
+                aqui.
+              </p>
+            </div>
+
+            {hasExtraDates && (
+              <div className="pt-3 border-t border-stone-200/70 flex flex-wrap items-center justify-center gap-3 text-xs text-left">
+                {nextProgramDate && (
+                  <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-metanoia-orange-50 border border-metanoia-orange-200 text-metanoia-orange-900">
+                    <Calendar className="w-3.5 h-3.5 text-metanoia-orange-600 shrink-0" />
+                    <span>
+                      <strong className="font-semibold">Próximo encontro do programa: </strong>
+                      {format(new Date(nextProgramDate), 'dd/MM/yyyy')}
+                    </span>
+                  </div>
+                )}
+                {nextScheduledConversationDate && (
+                  <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-metanoia-green-50 border border-metanoia-green-200 text-metanoia-green-900">
+                    <Clock className="w-3.5 h-3.5 text-metanoia-green-600 shrink-0" />
+                    <span>
+                      <strong className="font-semibold">Próxima conversa agendada: </strong>
+                      {format(new Date(nextScheduledConversationDate), 'dd/MM/yyyy')}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      </div>
     )
   }
 
@@ -67,7 +115,7 @@ export function NextStepCard({ commitment, onStatusChange, showTitle = true }: N
       {showTitle && (
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-serif font-bold text-stone-900 flex items-center gap-2">
-            <span className="w-2.5 h-2.5 rounded-full bg-primary" /> Meu Próximo Passo
+            <span className="w-2.5 h-2.5 rounded-full bg-primary" /> Próximos Passos
           </h2>
           <Badge
             variant="outline"
@@ -124,6 +172,29 @@ export function NextStepCard({ commitment, onStatusChange, showTitle = true }: N
                   <strong className="not-italic text-stone-700">Resultado esperado: </strong>
                   {commitment.result_expected}
                 </p>
+              )}
+
+              {/* Datas adicionais: Próximo encontro do programa e Próxima conversa agendada */}
+              {hasExtraDates && (
+                <div className="pt-2 flex flex-wrap items-center gap-2 text-xs">
+                  {nextProgramDate && (
+                    <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-metanoia-orange-50/90 border border-metanoia-orange-200 text-metanoia-orange-900 font-medium">
+                      <Calendar className="w-3.5 h-3.5 text-metanoia-orange-600 shrink-0" />
+                      <span>
+                        Próximo encontro: {format(new Date(nextProgramDate), 'dd/MM/yyyy')}
+                      </span>
+                    </div>
+                  )}
+                  {nextScheduledConversationDate && (
+                    <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-metanoia-green-50/90 border border-metanoia-green-200 text-metanoia-green-900 font-medium">
+                      <Clock className="w-3.5 h-3.5 text-metanoia-green-600 shrink-0" />
+                      <span>
+                        Próxima conversa:{' '}
+                        {format(new Date(nextScheduledConversationDate), 'dd/MM/yyyy')}
+                      </span>
+                    </div>
+                  )}
+                </div>
               )}
             </div>
 
