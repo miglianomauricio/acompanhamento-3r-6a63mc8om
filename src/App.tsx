@@ -6,6 +6,7 @@ import { AuthProvider, useAuth } from '@/hooks/use-auth'
 import Layout from './components/Layout'
 import JourneyLayout from './components/JourneyLayout'
 import Login from './pages/Login'
+import ResetPassword from './pages/ResetPassword'
 import Dashboard from './pages/Dashboard'
 import ParticipantsList from './pages/participants/ParticipantsList'
 import ParticipantDetail from './pages/participants/ParticipantDetail'
@@ -57,6 +58,10 @@ const App = () => (
         <Sonner />
         <Routes>
           <Route path="/login" element={<Login />} />
+          <Route path="/esqueci-minha-senha" element={<Login initialForgotPassword={true} />} />
+          <Route path="/recuperar-senha" element={<Login initialForgotPassword={true} />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
+          <Route path="/redefinir-senha" element={<ResetPassword />} />
 
           {/* Área Exclusiva do Participante: Minha Jornada */}
           <Route

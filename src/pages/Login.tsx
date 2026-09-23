@@ -7,16 +7,21 @@ import { Input } from '@/components/ui/input'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ArrowLeft, Mail } from 'lucide-react'
 
-export default function Login() {
+interface LoginProps {
+  initialForgotPassword?: boolean
+}
+
+export default function Login({ initialForgotPassword = false }: LoginProps) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-  const [showForgotPassword, setShowForgotPassword] = useState(false)
+  const [showForgotPassword, setShowForgotPassword] = useState(initialForgotPassword)
   const [resetEmail, setResetEmail] = useState('')
   const [resetSent, setResetSent] = useState(false)
+  const [resetError, setResetError] = useState('')
   const [resetLoading, setResetLoading] = useState(false)
-  const { user, isAuthenticated, signIn } = useAuth()
+  const { user, isAuthenticated, signIn, requestPasswordReset } = useAuth()
   const navigate = useNavigate()
 
   // Se o usuário já estiver autenticado ao carregar a página de login, redirecionar
@@ -62,15 +67,35 @@ export default function Login() {
 
   const handleResetPassword = async (e: React.FormEvent) => {
     e.preventDefault()
+    setResetError('')
     setResetLoading(true)
-    try {
-      await pb.collection('users').requestPasswordReset(resetEmail.trim().toLowerCase())
-    } catch {
-      // intentionally swallowed — show the same success message
-      // to prevent email enumeration
-    }
-    setResetSent(true)
+    const targetEmail = resetEmail.trim().toLowerCase()
+    const { error: reqError } = await requestPasswordReset(targetEmail)
     setResetLoading(false)
+
+    if (reqError) {
+      const err = reqError as any
+      // Se houver um erro de requisição / PocketBase (ex: falha SMTP ou e-mail inválido), capturar e exibir amigavelmente
+      const msg =
+        err?.response?.message ||
+        err?.data?.message ||
+        err?.message ||
+        'Não foi possível enviar o e-mail de redefinição no momento.'
+      // Se o erro for de conexão SMTP ou servidor de email
+      if (
+        typeof msg === 'string' &&
+        (msg.includes('smtp') || msg.includes('mail') || msg.includes('Failed to send'))
+      ) {
+        setResetError(
+          'Erro no envio do e-mail de redefinição. O servidor de e-mail pode estar temporariamente indisponível: ' +
+            msg,
+        )
+        return
+      }
+    }
+
+    // Mesmo que o e-mail não exista ou em caso de sucesso padrão, confirmamos o envio (evitando enumeração)
+    setResetSent(true)
   }
 
   return (
@@ -159,8 +184,13 @@ export default function Login() {
               </div>
             ) : (
               <form onSubmit={handleResetPassword} className="space-y-4">
+                {resetError && (
+                  <div className="text-sm text-destructive bg-destructive/10 p-3 rounded">
+                    {resetError}
+                  </div>
+                )}
                 <div className="space-y-2">
-                  <label className="text-sm font-medium">E-mail</label>
+                  <label className="text-sm font-medium">E-mail cadastrado</label>
                   <Input
                     type="email"
                     value={resetEmail}
@@ -174,7 +204,10 @@ export default function Login() {
                 </Button>
                 <button
                   type="button"
-                  onClick={() => setShowForgotPassword(false)}
+                  onClick={() => {
+                    setShowForgotPassword(false)
+                    setResetError('')
+                  }}
                   className="w-full text-sm text-muted-foreground hover:text-foreground flex items-center justify-center gap-1"
                 >
                   <ArrowLeft className="w-3 h-3" />
