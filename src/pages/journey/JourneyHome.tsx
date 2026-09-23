@@ -123,8 +123,8 @@ export default function JourneyHome() {
               asChild
               className="bg-white/10 hover:bg-white/20 text-white border-white/20 shadow-xs self-start sm:self-auto text-xs"
             >
-              <Link to={`/participants/${participant.id}/relatorio`}>
-                <BookOpen className="w-4 h-4 mr-1.5" /> Ver Relatório da Jornada
+              <Link to="/jornada/meu-percurso">
+                <BookOpen className="w-4 h-4 mr-1.5" /> Ver Meu percurso
               </Link>
             </Button>
           </div>

@@ -54,7 +54,7 @@ routerAdd(
       // Verificação de autorização legítima:
       // Se for participante, só pode acessar seu próprio relatório (por user_id ou por email)
       // Se for educador ou admin, pode acessar
-      if (userRole === 'participante') {
+      if (userRole === 'participante' || userRole === 'cliente') {
         var partUserId = participant.getString('user_id')
         var partEmail = participant.getString('email')
         var authEmail = auth.getString('email')

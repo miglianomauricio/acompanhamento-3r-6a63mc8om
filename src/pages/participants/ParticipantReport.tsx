@@ -12,6 +12,7 @@ import {
   type ReportDiscovery,
 } from '@/services/reports'
 import { updateParticipant } from '@/services/participants'
+import { getCurrentParticipant } from '@/services/journey'
 import { getMergulhosData, type MergulhosReportData } from '@/services/content-access'
 import { useAuth } from '@/hooks/use-auth'
 import { Textarea } from '@/components/ui/textarea'
@@ -38,6 +39,7 @@ import {
   GraduationCap,
   Save,
   Check,
+  Compass,
 } from 'lucide-react'
 import { format } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
@@ -130,14 +132,36 @@ function resolveAttachmentUrl(ev: ReportDiscovery): string | null {
   return null
 }
 
-export default function ParticipantReport() {
-  const { id } = useParams()
+export interface ParticipantReportProps {
+  /**
+   * Quando fornecido explicitamente (por exemplo na rota do cliente /jornada/meu-percurso),
+   * força o ID do participante e ignora parâmetros de URL para segurança.
+   */
+  participantId?: string
+  /**
+   * Indica se a renderização ocorre dentro da área do cliente (/jornada).
+   */
+  isClientView?: boolean
+}
+
+export default function ParticipantReport({
+  participantId: forcedParticipantId,
+  isClientView: forcedIsClientView,
+}: ParticipantReportProps = {}) {
+  const params = useParams<{ id?: string }>()
   const { user } = useAuth()
+  const isClientRole = user?.role === 'cliente' || user?.role === 'participante'
+  const isClientView = forcedIsClientView ?? isClientRole
+  const isEducatorOrAdmin = (user?.role === 'admin' || user?.role === 'educador') && !isClientView
+
   const [data, setData] = useState<ReportData | null>(null)
   const [mergulhos, setMergulhos] = useState<MergulhosReportData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [showCoverPage, setShowCoverPage] = useState(false)
+  const [resolvedParticipantId, setResolvedParticipantId] = useState<string | null>(
+    forcedParticipantId || null,
+  )
 
   // Recomendações do Educador
   const [recommendations, setRecommendations] = useState('')
@@ -145,43 +169,84 @@ export default function ParticipantReport() {
   const [isSavingRecommendations, setIsSavingRecommendations] = useState(false)
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saved' | 'error'>('idle')
 
-  const isEducatorOrAdmin = user?.role === 'admin' || user?.role === 'educador'
+  const loadReportForId = async (targetId: string) => {
+    try {
+      setLoading(true)
+      setError('')
+      const res = await getParticipantReport(targetId)
+      setData(res)
+      const recText = res.participant?.educador_recommendations || ''
+      setRecommendations(recText)
+      setInitialRecommendations(recText)
 
-  useEffect(() => {
-    if (!id) return
-    setLoading(true)
-    setError('')
-    getParticipantReport(id)
-      .then(async (res) => {
-        setData(res)
-        const recText = res.participant?.educador_recommendations || ''
-        setRecommendations(recText)
-        setInitialRecommendations(recText)
-
-        const participantRecordId = res.participant?.id || id
-        const programId = res.participant?.program_id || null
-        if (participantRecordId) {
-          try {
-            const mData = await getMergulhosData(participantRecordId, programId)
-            setMergulhos(mData)
-          } catch (mErr) {
-            console.error('Erro ao carregar dados de aprofundamentos:', mErr)
-            setMergulhos(null)
-          }
-        } else {
+      const participantRecordId = res.participant?.id || targetId
+      const programId = res.participant?.program_id || null
+      if (participantRecordId) {
+        try {
+          const mData = await getMergulhosData(participantRecordId, programId)
+          setMergulhos(mData)
+        } catch (mErr) {
+          console.error('Erro ao carregar dados de aprofundamentos:', mErr)
           setMergulhos(null)
         }
-      })
-      .catch((err) => {
-        const errorMsg =
-          err?.data?.error || err?.data?.message || err?.message || 'Erro ao gerar relatório'
-        setError(errorMsg)
-      })
-      .finally(() => setLoading(false))
-  }, [id])
+      } else {
+        setMergulhos(null)
+      }
+    } catch (err: any) {
+      console.error('Erro ao gerar relatório:', err)
+      const errorMsg =
+        err?.data?.error || err?.data?.message || err?.message || 'Erro ao gerar relatório'
+      setError(errorMsg)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    async function resolveAndLoad() {
+      // Regra de segurança: se for visão do cliente ou papel de cliente,
+      // NUNCA aceitar ID arbitrário vindo de parâmetro de URL — buscar sempre o participante do usuário logado (@request.auth)
+      if (isClientView || isClientRole) {
+        if (forcedParticipantId) {
+          setResolvedParticipantId(forcedParticipantId)
+          loadReportForId(forcedParticipantId)
+          return
+        }
+
+        try {
+          setLoading(true)
+          setError('')
+          const currentPart = await getCurrentParticipant(user?.id, user?.email)
+          if (!currentPart?.id) {
+            setError('Nenhum cadastro de participante vinculado ao seu usuário foi encontrado.')
+            setLoading(false)
+            return
+          }
+          setResolvedParticipantId(currentPart.id)
+          loadReportForId(currentPart.id)
+        } catch (pErr: any) {
+          console.error('Erro ao identificar participante logado:', pErr)
+          setError('Não foi possível identificar a sua inscrição na Jornada.')
+          setLoading(false)
+        }
+        return
+      }
+
+      // Visão de educador/admin: usar ID da URL ou ID forçado
+      const educatorTargetId = forcedParticipantId || params.id
+      if (educatorTargetId) {
+        setResolvedParticipantId(educatorTargetId)
+        loadReportForId(educatorTargetId)
+      } else {
+        setLoading(false)
+      }
+    }
+
+    resolveAndLoad()
+  }, [forcedParticipantId, params.id, isClientView, isClientRole, user?.id, user?.email])
 
   const handleSaveRecommendations = async (valueToSave?: string) => {
-    const participantId = data?.participant?.id || id
+    const participantId = data?.participant?.id || resolvedParticipantId || params.id
     if (!participantId || !isEducatorOrAdmin) return
 
     const textToSave = valueToSave !== undefined ? valueToSave : recommendations
@@ -220,8 +285,12 @@ export default function ParticipantReport() {
   if (loading) {
     return (
       <div className="flex flex-col items-center justify-center py-28 text-muted-foreground space-y-3">
-        <Loader2 className="w-8 h-8 animate-spin text-primary" />
-        <p className="text-sm font-medium">Carregando relatório da jornada Metanoia...</p>
+        <Loader2 className="w-8 h-8 animate-spin text-[#004538]" />
+        <p className="text-sm font-medium">
+          {isClientView
+            ? 'Carregando o relatório do seu percurso...'
+            : 'Carregando relatório da jornada Metanoia...'}
+        </p>
       </div>
     )
   }
@@ -233,6 +302,42 @@ export default function ParticipantReport() {
       error.toLowerCase().includes('não autorizado') ||
       error.toLowerCase().includes('403') ||
       error.toLowerCase().includes('401')
+
+    if (isClientView) {
+      return (
+        <div className="max-w-2xl mx-auto py-12 px-4">
+          <Card className="border-amber-200 bg-amber-50/40 p-8 text-center space-y-4">
+            <div className="w-12 h-12 bg-amber-100 text-amber-800 rounded-full flex items-center justify-center mx-auto">
+              <Compass className="w-6 h-6" />
+            </div>
+            <div>
+              <h2 className="text-xl font-serif font-bold text-stone-900">Meu percurso</h2>
+              <p className="text-stone-600 text-sm mt-2 max-w-md mx-auto">{error}</p>
+            </div>
+            <div className="pt-2 flex justify-center gap-3">
+              <Button
+                variant="default"
+                onClick={() => {
+                  if (resolvedParticipantId) {
+                    loadReportForId(resolvedParticipantId)
+                  } else {
+                    window.location.reload()
+                  }
+                }}
+                className="bg-[#004538] hover:bg-[#00342a] text-white"
+              >
+                Tentar Novamente
+              </Button>
+              <Button variant="outline" asChild>
+                <Link to="/jornada">
+                  <ArrowLeft className="w-4 h-4 mr-1.5" /> Voltar à Jornada
+                </Link>
+              </Button>
+            </div>
+          </Card>
+        </div>
+      )
+    }
 
     return (
       <div className="max-w-2xl mx-auto py-12 px-4">
@@ -252,32 +357,8 @@ export default function ParticipantReport() {
             <Button
               variant="default"
               onClick={() => {
-                setError('')
-                setLoading(true)
-                if (id) {
-                  getParticipantReport(id)
-                    .then(async (res) => {
-                      setData(res)
-                      const recText = res.participant?.educador_recommendations || ''
-                      setRecommendations(recText)
-                      setInitialRecommendations(recText)
-                      const participantRecordId = res.participant?.id || id
-                      const programId = res.participant?.program_id || null
-                      if (participantRecordId) {
-                        try {
-                          const mData = await getMergulhosData(participantRecordId, programId)
-                          setMergulhos(mData)
-                        } catch (mErr) {
-                          console.error('Erro ao carregar dados de aprofundamentos:', mErr)
-                          setMergulhos(null)
-                        }
-                      }
-                    })
-                    .catch((err) =>
-                      setError(err?.data?.error || err?.message || 'Erro ao gerar relatório'),
-                    )
-                    .finally(() => setLoading(false))
-                }
+                const retryId = resolvedParticipantId || params.id
+                if (retryId) loadReportForId(retryId)
               }}
               className="bg-primary hover:bg-primary/90"
             >
@@ -344,8 +425,10 @@ export default function ParticipantReport() {
 
   const handlePrint = () => {
     const originalTitle = document.title
-    const clientName = p?.name?.trim() || 'Cliente'
-    const reportTitle = `Relatório da Jornada — ${clientName}`
+    const clientName = p?.name?.trim() || (isClientView ? 'Meu Percurso' : 'Cliente')
+    const reportTitle = isClientView
+      ? `Meu Percurso — ${clientName}`
+      : `Relatório da Jornada — ${clientName}`
 
     document.title = reportTitle
 
@@ -370,19 +453,36 @@ export default function ParticipantReport() {
   }
 
   return (
-    <div className="report-print-container max-w-6xl mx-auto space-y-6 pb-20 print:p-0 print:m-0 print:space-y-4 print:max-w-none print:w-full print:bg-white bg-stone-50/40 min-h-screen print:min-h-0">
+    <div
+      className={`report-print-container max-w-6xl mx-auto space-y-6 pb-20 print:p-0 print:m-0 print:space-y-4 print:max-w-none print:w-full print:bg-white ${isClientView ? 'bg-transparent' : 'bg-stone-50/40'} min-h-screen print:min-h-0`}
+    >
       {/* Barra de Ações Superior (Oculta na Impressão) */}
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden bg-white p-3.5 sm:p-4 rounded-2xl border border-stone-200/90 shadow-2xs">
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" asChild>
-            <Link to={`/usuarios/${p.id || id}`}>
-              <ArrowLeft className="w-4 h-4 mr-1.5" /> Ficha do Cliente
-            </Link>
-          </Button>
-          <Button variant="ghost" size="sm" asChild>
-            <Link to="/usuarios">Nossas pessoas</Link>
-          </Button>
-        </div>
+        {isClientView ? (
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-emerald-50 border border-emerald-200/80 flex items-center justify-center text-[#004538] shrink-0">
+              <Compass className="w-4 h-4 text-[#004538]" />
+            </div>
+            <div>
+              <h2 className="text-sm font-bold text-stone-900 leading-tight">Meu percurso</h2>
+              <p className="text-xs text-stone-500">
+                Relatório consolidado da sua Jornada Metanoia
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm" asChild>
+              <Link to={`/usuarios/${p.id || resolvedParticipantId || params.id}`}>
+                <ArrowLeft className="w-4 h-4 mr-1.5" /> Ficha do Cliente
+              </Link>
+            </Button>
+            <Button variant="ghost" size="sm" asChild>
+              <Link to="/usuarios">Nossas pessoas</Link>
+            </Button>
+          </div>
+        )}
+
         <div className="flex items-center gap-2">
           <Button
             variant="outline"
@@ -508,12 +608,28 @@ export default function ParticipantReport() {
         {/* ========================================================================= */}
         {/* C. LINHA DO TEMPO MENSAL CONSOLIDADA (ESTAÇÕES MENSAIS)                    */}
         {/* ========================================================================= */}
-        {months.length === 0 ? (
-          <div className="text-center py-16 print:py-8 text-muted-foreground bg-stone-50/60 border rounded-3xl border-dashed">
+        {months.length === 0 && conversations.length === 0 && discoveries.length === 0 ? (
+          <div className="text-center py-16 print:py-8 text-muted-foreground bg-stone-50/60 border rounded-3xl border-dashed space-y-2">
+            <div className="w-12 h-12 bg-white rounded-full border border-stone-200 flex items-center justify-center mx-auto text-[#004538] shadow-2xs">
+              <Compass className="w-6 h-6 text-[#004538]" />
+            </div>
+            <p className="font-serif font-bold text-stone-800 text-base">
+              {isClientView
+                ? 'Seu percurso está no início'
+                : 'Nenhum encontro mensal registrado ainda.'}
+            </p>
+            <p className="text-xs text-stone-500 max-w-md mx-auto leading-relaxed">
+              {isClientView
+                ? 'Assim que você e seu educador realizarem as primeiras conversas de acompanhamento e registrarem descobertas e evidências, o mapa completo das suas estações mensais e sínteses metodológicas aparecerá consolidado aqui.'
+                : 'As conversas e evidências serão agrupadas por mês conforme forem registradas no sistema.'}
+            </p>
+          </div>
+        ) : months.length === 0 ? (
+          <div className="text-center py-12 print:py-6 text-muted-foreground bg-stone-50/60 border rounded-3xl border-dashed space-y-1">
             <MessageSquare className="w-8 h-8 text-stone-300 mx-auto mb-2" />
-            <p className="font-medium text-stone-700">Nenhum encontro mensal registrado.</p>
-            <p className="text-xs text-stone-500 mt-1">
-              As conversas e evidências serão agrupadas por mês conforme forem registradas.
+            <p className="font-medium text-stone-700">Encontros em consolidação.</p>
+            <p className="text-xs text-stone-500 max-w-md mx-auto">
+              Seus registros estão sendo estruturados por mês na linha do tempo.
             </p>
           </div>
         ) : (
@@ -966,21 +1082,24 @@ export default function ParticipantReport() {
               <div>
                 <h3 className="text-xs print:text-[10px] font-bold uppercase tracking-wider text-stone-900 flex items-center gap-2">
                   <span>Recomendações do Educador</span>
-                  <Badge
-                    variant="outline"
-                    className="print:hidden text-[10px] font-semibold text-stone-500 border-stone-200 bg-stone-50"
-                  >
-                    Exclusivo Educador & Gestão
-                  </Badge>
+                  {isEducatorOrAdmin && (
+                    <Badge
+                      variant="outline"
+                      className="print:hidden text-[10px] font-semibold text-stone-500 border-stone-200 bg-stone-50"
+                    >
+                      Exclusivo Educador & Gestão
+                    </Badge>
+                  )}
                 </h3>
                 <p className="text-[11px] text-stone-500 print:hidden">
-                  Orientações de desenvolvimento contínuo, próximos passos sugeridos e percepções
-                  pedagógicas do educador.
+                  {isClientView
+                    ? 'Orientações pedagógicas, pontos de atenção e próximos passos sugeridos pelo seu educador.'
+                    : 'Orientações de desenvolvimento contínuo, próximos passos sugeridos e percepções pedagógicas do educador.'}
                 </p>
               </div>
             </div>
 
-            {/* Controles de salvamento na tela (ocultos na impressão, visíveis apenas se educator/admin) */}
+            {/* Controles de salvamento na tela (ocultos na impressão, visíveis apenas se educator/admin em tela de gestão) */}
             {isEducatorOrAdmin && (
               <div className="flex items-center gap-2 self-end sm:self-center print:hidden">
                 {saveStatus === 'saved' && (
@@ -1015,7 +1134,7 @@ export default function ParticipantReport() {
             )}
           </div>
 
-          {/* Versão Interativa na Tela (Textarea com autosave onBlur se educator/admin) */}
+          {/* Versão Interativa na Tela (Textarea com autosave onBlur se educator/admin na visão do educador) */}
           {isEducatorOrAdmin ? (
             <div className="print:hidden space-y-1.5">
               <Textarea
@@ -1038,8 +1157,14 @@ export default function ParticipantReport() {
               </div>
             </div>
           ) : (
-            <div className="print:hidden bg-stone-50/50 rounded-xl p-3.5 border border-stone-200/90 text-xs text-stone-700 leading-relaxed whitespace-pre-wrap">
-              {recommendations || 'Nenhuma recomendação registrada até o momento.'}
+            <div className="print:hidden bg-stone-50/70 rounded-2xl p-4 sm:p-5 border border-stone-200/90 text-xs sm:text-sm text-stone-800 leading-relaxed whitespace-pre-wrap shadow-2xs">
+              {recommendations && recommendations.trim().length > 0 ? (
+                recommendations
+              ) : (
+                <span className="italic text-stone-400 text-xs">
+                  Nenhuma recomendação registrada pelo educador até o momento.
+                </span>
+              )}
             </div>
           )}
 
