@@ -355,44 +355,10 @@ export function ClientJourneyRoad({
       className={`border-stone-200/90 shadow-sm overflow-hidden bg-gradient-to-b from-stone-50/70 via-white to-stone-50/40 ${className}`}
     >
       <CardHeader className="pb-3 border-b border-stone-200/80">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="space-y-1">
-            <div className="flex items-center gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-metanoia-orange-700">
-                Minha Jornada Metanoia
-              </span>
-              {currentProgram ? (
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-metanoia-orange-50 text-metanoia-orange-900 border border-metanoia-orange-200">
-                  <span className="w-2 h-2 rounded-full bg-metanoia-orange-600 animate-pulse" />
-                  Sua etapa: {currentProgram.displayName}
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-stone-100 text-stone-600">
-                  Sem programa definido
-                </span>
-              )}
-            </div>
-            <CardTitle className="text-xl sm:text-2xl font-serif font-bold text-stone-900 flex items-center gap-2">
-              <Milestone className="w-5 h-5 text-metanoia-orange-500" />
-              Trecho da Sua Jornada
-            </CardTitle>
-            <p className="text-xs sm:text-sm text-stone-600 max-w-2xl">
-              Zoom exclusivo no trecho do programa em que você está inscrito. Acompanhe os marcos
-              vividos e veja para onde sua trajetória aponta.
-            </p>
-          </div>
-
-          {/* Rótulo de navegação do trecho: Etapa Atual → Próxima Etapa */}
-          {currentProgram && endPointConfig && (
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-stone-200 shadow-2xs text-xs self-start sm:self-auto">
-              <span className="font-bold text-metanoia-orange-700">
-                {currentProgram.displayName}
-              </span>
-              <ArrowRight className="w-3.5 h-3.5 text-stone-400" />
-              <span className="font-medium text-stone-600">{endPointConfig.displayName}</span>
-            </div>
-          )}
-        </div>
+        <CardTitle className="text-xl sm:text-2xl font-serif font-bold text-stone-900 flex items-center gap-2">
+          <Milestone className="w-5 h-5 text-metanoia-orange-500" />
+          Jornada
+        </CardTitle>
       </CardHeader>
 
       <CardContent className="p-3 sm:p-5">
