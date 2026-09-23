@@ -2,11 +2,12 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { ArrowLeft, Cake, Mail, Phone, Plus, Sparkles } from 'lucide-react'
+import { ArrowLeft, Cake, Mail, Phone, Plus, Sparkles, Activity } from 'lucide-react'
 import { ParticipantAvatar } from '@/components/ParticipantAvatar'
 import { ProgramBadge } from '@/components/ProgramName'
 import { extractDate } from '@/lib/date-utils'
 import { formatPhoneBR } from '@/lib/phone-utils'
+import { formatRelativeActivity } from '@/lib/activity-utils'
 import {
   getParticipantPrograms,
   type ParticipantProgramRecord,
@@ -21,6 +22,7 @@ export interface ClientContextParticipant {
   birth_date?: string | null
   celular?: string | null
   email?: string | null
+  last_active_at?: string | null
   avatar?: string | null
   program_name?: string | null
   programs?: Array<{ id: string; name: string }> | null
@@ -97,6 +99,7 @@ export function ClientContextCard({
 
   const birthDateFormatted = formatBirthDate(participant.birth_date)
   const phoneFormatted = participant.celular ? formatPhoneBR(participant.celular) : null
+  const relativeActivity = formatRelativeActivity(participant.last_active_at)
 
   // Build professional info segments: Role, Company
   const professionalSegments: Array<{ key: string; node: React.ReactNode }> = []
@@ -144,7 +147,6 @@ export function ClientContextCard({
               {isAtivo ? 'Ativo' : isConcluido ? 'Concluído' : 'Pausado'}
             </Badge>
           </div>
-
           {/* Professional info: [Role] • [Company] */}
           {professionalSegments.length > 0 ? (
             <p className="text-muted-foreground mt-0.5 text-sm sm:text-base flex items-center flex-wrap gap-x-1.5">
@@ -158,7 +160,6 @@ export function ClientContextCard({
           ) : (
             <p className="text-muted-foreground mt-0.5 text-sm sm:text-base">Cliente</p>
           )}
-
           {/* Chips coloridos listando TODOS os programas da pessoa */}
           {programsList.length > 0 && (
             <div className="flex items-center gap-1.5 flex-wrap mt-2">
@@ -167,8 +168,7 @@ export function ClientContextCard({
               ))}
             </div>
           )}
-
-          {/* Personal info icons row: Birth date, Phone, Email */}
+          {/* Personal info icons row: Birth date, Phone, Email, Last Active */}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground mt-2">
             {birthDateFormatted && (
               <span className="inline-flex items-center gap-1.5">
@@ -188,7 +188,13 @@ export function ClientContextCard({
                 <span>{participant.email}</span>
               </span>
             )}
-          </div>
+            {relativeActivity && (
+              <span className="inline-flex items-center gap-1.5 text-emerald-700 font-medium">
+                <Activity className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                <span>Última atividade: {relativeActivity}</span>
+              </span>
+            )}
+          </div>{' '}
         </div>
       </div>
 

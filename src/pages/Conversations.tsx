@@ -17,6 +17,7 @@ import {
 } from '@/services/participant-programs'
 import { Plus, ChevronRight, MessageCircle, Calendar, Sparkles } from 'lucide-react'
 import { format } from 'date-fns'
+import { ContentEngagementSection } from '@/components/conversations/ContentEngagementSection'
 
 interface ParticipantProgramInfo {
   id: string
@@ -182,6 +183,8 @@ export default function Conversations() {
     return programs.map((p) => ({ id: p.id, name: displayProgramName(p.name) }))
   }, [programs])
 
+  const isEducatorOrAdmin = user?.role === 'educador' || user?.role === 'admin'
+
   return (
     <div className="space-y-6 max-w-5xl mx-auto pb-12">
       {/* Top Header */}
@@ -205,6 +208,9 @@ export default function Conversations() {
           </Button>
         </div>
       </div>
+
+      {/* Bloco de indicadores de engajamento com conteúdos (visível para educador e admin) */}
+      {isEducatorOrAdmin && <ContentEngagementSection />}
 
       <ListFilters
         search={search}

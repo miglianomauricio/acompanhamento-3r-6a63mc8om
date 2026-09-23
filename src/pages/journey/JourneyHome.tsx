@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { useAuth } from '@/hooks/use-auth'
 import { getParticipantJourneyData, ParticipantJourneyData } from '@/services/journey'
+import { trackClientActivitySilently } from '@/services/participants'
 import { ClientJourneyRoad } from '@/components/journey/ClientJourneyRoad'
 import { NextStepCard } from '@/components/journey/NextStepCard'
 import { RecommendedSection } from '@/components/journey/RecommendedSection'
@@ -35,6 +36,7 @@ export default function JourneyHome() {
   const loadAll = async () => {
     if (participant?.id) {
       setLoading(true)
+      trackClientActivitySilently(participant.id)
       const res = await getParticipantJourneyData(participant.id)
       setData(res)
       setLoading(false)

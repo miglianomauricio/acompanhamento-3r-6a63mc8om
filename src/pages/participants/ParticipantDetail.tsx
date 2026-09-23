@@ -39,8 +39,10 @@ import {
   Building,
   Briefcase,
   Target,
+  Activity,
 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
+import { formatRelativeActivity } from '@/lib/activity-utils'
 import { getPrograms } from '@/services/programs'
 import { isMetanoiaProgram } from '@/lib/program-utils'
 import { extractDate } from '@/lib/date-utils'
@@ -442,9 +444,17 @@ export default function ParticipantDetail() {
             <Label>Avatar do Cliente</Label>
             <div className="flex items-center gap-4">
               <ParticipantAvatar name={formData.name || formData.email || 'Cliente'} size="lg" />
-              <div className="text-xs text-muted-foreground">
+              <div className="text-xs text-muted-foreground space-y-1">
                 <p className="font-medium text-stone-700">Iniciais do Nome + Sobrenome</p>
                 <p>Exibição automática com paleta temática Metanoia.</p>
+                {participant?.last_active_at && (
+                  <p className="inline-flex items-center gap-1.5 text-emerald-700 font-medium pt-1">
+                    <Activity className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                    <span>
+                      Última atividade: {formatRelativeActivity(participant.last_active_at)}
+                    </span>
+                  </p>
+                )}
               </div>
             </div>
           </div>

@@ -3,6 +3,7 @@ import { Outlet, NavLink, Link, useNavigate, useLocation } from 'react-router-do
 import { useAuth } from '@/hooks/use-auth'
 import pb from '@/lib/pocketbase/client'
 import { getCurrentParticipant } from '@/services/journey'
+import { trackClientActivitySilently } from '@/services/participants'
 import { ProgramName } from '@/components/ProgramName'
 import { ParticipantAvatar } from '@/components/ParticipantAvatar'
 import {
@@ -43,6 +44,10 @@ export default function JourneyLayout() {
       if (user) {
         const p = await getCurrentParticipant(user.id, user.email)
         setParticipant(p)
+        if (p?.id) {
+          // Chamada silenciosa tolerante a falha que registra a última atividade do cliente
+          trackClientActivitySilently(p.id)
+        }
       }
       setLoadingParticipant(false)
     }
