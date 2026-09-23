@@ -427,29 +427,10 @@ export function EstradaDosProgramas({
     <>
       <Card className="border-border/60 shadow-sm overflow-hidden bg-gradient-to-b from-stone-50/70 via-white to-stone-50/40">
         <CardHeader className="pb-3 border-b border-border/40">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-            <div>
-              <CardTitle className="text-xl font-serif font-bold text-primary flex items-center gap-2">
-                <Milestone className="w-5 h-5 text-metanoia-orange-500" />
-                Jornada
-              </CardTitle>
-              <p className="text-sm text-muted-foreground mt-0.5">
-                Estrada serpenteante dos programas Metanoia. Clique em qualquer etapa para abrir os
-                indicadores de percepção e participantes inscritos.
-              </p>
-            </div>
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <span className="font-semibold text-stone-800">Sing</span>
-              <span>→</span>
-              <span className="font-semibold text-metanoia-orange-600">Alta Potência</span>
-              <span>→</span>
-              <span className="font-semibold text-stone-800">Riquezas</span>
-              <span>→</span>
-              <span className="font-semibold text-metanoia-orange-600">Devir</span>
-              <span>→</span>
-              <span className="font-bold text-primary">Maestria</span>
-            </div>
-          </div>
+          <CardTitle className="text-xl font-serif font-bold text-primary flex items-center gap-2">
+            <Milestone className="w-5 h-5 text-metanoia-orange-500" />
+            Jornada
+          </CardTitle>
         </CardHeader>
 
         <CardContent className="p-3 sm:p-5">
@@ -789,11 +770,8 @@ export function EstradaDosProgramas({
               {/* VISÃO MOBILE / TELAS PEQUENAS: Lista Vertical Interativa       */}
               {/* ============================================================== */}
               <div className="block md:hidden space-y-3">
-                <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground px-1 mb-1 flex items-center justify-between">
+                <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground px-1 mb-1">
                   <span>Sequência da Jornada (5 Checkpoints)</span>
-                  <span className="text-[11px] text-metanoia-orange-600 font-normal">
-                    Sing → Maestria
-                  </span>
                 </div>
 
                 {CHECKPOINTS_CONFIG.map((cp) => {
