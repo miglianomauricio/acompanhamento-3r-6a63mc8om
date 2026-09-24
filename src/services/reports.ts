@@ -20,6 +20,7 @@ export interface ReportParticipant {
   program_name: string
   educador_name: string
   educador_recommendations?: string
+  last_active_at?: string | null
 }
 
 export interface ReportConversation {

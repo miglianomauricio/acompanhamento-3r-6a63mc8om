@@ -5,6 +5,7 @@ import { Card } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { ReportCover } from '@/components/ReportCover'
 import { ReportIndicatorsBar } from '@/components/ReportIndicatorsBar'
+import { ParticipantEngagementCards } from '@/components/participants/ParticipantEngagementCards'
 import {
   getParticipantReport,
   type ReportData,
@@ -603,6 +604,16 @@ export default function ParticipantReport({
           {/* B. FAIXA HORIZONTAL DE INDICADORES (3 CONTADORES COMPACTOS + CONTEÚDOS)   */}
           {/* ========================================================================= */}
           <ReportIndicatorsBar indicators={indicators} mergulhos={mergulhos} />
+
+          {/* ========================================================================= */}
+          {/* B.2 BLOCO DE 4 CARTÕES DE INDICADORES DE ENGAJAMENTO (ESTILO CONVERSATIONS) */}
+          {/* ========================================================================= */}
+          <div className="pt-2">
+            <ParticipantEngagementCards
+              participantId={p.id || resolvedParticipantId || ''}
+              initialLastActiveAt={p.last_active_at}
+            />
+          </div>
         </section>
 
         {/* ========================================================================= */}
