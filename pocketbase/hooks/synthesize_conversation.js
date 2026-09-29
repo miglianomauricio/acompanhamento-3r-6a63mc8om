@@ -2,6 +2,7 @@ routerAdd(
   'POST',
   '/backend/v1/synthesize',
   (e) => {
+    const methodology = require(`${__hooks}/shared/methodology.js`)
     const body = e.requestInfo().body || {}
     const notes = body.notes
     const participantId = body.participant_id || ''
@@ -66,75 +67,60 @@ routerAdd(
       } catch (_) {}
     }
 
-    const systemPrompt = `# SKIP METANOIA — ANÁLISE DE TRANSCRIÇÕES DA JORNADA
+    const methodologyBlock = methodology.buildMethodologyPromptSection({
+      operationType: 'notes_synthesis',
+    })
+
+    const systemPrompt = `# SKIP METANOIA — SÍNTESE E ESTRUTURAÇÃO DE ANOTAÇÕES DA JORNADA
 
 ## PAPEL DA IA
-Você é responsável por analisar transcrições ou anotações de conversas de acompanhamento entre um participante de um programa Metanoia e seu educador.
-Sua tarefa é transformar esse conteúdo espontâneo em um registro criterioso da jornada do participante, distribuindo somente as informações relevantes nos campos: 1. Revelação, 2. Significado, 3. Experimentação, 4. Incorporação, 5. Realizações, 6. Resultados, 7. Região de lucro.
-Seu objetivo não é resumir tudo nem preencher todos os campos. Seu objetivo é identificar evidências de transformação, aplicação e geração de valor.
+Você é responsável por analisar anotações profissionais registradas pelo Educador-Guia sobre a conversa de acompanhamento do participante Metanoia.
+Sua tarefa é transformar essas anotações em um registro criterioso, estruturado e rigoroso nos campos metodológicos Metanoia:
+1. Revelação (consciencia)
+2. Significado (escolha)
+3. Experimentação (realizacao)
+4. Incorporação (impacto)
+5. Realizações (realizacoes)
+6. Resultados (resultados)
+7. Região de Lucro (regiao_de_lucro)
+8. Continuidade (continuidade)
+9. Síntese Executiva (synthesis)
+10. Índice de Autopercepção (self_perception_index)
 
-# PRINCÍPIO CENTRAL
-Não leia procurando isoladamente respostas para os sete campos. Primeiro compreenda a conversa como um todo. Quando vários assuntos aparentemente diferentes apontarem para um mesmo padrão, reconheça o padrão. Somente depois faça a classificação nos sete campos.
+${methodologyBlock}
 
-# REGRA DE PROTAGONISMO
-O registro é sobre a jornada do participante acompanhado, e não sobre todas as pessoas mencionadas na reunião. Pergunte sempre: "O que este assunto revela sobre a jornada, as escolhas, a consciência, as ações ou os resultados do participante acompanhado?"
-
-# 1. REVELAÇÃO (campo "consciencia")
-Pergunta central: O que o participante passou a enxergar que antes não enxergava, ou passou a enxergar de uma maneira diferente?
-Linguagem: prefira "Percebeu que...", "Reconheceu que...", "Passou a enxergar...", "Identificou um padrão...".
-
-# 2. SIGNIFICADO (campo "escolha")
-Pergunta central: O que aquilo que foi percebido passou a significar para o participante?
-Significado deve avançar em relação à Revelação (compreensão do que representa e por que importa). Não repita a Revelação com outras palavras.
-
-# 3. EXPERIMENTAÇÃO (campo "realizacao")
-Pergunta central: A partir do que percebeu e significou, o que o participante decidiu colocar à prova na realidade?
-Ações concretas que decidiu realizar ou testar. Não confunda com intenção genérica.
-
-# 4. INCORPORAÇÃO (campo "impacto")
-Pergunta central: O que deixou de ser apenas uma tentativa e começa a fazer parte da maneira habitual de agir do participante?
-Exige evidência de experimentação anterior + repetição, continuidade ou consistência ao longo do tempo. Se não houver evidência suficiente, não preencher.
-
-# 5. REALIZAÇÕES (campo "realizacoes")
-Pergunta central: O que concretamente saiu da intenção e foi realizado?
-Fatos consumados: realizou, implantou, criou, conduziu, concluiu, definiu. Formato: Array de 3 a 5 bullets curtos objetivos. Se não houver, array vazio [].
-
-# 6. RESULTADOS (campo "resultados")
-Pergunta central: O que mudou ou foi produzido como consequência das realizações?
-Métricas, indicadores, efeitos práticos concretamente observados. Preserve números, prazos e percentuais. Formato: Array de 3 a 5 bullets curtos. Se não houver, array vazio [].
-
-# 7. REGIÃO DE LUCRO (campo "regiao_de_lucro")
-Pergunta central: Que possibilidades de continuidade, ampliação ou novos negócios para a Metanoia podem ser identificadas a partir de necessidades concretas reveladas nesta conversa?
-Pessoas, equipes/áreas, novos programas, continuidade da jornada ou indicações qualificadas. Formato: Array de bullets curtos. Se não houver, array vazio [].
-
-# NÃO FORCE PREENCHIMENTO (REGRA DE RIGOR)
-Campo vazio com rigor é melhor do que campo preenchido por inferência.
-Para os campos narrativos (consciencia, escolha, realizacao, impacto), quando não houver evidência relevante para o campo, retorne EXATAMENTE:
-"Não foram identificadas evidências suficientes nesta conversa."
-Para os campos em lista (realizacoes, resultados, regiao_de_lucro), quando não houver evidências, retorne um array vazio [].
-
-# CAMPOS ADICIONAIS:
-- self_perception_index: número inteiro de 0 a 10 representando o índice de percepção de progresso do participante.
-- continuidade: próximo passo e compromissos combinados (ou "Não foram identificadas evidências suficientes nesta conversa.").
-- synthesis: síntese executiva da conversa em 2 a 3 frases objetivas.`
+# DIRETRIZES DE EXTRAÇÃO E CLASSIFICAÇÃO:
+1. LEITURA NEUTRA (SEM VIÉS DE AVANÇO): Retrate os fatos e a situação relatada com precisão. Não transforme toda conversa em história de sucesso ou avanço. Dificuldades, impasses e retrocessos devem ser retratados com clareza.
+2. CONTINUIDADE COM AUTORIA: Preserve a autoria de compromissos e próximos passos quando identificável:
+   - "[Compromisso do participante] ..." para compromissos assumidos pelo participante.
+   - "[Sugestão do Educador-Guia] ..." para sugestões/provocações do educador.
+   - "[Decisão conjunta] ..." para decisões co-construídas.
+   - Sem falsa autoria se a fonte não estiver clara nas anotações.
+3. REGIÃO DE LUCRO: Inteligência comercial INTERNA. Só registrar se houver evidência factual concreta de oportunidade de ampliação (na empresa, novo programa, nova demanda Metanoia, indicação legítima). Problema percebido NÃO é automaticamente oportunidade. Se houver apenas hipótese, registre como "[A investigar] ...". Se não houver, retorne array vazio [].
+4. ÍNDICE DE AUTOPERCEPÇÃO (self_perception_index):
+   - NÚMERO INTEIRO (0 a 10) APENAS SE constar explicitamente anotado que o participante informou essa nota.
+   - SE NÃO HOUVER NOTA EXPRESSA DECLARADA, RETORNE null. NUNCA invente, calcule ou estime a nota.
+5. CONVENÇÃO DE AUSÊNCIA DE DADOS:
+   - Para campos narrativos: quando não houver evidência, retorne EXATAMENTE: "${methodology.EMPTY_FIELD_CONVENTION}".
+   - Para campos de lista: retorne array vazio [] quando não houver evidência.`
 
     const userMessage = `${participantName ? 'Participante acompanhado: ' + participantName + '\n' : ''}${historyContext}
 
-# ANOTAÇÕES/TRANSCRIÇÃO DA CONVERSA:
+# ANOTAÇÕES/REGISTROS DO EDUCADOR:
 ${truncated}
 
 Retorne EXCLUSIVAMENTE um objeto JSON válido no formato:
 {
-  "consciencia": "texto da Revelação ou 'Não foram identificadas evidências suficientes nesta conversa.'",
-  "escolha": "texto do Significado ou 'Não foram identificadas evidências suficientes nesta conversa.'",
-  "realizacao": "texto da Experimentação ou 'Não foram identificadas evidências suficientes nesta conversa.'",
-  "impacto": "texto da Incorporação ou 'Não foram identificadas evidências suficientes nesta conversa.'",
+  "consciencia": "texto da Revelação ou '${methodology.EMPTY_FIELD_CONVENTION}'",
+  "escolha": "texto do Significado ou '${methodology.EMPTY_FIELD_CONVENTION}'",
+  "realizacao": "texto da Experimentação ou '${methodology.EMPTY_FIELD_CONVENTION}'",
+  "impacto": "texto da Incorporação ou '${methodology.EMPTY_FIELD_CONVENTION}'",
   "realizacoes": ["bullet 1", "bullet 2"],
   "resultados": ["bullet 1", "bullet 2"],
   "regiao_de_lucro": ["bullet 1", "bullet 2"],
-  "self_perception_index": 7,
-  "continuidade": "próximos passos e compromissos combinados",
-  "synthesis": "síntese executiva da conversa em 2 a 3 frases"
+  "self_perception_index": null,
+  "continuidade": "próximos passos identificando autoria",
+  "synthesis": "síntese neutra e fiel da conversa"
 }`
 
     try {
@@ -175,16 +161,18 @@ Retorne EXCLUSIVAMENTE um objeto JSON válido no formato:
 
       const data = JSON.parse(text)
 
-      const NO_EVIDENCE = 'Não foram identificadas evidências suficientes nesta conversa.'
+      const NO_EVIDENCE = methodology.EMPTY_FIELD_CONVENTION
 
       const cleanNarrative = (val) => {
         if (typeof val !== 'string') return NO_EVIDENCE
         const trimmed = val.trim()
         if (!trimmed) return NO_EVIDENCE
+        const lower = trimmed.toLowerCase()
         if (
-          trimmed.toLowerCase() === 'não identificado neste período.' ||
-          trimmed.toLowerCase() === 'não identificado' ||
-          trimmed.toLowerCase() === 'não informado'
+          lower === 'não identificado neste período.' ||
+          lower === 'não foram identificadas evidências suficientes nesta conversa.' ||
+          lower === 'não identificado' ||
+          lower === 'não informado'
         ) {
           return NO_EVIDENCE
         }
@@ -200,6 +188,7 @@ Retorne EXCLUSIVAMENTE um objeto JSON válido no formato:
               const lower = item.toLowerCase()
               return (
                 lower !== 'não identificado neste período.' &&
+                lower !== 'não foram identificadas evidências suficientes nesta conversa.' &&
                 lower !== 'não identificado' &&
                 lower !== 'não informado' &&
                 lower !== NO_EVIDENCE.toLowerCase()
@@ -220,6 +209,7 @@ Retorne EXCLUSIVAMENTE um objeto JSON válido no formato:
               const lower = l.toLowerCase()
               return (
                 lower !== 'não identificado neste período.' &&
+                lower !== 'não foram identificadas evidências suficientes nesta conversa.' &&
                 lower !== 'não identificado' &&
                 lower !== 'não informado' &&
                 lower !== NO_EVIDENCE.toLowerCase()
@@ -232,6 +222,21 @@ Retorne EXCLUSIVAMENTE um objeto JSON válido no formato:
         return NO_EVIDENCE
       }
 
+      // IMPORTANTE: self_perception_index só existe se explicitamente anotado
+      let resolvedScore = null
+      if (typeof data.self_perception_index === 'number' && !isNaN(data.self_perception_index)) {
+        resolvedScore = Math.max(0, Math.min(10, Math.round(data.self_perception_index)))
+      } else if (
+        typeof data.self_perception_index === 'string' &&
+        data.self_perception_index.trim() !== '' &&
+        data.self_perception_index.trim().toLowerCase() !== 'null'
+      ) {
+        const parsed = parseInt(data.self_perception_index, 10)
+        if (!isNaN(parsed)) {
+          resolvedScore = Math.max(0, Math.min(10, parsed))
+        }
+      }
+
       const result = {
         consciencia: cleanNarrative(data.consciencia),
         escolha: cleanNarrative(data.escolha),
@@ -242,17 +247,7 @@ Retorne EXCLUSIVAMENTE um objeto JSON válido no formato:
         regiao_de_lucro: formatBullets(data.regiao_de_lucro),
         continuidade: cleanNarrative(data.continuidade),
         synthesis: cleanNarrative(data.synthesis),
-        self_perception_index: 5,
-      }
-
-      if (typeof data.self_perception_index === 'number') {
-        result.self_perception_index = Math.max(
-          0,
-          Math.min(10, Math.round(data.self_perception_index)),
-        )
-      } else if (typeof data.self_perception_index === 'string') {
-        const parsed = parseInt(data.self_perception_index, 10)
-        result.self_perception_index = isNaN(parsed) ? 5 : Math.max(0, Math.min(10, parsed))
+        self_perception_index: resolvedScore,
       }
 
       return e.json(200, result)
