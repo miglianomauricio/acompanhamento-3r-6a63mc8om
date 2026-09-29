@@ -83,6 +83,8 @@ export function AltaPotenciaSpeedometer({
   interactive = false,
 }: SpeedometerGaugeProps) {
   const filterId = useId()
+  const hasValue = value != null && typeof value === 'number' && !isNaN(value)
+  const numericValue = hasValue ? value : null
   const clampedValue = Math.max(min, Math.min(value ?? 0, max))
   const percentage = (clampedValue - min) / (max - min || 1)
 
@@ -217,44 +219,66 @@ export function AltaPotenciaSpeedometer({
             className="needle transition-transform duration-500 ease-out"
             filter={`url(#needle-shadow-${filterId})`}
           >
-            {/* Main needle shaft */}
-            <path
-              d={`M ${needleLeft.x} ${needleLeft.y} L ${needleTip.x} ${needleTip.y} L ${needleRight.x} ${needleRight.y} L ${needleBack.x} ${needleBack.y} Z`}
-              fill={needleColor}
-            />
-            {/* Arrowhead barbed tip for crisp reference style */}
-            <path
-              d={`M ${arrowTip.x} ${arrowTip.y} L ${arrowLeftBarb.x} ${arrowLeftBarb.y} L ${cx} ${cy} L ${arrowRightBarb.x} ${arrowRightBarb.y} Z`}
-              fill={needleColor}
-              opacity="0.1"
-            />
-            <line
-              x1={needleLeft.x}
-              y1={needleLeft.y}
-              x2={arrowTip.x}
-              y2={arrowTip.y}
-              stroke={needleColor}
-              strokeWidth="0.5"
-            />
-            {/* Center Pivot Hub */}
-            <circle cx={cx} cy={cy} r="3.5" fill={needleColor} />
-            <circle cx={cx} cy={cy} r="1.5" fill="#ffffff" />
+            {hasValue ? (
+              <>
+                {/* Main needle shaft */}
+                <path
+                  d={`M ${needleLeft.x} ${needleLeft.y} L ${needleTip.x} ${needleTip.y} L ${needleRight.x} ${needleRight.y} L ${needleBack.x} ${needleBack.y} Z`}
+                  fill={needleColor}
+                />
+                {/* Arrowhead barbed tip for crisp reference style */}
+                <path
+                  d={`M ${arrowTip.x} ${arrowTip.y} L ${arrowLeftBarb.x} ${arrowLeftBarb.y} L ${cx} ${cy} L ${arrowRightBarb.x} ${arrowRightBarb.y} Z`}
+                  fill={needleColor}
+                  opacity="0.1"
+                />
+                <line
+                  x1={needleLeft.x}
+                  y1={needleLeft.y}
+                  x2={arrowTip.x}
+                  y2={arrowTip.y}
+                  stroke={needleColor}
+                  strokeWidth="0.5"
+                />
+                {/* Center Pivot Hub */}
+                <circle cx={cx} cy={cy} r="3.5" fill={needleColor} />
+                <circle cx={cx} cy={cy} r="1.5" fill="#ffffff" />
+              </>
+            ) : (
+              /* Pivot hub neutro para estado nulo */
+              <>
+                <circle cx={cx} cy={cy} r="3.5" fill="#a8a29e" />
+                <circle cx={cx} cy={cy} r="1.5" fill="#ffffff" />
+              </>
+            )}
           </g>
         )}
 
         {/* Optional center value text */}
         {showValueText && (
           <g className="value-display">
-            <text
-              x={cx}
-              y={cy + 12}
-              textAnchor="middle"
-              className="text-base font-bold font-mono fill-stone-900 dark:fill-stone-100"
-              fontSize="16"
-              fontWeight="700"
-            >
-              {clampedValue.toFixed(1).replace(/\.0$/, '')}
-            </text>
+            {hasValue && numericValue !== null ? (
+              <text
+                x={cx}
+                y={cy + 12}
+                textAnchor="middle"
+                className="text-base font-bold font-mono fill-stone-900 dark:fill-stone-100"
+                fontSize="16"
+                fontWeight="700"
+              >
+                {numericValue.toFixed(1).replace(/\.0$/, '')}
+              </text>
+            ) : (
+              <text
+                x={cx}
+                y={cy + 12}
+                textAnchor="middle"
+                className="text-[11px] font-semibold fill-stone-400 dark:fill-stone-500 italic"
+                fontSize="11"
+              >
+                Sem registro
+              </text>
+            )}
           </g>
         )}
       </svg>

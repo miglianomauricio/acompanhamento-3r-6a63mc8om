@@ -731,7 +731,7 @@ function DiaryTimelineEntry({
                 </div>
               )
             ) : (
-              <p className="text-sm text-stone-400 italic">Não informado</p>
+              <p className="text-sm text-stone-400 italic">Sem registro</p>
             )}
           </div>
         </div>

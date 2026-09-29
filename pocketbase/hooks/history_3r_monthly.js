@@ -2,6 +2,7 @@ routerAdd(
   'GET',
   '/backend/v1/history/3r-monthly',
   (e) => {
+    const methodology = require(`${__hooks}/shared/methodology.js`)
     const auth = e.auth
     const userId = auth ? auth.id : ''
     if (!userId) return e.json(401, { error: 'auth required' })
@@ -217,6 +218,7 @@ routerAdd(
                 var rzCl = rzLines[rli].replace(/^[-*•\d.)\]]\s*/, '').trim()
                 if (
                   rzCl &&
+                  rzCl !== methodology.EMPTY_FIELD_CONVENTION &&
                   rzCl !== 'Não identificado neste período.' &&
                   rzCl !== 'Não informado'
                 ) {
@@ -231,6 +233,7 @@ routerAdd(
                 var resCl = resLines[reli].replace(/^[-*•\d.)\]]\s*/, '').trim()
                 if (
                   resCl &&
+                  resCl !== methodology.EMPTY_FIELD_CONVENTION &&
                   resCl !== 'Não identificado neste período.' &&
                   resCl !== 'Não informado'
                 ) {
@@ -239,12 +242,14 @@ routerAdd(
               }
             }
 
-            if (rlVal && rlVal.trim()) {
+            // Região de lucro é inteligência comercial interna Metanoia — nunca exposta ao participante
+            if (userRole !== 'participante' && rlVal && rlVal.trim()) {
               var rlLines = rlVal.split('\n')
               for (var rli2 = 0; rli2 < rlLines.length; rli2++) {
                 var rlCl = rlLines[rli2].replace(/^[-*•\d.)\]]\s*/, '').trim()
                 if (
                   rlCl &&
+                  rlCl !== methodology.EMPTY_FIELD_CONVENTION &&
                   rlCl !== 'Não identificado neste período.' &&
                   rlCl !== 'Não informado'
                 ) {
@@ -273,6 +278,9 @@ routerAdd(
         // Tentar síntese por IA para este participante, respeitando estritamente os fatos
         var aiSummaryByMonth = {}
         try {
+          const methodologyBlock = methodology.buildMethodologyPromptSection({
+            operationType: 'history_3r',
+          })
           var promptLines = []
           promptLines.push(
             'Você é o auditor e sintetizador da metodologia Metanoia (Educação para Realizações & Resultados • Metodologia Prosa & 3R).',
@@ -280,16 +288,31 @@ routerAdd(
           promptLines.push(
             'Consolide os 3Rs de cada mês do participante "' +
               pRec.getString('name') +
-              '" em bullets curtos e de alto impacto (3 a 5 por card), eliminando repetições e mantendo estritamente a verdade.',
+              '" em bullets curtos e de alto impacto (3 a 5 por card), eliminando repetições e mantendo estritamente a verdade e fidelidade factual.',
           )
           promptLines.push('')
-          promptLines.push('REGRA DE OURO ANTI-ALUCINAÇÃO:')
-          promptLines.push('1. Baseie-se ESTRITAMENTE no texto fornecido abaixo.')
-          promptLines.push('2. NUNCA invente projetos, números, realizações ou metas não citados.')
+          promptLines.push(methodologyBlock)
+          promptLines.push('')
+          promptLines.push('CRITÉRIOS ESPECÍFICOS DE HISTÓRICO 3R:')
           promptLines.push(
-            '3. Se um campo não tiver nenhum dado naquele mês, retorne array VAZIO []. NUNCA use "Não identificado neste período."',
+            '1. Baseie-se ESTRITAMENTE no texto comprovado dos registros fornecidos abaixo.',
           )
-          promptLines.push('4. Retorne APENAS um JSON array puro no seguinte formato:')
+          promptLines.push(
+            '2. NUNCA invente entregas, projetos, números, métricas ou metas não citadas.',
+          )
+          promptLines.push(
+            '3. Distinções obrigatórias: Realização ≠ Resultado (entrega é realização; efeito/métrica é resultado); Experimentação ≠ Realização; Intenção ≠ Ação.',
+          )
+          promptLines.push(
+            '4. Leitura neutra sem viés de avanço automático: registre manutenções, dificuldades ou desafios sem positividade artificial.',
+          )
+          promptLines.push(
+            '5. Região de Lucro (campo de inteligência comercial interna Metanoia): necessidade percebida NÃO é oportunidade comercial. Indício vago deve ser marcado como "[A investigar]". NUNCA inventar interesse comercial, intenção de compra ou disponibilidade.',
+          )
+          promptLines.push(
+            '6. Se um campo não tiver nenhum dado comprovado naquele mês, retorne array VAZIO [].',
+          )
+          promptLines.push('7. Retorne APENAS um JSON array puro no seguinte formato:')
           promptLines.push(
             '[{"mes":"YYYY-MM","realizacoes":["bullet 1"],"resultados":["bullet 1"],"regiao_de_lucro":["bullet 1"]}]',
           )
@@ -377,7 +400,10 @@ routerAdd(
                 })
                 .filter(function (s) {
                   return (
-                    s.length > 0 && s !== 'Não identificado neste período.' && s !== 'Não informado'
+                    s.length > 0 &&
+                    s !== methodology.EMPTY_FIELD_CONVENTION &&
+                    s !== 'Não identificado neste período.' &&
+                    s !== 'Não informado'
                   )
                 })
                 .slice(0, 5)
@@ -396,7 +422,10 @@ routerAdd(
                 })
                 .filter(function (s) {
                   return (
-                    s.length > 0 && s !== 'Não identificado neste período.' && s !== 'Não informado'
+                    s.length > 0 &&
+                    s !== methodology.EMPTY_FIELD_CONVENTION &&
+                    s !== 'Não identificado neste período.' &&
+                    s !== 'Não informado'
                   )
                 })
                 .slice(0, 5)
@@ -406,8 +435,8 @@ routerAdd(
             }
           }
 
-          // Região de Lucro: apenas se houver dado factual registrado
-          if (rawObj.regiao_de_lucro.length > 0) {
+          // Região de Lucro: apenas se houver dado factual registrado E o usuário não for participante
+          if (userRole !== 'participante' && rawObj.regiao_de_lucro.length > 0) {
             if (aiObj && Array.isArray(aiObj.regiao_de_lucro) && aiObj.regiao_de_lucro.length > 0) {
               fRl = aiObj.regiao_de_lucro
                 .map(function (s) {
@@ -415,7 +444,10 @@ routerAdd(
                 })
                 .filter(function (s) {
                   return (
-                    s.length > 0 && s !== 'Não identificado neste período.' && s !== 'Não informado'
+                    s.length > 0 &&
+                    s !== methodology.EMPTY_FIELD_CONVENTION &&
+                    s !== 'Não identificado neste período.' &&
+                    s !== 'Não informado'
                   )
                 })
                 .slice(0, 5)

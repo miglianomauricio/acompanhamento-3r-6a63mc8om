@@ -147,7 +147,24 @@ export default function ConversationForm() {
   const [processingTranscription, setProcessingTranscription] = useState(false)
   const [lastProcessedSuccess, setLastProcessedSuccess] = useState(false)
 
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<{
+    date: string
+    future_date: string
+    duration: number
+    format: string
+    status: string
+    synthesis: string
+    consciencia: string
+    escolha: string
+    realizacao: string
+    impacto: string
+    continuidade: string
+    confidential_notes: string
+    self_perception_index: number | null
+    realizacoes: string
+    resultados: string
+    regiao_de_lucro: string
+  }>({
     date: new Date().toISOString().split('T')[0],
     future_date: '',
     duration: 60,
@@ -160,7 +177,7 @@ export default function ConversationForm() {
     impacto: '',
     continuidade: '',
     confidential_notes: '',
-    self_perception_index: 5,
+    self_perception_index: null,
     realizacoes: '',
     resultados: '',
     regiao_de_lucro: '',
@@ -314,7 +331,8 @@ export default function ConversationForm() {
             impacto: data.impacto || '',
             continuidade: data.continuidade || '',
             confidential_notes: data.confidential_notes || '',
-            self_perception_index: data.self_perception_index ?? 5,
+            self_perception_index:
+              typeof data.self_perception_index === 'number' ? data.self_perception_index : null,
             realizacoes: data.realizacoes || '',
             resultados: data.resultados || '',
             regiao_de_lucro: data.regiao_de_lucro || '',
@@ -995,17 +1013,38 @@ export default function ConversationForm() {
                       <div className="flex items-center justify-between">
                         <span className="text-sm font-semibold text-stone-800">Ajuste da Nota</span>
                         <div className="flex items-center gap-2">
-                          <span className="text-2xl font-bold font-mono text-metanoia-green-800">
-                            {formData.self_perception_index}
-                          </span>
-                          <span className="text-xs text-muted-foreground font-semibold">/ 10</span>
+                          {formData.self_perception_index != null ? (
+                            <>
+                              <span className="text-2xl font-bold font-mono text-metanoia-green-800">
+                                {formData.self_perception_index}
+                              </span>
+                              <span className="text-xs text-muted-foreground font-semibold">
+                                / 10
+                              </span>
+                            </>
+                          ) : (
+                            <span className="text-sm font-medium text-stone-500 italic">
+                              Sem registro
+                            </span>
+                          )}
+                          {formData.self_perception_index != null && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleChange('self_perception_index', null)}
+                              className="h-7 text-xs text-muted-foreground hover:text-stone-900 ml-2"
+                            >
+                              Limpar nota
+                            </Button>
+                          )}
                         </div>
                       </div>
                       <Slider
                         min={0}
                         max={10}
                         step={1}
-                        value={[formData.self_perception_index]}
+                        value={[formData.self_perception_index ?? 5]}
                         onValueChange={(v) => handleChange('self_perception_index', v[0])}
                         className="cursor-pointer"
                       />
@@ -1013,7 +1052,20 @@ export default function ConversationForm() {
 
                     {/* Quick select buttons */}
                     <div className="space-y-1.5">
-                      <span className="text-xs text-stone-600 font-medium">Seleção rápida:</span>
+                      <div className="flex items-center justify-between">
+                        <span className="text-xs text-stone-600 font-medium">Seleção rápida:</span>
+                        <button
+                          type="button"
+                          onClick={() => handleChange('self_perception_index', null)}
+                          className={`text-xs px-2 py-0.5 rounded transition-all ${
+                            formData.self_perception_index == null
+                              ? 'bg-stone-300 text-stone-900 font-semibold'
+                              : 'text-stone-500 hover:text-stone-800 underline'
+                          }`}
+                        >
+                          Sem registro (nulo)
+                        </button>
+                      </div>
                       <div className="grid grid-cols-6 sm:grid-cols-11 gap-1">
                         {[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((num) => {
                           const isSelected = formData.self_perception_index === num
@@ -1040,15 +1092,21 @@ export default function ConversationForm() {
                       <span className="font-semibold text-metanoia-green-950">
                         Estágio no Velocímetro:{' '}
                       </span>
-                      {formData.self_perception_index <= 2 &&
+                      {formData.self_perception_index == null &&
+                        'Sem nota declarada nesta conversa. Não entrará no cálculo da média de percepção.'}
+                      {formData.self_perception_index != null &&
+                        formData.self_perception_index <= 2 &&
                         'Faixa Inicial (Verde Metanoia) — Tomada de consciência e alinhamento de expectativas.'}
-                      {formData.self_perception_index >= 3 &&
+                      {formData.self_perception_index != null &&
+                        formData.self_perception_index >= 3 &&
                         formData.self_perception_index <= 5 &&
                         'Faixa Intermediária — Testes práticos, primeiras experimentações e ajustes.'}
-                      {formData.self_perception_index >= 6 &&
+                      {formData.self_perception_index != null &&
+                        formData.self_perception_index >= 6 &&
                         formData.self_perception_index <= 8 &&
                         'Faixa Avançada (Laranja Metanoia) — Resultados consistentes e aplicação recorrente no dia a dia.'}
-                      {formData.self_perception_index >= 9 &&
+                      {formData.self_perception_index != null &&
+                        formData.self_perception_index >= 9 &&
                         'Faixa Alta Potência — Transformação consolidada e alta potência atingida.'}
                     </div>
                   </div>
@@ -1061,18 +1119,48 @@ export default function ConversationForm() {
                       min={0}
                       max={10}
                       step={1}
-                      value={[formData.self_perception_index]}
+                      value={[formData.self_perception_index ?? 5]}
                       onValueChange={(v) => handleChange('self_perception_index', v[0])}
                       className="flex-1 cursor-pointer"
                     />
                     <div className="flex flex-col items-center">
-                      <Badge
-                        variant="default"
-                        className="text-lg font-bold min-w-[3.5rem] justify-center py-1 bg-primary"
-                      >
-                        {formData.self_perception_index} / 10
-                      </Badge>
+                      {formData.self_perception_index != null ? (
+                        <Badge
+                          variant="default"
+                          className="text-lg font-bold min-w-[3.5rem] justify-center py-1 bg-primary"
+                        >
+                          {formData.self_perception_index} / 10
+                        </Badge>
+                      ) : (
+                        <Badge
+                          variant="outline"
+                          className="text-xs font-semibold py-1 px-2.5 text-stone-600 border-stone-300"
+                        >
+                          Sem registro
+                        </Badge>
+                      )}
                     </div>
+                    {formData.self_perception_index != null ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleChange('self_perception_index', null)}
+                        className="text-xs text-stone-500 hover:text-stone-800"
+                      >
+                        Limpar
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleChange('self_perception_index', 5)}
+                        className="text-xs text-primary hover:text-primary/80"
+                      >
+                        Atribuir nota
+                      </Button>
+                    )}
                   </div>
                   <div className="flex justify-between text-xs text-muted-foreground px-1">
                     <span>0 - Sem progresso perceptível</span>

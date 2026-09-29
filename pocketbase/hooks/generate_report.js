@@ -353,45 +353,48 @@ routerAdd(
           '1. Gere um objeto JSON consolidado APENAS para os meses fornecidos abaixo.',
         )
         promptLines.push(
-          '2. "frase_sintese": 1 a 2 frases concisas resumindo fiel e neutramente o trabalho e movimento do mês (não pressuponha avanço; relate o que houve).',
+          '2. "frase_sintese": 1 a 2 frases concisas resumindo fiel e neutramente o trabalho e movimento do mês (leitura neutra sem viés de avanço automático; relate avanço, manutenção, dificuldade, tensão ou retrocesso relatado).',
         )
         promptLines.push(
-          '3. "revelacao": sintetize autoconsciência/percepções expressas pelo participante. Se não houver registro expresso, use EXATAMENTE "' +
+          '3. "revelacao": sintetize autoconsciência/percepções expressas pelo participante (viradas de chave, insights). Se não houver registro expresso, use EXATAMENTE "' +
             methodology.EMPTY_FIELD_CONVENTION +
             '".',
         )
         promptLines.push(
-          '4. "significado": sintetize escolhas, valores ou diretrizes expressas. Se não houver, use EXATAMENTE "' +
+          '4. "significado": sintetize escolhas conscientes, valores ou diretrizes expressas. Se não houver, use EXATAMENTE "' +
             methodology.EMPTY_FIELD_CONVENTION +
             '".',
         )
         promptLines.push(
-          '5. "experimentacao": sintetize práticas, testes e ensaios concretos em andamento. Se não houver, use EXATAMENTE "' +
+          '5. "experimentacao": sintetize práticas, testes e ensaios concretos em andamento (Experimentação ≠ Incorporação; Experimentação ≠ Realização; Intenção ≠ Ação). Se não houver, use EXATAMENTE "' +
             methodology.EMPTY_FIELD_CONVENTION +
             '".',
         )
         promptLines.push(
-          '6. "incorporacao": sintetize hábitos internalizados ou impactos culturais consolidados no tempo. Se não houver, use EXATAMENTE "' +
+          '6. "incorporacao": sintetize transformações e hábitos consolidados no tempo. Se não houver, use EXATAMENTE "' +
             methodology.EMPTY_FIELD_CONVENTION +
             '".',
         )
         promptLines.push(
-          '7. "realizacoes": ARRAY DE STRINGS contendo APENAS entregas concluídas comprovadas nos registros do mês (máx 3 a 4 bullets). Se não houver, retorne EXATAMENTE ["' +
+          '7. "realizacoes": ARRAY DE STRINGS contendo APENAS entregas concluídas comprovadas nos registros do mês (Realização ≠ Resultado; máx 3 a 4 bullets). Se não houver, retorne EXATAMENTE ["' +
             methodology.EMPTY_FIELD_CONVENTION +
             '"].',
         )
         promptLines.push(
-          '8. "resultados": ARRAY DE STRINGS contendo APENAS métricas, números ou feedback concreto de negócio nos registros do mês. Se não houver, retorne EXATAMENTE ["' +
+          '8. "resultados": ARRAY DE STRINGS contendo APENAS efeitos mensuráveis, métricas de negócio ou feedback concreto nos registros do mês. Se não houver, retorne EXATAMENTE ["' +
             methodology.EMPTY_FIELD_CONVENTION +
             '"].',
         )
         promptLines.push(
-          '9. "regiao_de_lucro": ARRAY DE STRINGS contendo APENAS oportunidades comerciais legítimas da Metanoia sustentadas por fatos. Se não houver, retorne EXATAMENTE ["' +
+          '9. "regiao_de_lucro": ARRAY DE STRINGS contendo APENAS oportunidades comerciais legítimas da Metanoia sustentadas por fatos (necessidade percebida ≠ oportunidade comercial; indício vago = "[A investigar]"; NUNCA inventar interesse comercial, intenção de compra ou disponibilidade). Se não houver, retorne EXATAMENTE ["' +
             methodology.EMPTY_FIELD_CONVENTION +
             '"].',
         )
         promptLines.push(
           '10. Utilize Descobertas e Evidências do mês somente se contiverem texto ou informações factuais concretas.',
+        )
+        promptLines.push(
+          '11. Distinções metodológicas cardinais: Experimentação≠Incorporação, Experimentação≠Realização, Realização≠Resultado, Intenção≠Ação, Correlação≠Causalidade, Hipótese≠Fato, Ausência de evidência≠Evidência de ausência.',
         )
         promptLines.push('')
         promptLines.push(
