@@ -15,24 +15,23 @@ import { Card, CardContent } from '@/components/ui/card'
 import {
   AnamnesisSession,
   PointARecord,
-  getActiveAnamnesisSession,
   getOrCreateAnamnesisSession,
   getAnamnesisMessages,
   getVigentePointA,
 } from '@/services/anamnesis'
+import { checkAltaPotenciaEligibility, AltaPotenciaLinkInfo } from '@/services/alta-potencia-gate'
 import { InitialConversation } from '@/components/journey/InitialConversation'
 import { PointADialog } from '@/components/journey/PointADialog'
 
 interface AltaPotenciaEntryGateProps {
   participant: any
-  program: any
+  program?: any // Legado mantido para retrocompatibilidade, mas não determina mais a elegibilidade
   userId?: string
-  children: React.ReactNode // Conteúdo da estrada normal se elegível ou Ponto A já concluído
+  children: React.ReactNode // Conteúdo da estrada normal se não elegível ou Ponto A já concluído
 }
 
 export function AltaPotenciaEntryGate({
   participant,
-  program,
   userId,
   children,
 }: AltaPotenciaEntryGateProps) {
@@ -44,29 +43,28 @@ export function AltaPotenciaEntryGate({
   const [isStarting, setIsStarting] = useState(false)
   const [showPointAOnArrival, setShowPointAOnArrival] = useState(false)
   const [arrivalMessage, setArrivalMessage] = useState<string | null>(null)
-
-  // Verifica se o participante está no programa Alta Potência
-  const isAltaPotencia = Boolean(
-    program && program.name && /alta\s*pot[eê]ncia/i.test(program.name),
-  )
+  const [activeLink, setActiveLink] = useState<AltaPotenciaLinkInfo | null>(null)
 
   const checkEligibilityAndPointA = async () => {
-    if (!participant?.id || !program?.id || !isAltaPotencia) {
+    if (!participant?.id) {
       setLoading(false)
       return
     }
 
     try {
-      // 1. Verificar se já existe Ponto A vigente
-      const vigente = await getVigentePointA(participant.id, program.id)
-      setPointA(vigente)
+      // Consulta canônica em participant_programs (todos os vínculos, apenas status='ativo')
+      const {
+        activeLink: foundLink,
+        pointA: vigentePointA,
+        activeSession: existingSession,
+      } = await checkAltaPotenciaEligibility(participant.id)
 
-      // 2. Verificar se existe sessão de anamnese
-      const existingSession = await getActiveAnamnesisSession(participant.id, program.id)
+      setActiveLink(foundLink)
+      setPointA(vigentePointA)
       setSession(existingSession)
 
-      // Se há sessão em andamento ou aguardando validação (mas sem Ponto A concluído), carregar mensagens
-      if (existingSession && !vigente) {
+      // Se possui vínculo AP ativo e não tem Ponto A vigente, checar sessão de anamnese
+      if (foundLink.isEligible && foundLink.programId && !vigentePointA && existingSession) {
         const msgs = await getAnamnesisMessages(existingSession.id)
         setMessages(msgs)
         // Se já havia começado (há mais de 1 mensagem ou status aguardando validação), já abre em modo de conversa
@@ -83,10 +81,17 @@ export function AltaPotenciaEntryGate({
 
   useEffect(() => {
     checkEligibilityAndPointA()
-  }, [participant?.id, program?.id, isAltaPotencia])
+  }, [participant?.id])
 
-  // Se não for Alta Potência, segue o fluxo normal sem interferência
-  if (!isAltaPotencia) {
+  const isAltaPotencia = Boolean(activeLink?.isEligible && activeLink?.programId)
+  const effectiveProgramId = activeLink?.programId || ''
+  const effectiveProgram = activeLink?.linkRecord?.expand?.program_id || {
+    id: effectiveProgramId,
+    name: activeLink?.programName || 'METANOIA ALTA POTÊNCIA',
+  }
+
+  // Se não for elegível para o Alta Potência via participant_programs ativo, segue o fluxo normal
+  if (!loading && !isAltaPotencia) {
     return <>{children}</>
   }
 
@@ -146,9 +151,14 @@ export function AltaPotenciaEntryGate({
 
   // CTA "Começar minha jornada" clicado
   const handleStartJourney = async () => {
+    if (!effectiveProgramId) return
     setIsStarting(true)
     try {
-      const activeSession = await getOrCreateAnamnesisSession(participant.id, program.id, userId)
+      const activeSession = await getOrCreateAnamnesisSession(
+        participant.id,
+        effectiveProgramId,
+        userId,
+      )
       setSession(activeSession)
       const msgs = await getAnamnesisMessages(activeSession.id)
       setMessages(msgs)
@@ -161,10 +171,12 @@ export function AltaPotenciaEntryGate({
   }
 
   // Conclusão com sucesso da conversa e nascimento do Ponto A
-  const handleConversationCompleted = async (res: any) => {
+  const handleConversationCompleted = async () => {
     setInConversationMode(false)
-    const vigente = await getVigentePointA(participant.id, program.id)
-    setPointA(vigente)
+    if (effectiveProgramId) {
+      const vigente = await getVigentePointA(participant.id, effectiveProgramId)
+      setPointA(vigente)
+    }
     setArrivalMessage('Este é o seu Ponto A. O lugar de onde você começa esta jornada hoje.')
     setShowPointAOnArrival(true)
   }
@@ -175,7 +187,7 @@ export function AltaPotenciaEntryGate({
       <InitialConversation
         session={session}
         participant={participant}
-        program={program}
+        program={effectiveProgram}
         initialMessages={messages}
         onCompleted={handleConversationCompleted}
       />

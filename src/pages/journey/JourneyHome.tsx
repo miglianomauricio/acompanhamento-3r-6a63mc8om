@@ -7,6 +7,7 @@ import { ClientJourneyRoad } from '@/components/journey/ClientJourneyRoad'
 import { AltaPotenciaEntryGate } from '@/components/journey/AltaPotenciaEntryGate'
 import { PointADialog } from '@/components/journey/PointADialog'
 import { getVigentePointA, PointARecord } from '@/services/anamnesis'
+import { checkAltaPotenciaEligibility } from '@/services/alta-potencia-gate'
 import { NextStepCard } from '@/components/journey/NextStepCard'
 import { RecommendedSection } from '@/components/journey/RecommendedSection'
 import { ProgramName } from '@/components/ProgramName'
@@ -46,10 +47,23 @@ export default function JourneyHome() {
       const res = await getParticipantJourneyData(participant.id)
       setData(res)
 
-      const progId = participant.program_id || res?.program?.id
-      if (progId) {
-        const ptA = await getVigentePointA(participant.id, progId)
-        setPointA(ptA)
+      // Busca Ponto A: prioriza o programa Alta Potência se o participante tiver vínculo ativo nele;
+      // caso contrário usa o programa principal da ficha como fallback legado.
+      try {
+        const { activeLink, pointA: apPointA } = await checkAltaPotenciaEligibility(participant.id)
+        if (activeLink.isEligible && activeLink.programId) {
+          setPointA(apPointA)
+        } else {
+          const progId = participant.program_id || res?.program?.id
+          if (progId) {
+            const ptA = await getVigentePointA(participant.id, progId)
+            setPointA(ptA)
+          } else {
+            setPointA(null)
+          }
+        }
+      } catch (err) {
+        console.error('[JourneyHome loadAll PointA error]', err)
       }
       setLoading(false)
     } else if (!loadingParticipant) {
@@ -112,11 +126,7 @@ export default function JourneyHome() {
     .slice(0, 3)
 
   return (
-    <AltaPotenciaEntryGate
-      participant={participant}
-      program={participant.expand?.program_id || data?.program}
-      userId={user?.id}
-    >
+    <AltaPotenciaEntryGate participant={participant} userId={user?.id}>
       <div className="space-y-8 max-w-6xl mx-auto pb-16">
         {/* 4 Core Questions UX Guiding Hero */}
         <div className="bg-gradient-to-r from-stone-900 via-stone-800 to-stone-900 text-white rounded-3xl p-6 sm:p-10 shadow-lg relative overflow-hidden">
