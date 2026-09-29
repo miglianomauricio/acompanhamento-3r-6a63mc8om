@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-29T16:28:56.148Z",
+  "generatedAt": "2026-09-29T18:47:27.286Z",
   "collections": [
     {
       "name": "users",
@@ -1264,6 +1264,298 @@
         "CREATE UNIQUE INDEX idx_participant_deepen_unique ON participant_deepen_contents (participant_id, content_id)",
         "CREATE INDEX idx_participant_deepen_participant ON participant_deepen_contents (participant_id)",
         "CREATE INDEX idx_participant_deepen_content ON participant_deepen_contents (content_id)"
+      ]
+    },
+    {
+      "name": "anamnesis_sessions",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
+        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
+        "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
+        "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
+        "delete": "@request.auth.role = 'admin' || @request.auth.role = 'educador'"
+      },
+      "fields": [
+        {
+          "name": "participant_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "participants"
+        },
+        {
+          "name": "program_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "programs"
+        },
+        {
+          "name": "user_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["em_andamento", "aguardando_validacao", "validada", "cancelada"]
+        },
+        {
+          "name": "coverage_internal",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "synthesis_versions",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "confirmed_version",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "validated_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "audio_consent_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_anamnesis_sessions_part_prog ON anamnesis_sessions (participant_id, program_id)",
+        "CREATE INDEX idx_anamnesis_sessions_status ON anamnesis_sessions (status)"
+      ]
+    },
+    {
+      "name": "anamnesis_messages",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
+        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
+        "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
+        "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
+        "delete": "@request.auth.role = 'admin' || @request.auth.role = 'educador'"
+      },
+      "fields": [
+        {
+          "name": "session_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "anamnesis_sessions"
+        },
+        {
+          "name": "participant_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "participants"
+        },
+        {
+          "name": "author",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["participante", "inteligencia"]
+        },
+        {
+          "name": "text",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "origin",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["digitado", "ditado", "transcrito", "sistema"]
+        },
+        {
+          "name": "corrected_text",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "audio_file",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "audio_duration",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "transcription_status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["nao_aplica", "pendente", "concluida", "falha"]
+        },
+        {
+          "name": "transcription_raw",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "transcription_error",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "attachments",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "metadata",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_anamnesis_messages_session ON anamnesis_messages (session_id, created)",
+        "CREATE INDEX idx_anamnesis_messages_participant ON anamnesis_messages (participant_id)"
+      ]
+    },
+    {
+      "name": "point_a",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
+        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
+        "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
+        "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "delete": "@request.auth.role = 'admin' || @request.auth.role = 'educador'"
+      },
+      "fields": [
+        {
+          "name": "participant_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "participants"
+        },
+        {
+          "name": "program_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "programs"
+        },
+        {
+          "name": "session_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "anamnesis_sessions"
+        },
+        {
+          "name": "content",
+          "type": "json",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "versao",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "vigente",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "origem",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["inicial", "correcao"]
+        },
+        {
+          "name": "correcao_de",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "registrado_em",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_point_a_part_prog_vigente ON point_a (participant_id, program_id, vigente)",
+        "CREATE INDEX idx_point_a_part_versao ON point_a (participant_id, program_id, versao)"
       ]
     }
   ]

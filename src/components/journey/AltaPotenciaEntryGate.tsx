@@ -1,0 +1,289 @@
+import React, { useState, useEffect } from 'react'
+import {
+  Sparkles,
+  ArrowRight,
+  ShieldCheck,
+  Compass,
+  MessageSquare,
+  Volume2,
+  FileText,
+  Loader2,
+  CheckCircle2,
+} from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import {
+  AnamnesisSession,
+  PointARecord,
+  getActiveAnamnesisSession,
+  getOrCreateAnamnesisSession,
+  getAnamnesisMessages,
+  getVigentePointA,
+} from '@/services/anamnesis'
+import { InitialConversation } from '@/components/journey/InitialConversation'
+import { PointADialog } from '@/components/journey/PointADialog'
+
+interface AltaPotenciaEntryGateProps {
+  participant: any
+  program: any
+  userId?: string
+  children: React.ReactNode // Conteúdo da estrada normal se elegível ou Ponto A já concluído
+}
+
+export function AltaPotenciaEntryGate({
+  participant,
+  program,
+  userId,
+  children,
+}: AltaPotenciaEntryGateProps) {
+  const [loading, setLoading] = useState(true)
+  const [session, setSession] = useState<AnamnesisSession | null>(null)
+  const [pointA, setPointA] = useState<PointARecord | null>(null)
+  const [inConversationMode, setInConversationMode] = useState(false)
+  const [messages, setMessages] = useState<any[]>([])
+  const [isStarting, setIsStarting] = useState(false)
+  const [showPointAOnArrival, setShowPointAOnArrival] = useState(false)
+  const [arrivalMessage, setArrivalMessage] = useState<string | null>(null)
+
+  // Verifica se o participante está no programa Alta Potência
+  const isAltaPotencia = Boolean(
+    program && program.name && /alta\s*pot[eê]ncia/i.test(program.name),
+  )
+
+  const checkEligibilityAndPointA = async () => {
+    if (!participant?.id || !program?.id || !isAltaPotencia) {
+      setLoading(false)
+      return
+    }
+
+    try {
+      // 1. Verificar se já existe Ponto A vigente
+      const vigente = await getVigentePointA(participant.id, program.id)
+      setPointA(vigente)
+
+      // 2. Verificar se existe sessão de anamnese
+      const existingSession = await getActiveAnamnesisSession(participant.id, program.id)
+      setSession(existingSession)
+
+      // Se há sessão em andamento ou aguardando validação (mas sem Ponto A concluído), carregar mensagens
+      if (existingSession && !vigente) {
+        const msgs = await getAnamnesisMessages(existingSession.id)
+        setMessages(msgs)
+        // Se já havia começado (há mais de 1 mensagem ou status aguardando validação), já abre em modo de conversa
+        if (msgs.length > 1 || existingSession.status === 'aguardando_validacao') {
+          setInConversationMode(true)
+        }
+      }
+    } catch (err) {
+      console.error('[AltaPotenciaEntryGate check]', err)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    checkEligibilityAndPointA()
+  }, [participant?.id, program?.id, isAltaPotencia])
+
+  // Se não for Alta Potência, segue o fluxo normal sem interferência
+  if (!isAltaPotencia) {
+    return <>{children}</>
+  }
+
+  if (loading) {
+    return (
+      <div className="flex flex-col items-center justify-center py-20 text-muted-foreground gap-3">
+        <Loader2 className="w-8 h-8 animate-spin text-metanoia-orange-500" />
+        <p className="font-serif text-sm">Verificando sua jornada no Alta Potência...</p>
+      </div>
+    )
+  }
+
+  // Se já possui Ponto A vigente e não está revisitando a conversa explicitamente, entra na estrada
+  if (pointA && !inConversationMode) {
+    return (
+      <>
+        {arrivalMessage && (
+          <div className="mb-6 p-4 rounded-2xl bg-gradient-to-r from-emerald-900 to-stone-900 text-white flex items-center justify-between shadow-md">
+            <div className="flex items-center gap-3">
+              <CheckCircle2 className="w-6 h-6 text-emerald-400 shrink-0" />
+              <div>
+                <p className="font-serif font-bold text-sm sm:text-base">{arrivalMessage}</p>
+                <p className="text-xs text-stone-300">
+                  Seu Ponto A está registrado e visível como o marco inicial na sua estrada.
+                </p>
+              </div>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowPointAOnArrival(true)}
+              className="bg-white/10 text-white border-white/20 hover:bg-white/20 text-xs shrink-0"
+            >
+              Ver Ponto A
+            </Button>
+          </div>
+        )}
+
+        {children}
+
+        {/* Modal do Ponto A recém-criado */}
+        <PointADialog
+          pointA={pointA}
+          open={showPointAOnArrival}
+          onOpenChange={setShowPointAOnArrival}
+          onRevisitConversation={async () => {
+            if (session) {
+              const msgs = await getAnamnesisMessages(session.id)
+              setMessages(msgs)
+              setInConversationMode(true)
+            }
+          }}
+        />
+      </>
+    )
+  }
+
+  // CTA "Começar minha jornada" clicado
+  const handleStartJourney = async () => {
+    setIsStarting(true)
+    try {
+      const activeSession = await getOrCreateAnamnesisSession(participant.id, program.id, userId)
+      setSession(activeSession)
+      const msgs = await getAnamnesisMessages(activeSession.id)
+      setMessages(msgs)
+      setInConversationMode(true)
+    } catch (err: any) {
+      alert('Erro ao iniciar conversa: ' + err.message)
+    } finally {
+      setIsStarting(false)
+    }
+  }
+
+  // Conclusão com sucesso da conversa e nascimento do Ponto A
+  const handleConversationCompleted = async (res: any) => {
+    setInConversationMode(false)
+    const vigente = await getVigentePointA(participant.id, program.id)
+    setPointA(vigente)
+    setArrivalMessage('Este é o seu Ponto A. O lugar de onde você começa esta jornada hoje.')
+    setShowPointAOnArrival(true)
+  }
+
+  // Se estiver em modo de conversa, renderiza o Conversador
+  if (inConversationMode && session) {
+    return (
+      <InitialConversation
+        session={session}
+        participant={participant}
+        program={program}
+        initialMessages={messages}
+        onCompleted={handleConversationCompleted}
+      />
+    )
+  }
+
+  // TELA DE ENTRADA (Texto Verbatim obrigatório antes da conversa)
+  return (
+    <div className="max-w-3xl mx-auto py-8 sm:py-12 px-4 sm:px-6">
+      <Card className="border-stone-200/90 shadow-lg rounded-3xl overflow-hidden bg-gradient-to-b from-white via-white to-stone-50/50">
+        {/* Banner Superior com Identidade Metanoia Alta Potência */}
+        <div className="bg-stone-900 text-white p-8 sm:p-12 relative overflow-hidden">
+          <div className="absolute right-0 bottom-0 opacity-10 pointer-events-none translate-x-1/4 translate-y-1/4">
+            <Compass className="w-80 h-80 text-white" />
+          </div>
+
+          <div className="relative z-10 space-y-4 max-w-xl">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-metanoia-orange-500/20 text-metanoia-orange-300 text-xs font-semibold tracking-wide border border-metanoia-orange-500/30">
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Metanoia Alta Potência</span>
+            </div>
+
+            <h1 className="text-3xl sm:text-4xl font-serif font-bold text-white tracking-tight leading-tight">
+              Toda jornada começa de algum lugar. Vamos conhecer o seu.
+            </h1>
+
+            <p className="text-stone-300 text-sm sm:text-base leading-relaxed">
+              Antes de seguirmos pelo Alta Potência, queremos conhecer um pouco melhor você, seu
+              negócio e o momento que estão vivendo.
+            </p>
+          </div>
+        </div>
+
+        <CardContent className="p-8 sm:p-12 space-y-8">
+          {/* Texto de Entrada Verbatim */}
+          <div className="space-y-4 text-stone-700 text-sm sm:text-base leading-relaxed">
+            <p className="font-serif text-lg sm:text-xl text-stone-900 font-medium">
+              Não é um questionário e não existem respostas certas. Esta será uma conversa.
+            </p>
+            <p>
+              Conte do seu jeito. Você pode escrever, falar ou anexar algo que nos ajude a
+              compreender melhor o que está contando.
+            </p>
+          </div>
+
+          {/* 3 Modos de Expressão (Livre fala) */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-2">
+            <div className="p-4 rounded-2xl bg-stone-50 border border-stone-200/80 space-y-1.5">
+              <div className="w-8 h-8 rounded-xl bg-white border border-stone-200 flex items-center justify-center text-stone-700 shadow-2xs">
+                <MessageSquare className="w-4 h-4" />
+              </div>
+              <span className="font-semibold text-xs text-stone-900 block">
+                Escreva no seu ritmo
+              </span>
+              <p className="text-[11px] text-stone-500 leading-snug">
+                Digite suas respostas ou use o ditado por voz para preencher o campo.
+              </p>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-stone-50 border border-stone-200/80 space-y-1.5">
+              <div className="w-8 h-8 rounded-xl bg-white border border-stone-200 flex items-center justify-center text-stone-700 shadow-2xs">
+                <Volume2 className="w-4 h-4" />
+              </div>
+              <span className="font-semibold text-xs text-stone-900 block">Fale com calma</span>
+              <p className="text-[11px] text-stone-500 leading-snug">
+                Grave áudios de até 15 min. Sua voz original será guardada e transcrita.
+              </p>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-stone-50 border border-stone-200/80 space-y-1.5">
+              <div className="w-8 h-8 rounded-xl bg-white border border-stone-200 flex items-center justify-center text-stone-700 shadow-2xs">
+                <FileText className="w-4 h-4" />
+              </div>
+              <span className="font-semibold text-xs text-stone-900 block">Anexe o que ajudar</span>
+              <p className="text-[11px] text-stone-500 leading-snug">
+                Organogramas, fotos de quadro ou documentos que complementem sua fala.
+              </p>
+            </div>
+          </div>
+
+          {/* CTA "Começar minha jornada" */}
+          <div className="pt-4 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-stone-100">
+            <div className="flex items-center gap-2 text-xs text-stone-500">
+              <ShieldCheck className="w-4 h-4 text-emerald-600" />
+              <span>Suas respostas são confidenciais e fundamentam seu Ponto A</span>
+            </div>
+
+            <Button
+              size="lg"
+              onClick={handleStartJourney}
+              disabled={isStarting}
+              className="w-full sm:w-auto h-12 px-8 rounded-xl bg-metanoia-orange-500 hover:bg-metanoia-orange-600 text-white font-semibold text-sm shadow-md flex items-center justify-center gap-2"
+            >
+              {isStarting ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Iniciando conversa...</span>
+                </>
+              ) : (
+                <>
+                  <span>Começar minha jornada</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  )
+}

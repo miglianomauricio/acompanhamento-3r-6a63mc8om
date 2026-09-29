@@ -48,11 +48,13 @@ export interface ClientRoadConversation {
   status?: string
 }
 
-interface ClientJourneyRoadProps {
+export interface ClientJourneyRoadProps {
   currentProgramName?: string
   conversations?: ClientRoadConversation[]
   educatorName?: string
   className?: string
+  pointA?: any
+  onOpenPointA?: () => void
 }
 
 export interface ProgramStepConfig {
@@ -174,6 +176,8 @@ export function ClientJourneyRoad({
   conversations = [],
   educatorName = 'Educador Metanoia',
   className = '',
+  pointA = null,
+  onOpenPointA,
 }: ClientJourneyRoadProps) {
   const [selectedConversation, setSelectedConversation] = useState<ClientRoadConversation | null>(
     null,
@@ -703,11 +707,34 @@ export function ClientJourneyRoad({
                       fill="#ffffff"
                       stroke={currentProgram.color}
                       strokeWidth="6"
+                      className={
+                        pointA && onOpenPointA
+                          ? 'cursor-pointer hover:stroke-metanoia-orange-400 transition-colors'
+                          : ''
+                      }
+                      onClick={() => {
+                        if (pointA && onOpenPointA) onOpenPointA()
+                      }}
                     />
-                    <circle cx="0" cy="0" r="36" fill={currentProgram.color} />
+                    <circle
+                      cx="0"
+                      cy="0"
+                      r="36"
+                      fill={currentProgram.color}
+                      className={pointA && onOpenPointA ? 'cursor-pointer' : ''}
+                      onClick={() => {
+                        if (pointA && onOpenPointA) onOpenPointA()
+                      }}
+                    />
 
                     {/* Ícone no centro do círculo inicial */}
-                    <g transform="translate(-14, -14)">
+                    <g
+                      transform="translate(-14, -14)"
+                      className={pointA && onOpenPointA ? 'cursor-pointer' : ''}
+                      onClick={() => {
+                        if (pointA && onOpenPointA) onOpenPointA()
+                      }}
+                    >
                       {renderIconForProgram(currentProgram.key)}
                     </g>
 
@@ -726,9 +753,12 @@ export function ClientJourneyRoad({
                         x="0"
                         y="16"
                         textAnchor="middle"
-                        className="text-[11px] font-medium fill-stone-500"
+                        className="text-[11px] font-medium fill-stone-500 cursor-pointer"
+                        onClick={() => {
+                          if (pointA && onOpenPointA) onOpenPointA()
+                        }}
                       >
-                        Ponto de partida atual
+                        {pointA ? 'Ponto A (Clique para ver)' : 'Ponto de partida atual'}
                       </text>
                     </g>
                   </g>
@@ -805,8 +835,22 @@ export function ClientJourneyRoad({
                         <span className="font-bold text-base text-stone-900">
                           {currentProgram.displayName}
                         </span>
+                        {pointA && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-metanoia-orange-100 text-metanoia-orange-800 border border-metanoia-orange-300">
+                            Ponto A Vigente
+                          </span>
+                        )}
                       </div>
                       <p className="text-xs text-stone-500">{currentProgram.subtitle}</p>
+                      {pointA && onOpenPointA && (
+                        <button
+                          type="button"
+                          onClick={onOpenPointA}
+                          className="mt-1 text-xs text-metanoia-orange-600 font-semibold hover:underline flex items-center gap-1"
+                        >
+                          Ver seu Ponto A registrado →
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>
