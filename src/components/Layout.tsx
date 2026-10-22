@@ -22,6 +22,7 @@ import {
   Sparkles,
   Compass,
   Building2,
+  ClipboardList,
 } from 'lucide-react'
 import { isMetanoiaProgram } from '@/lib/program-utils'
 import { ProgramName } from '@/components/ProgramName'
@@ -68,6 +69,7 @@ export default function Layout() {
     { label: 'Conversas', path: '/conversations', icon: MessageCircle },
     { label: 'Compromissos', path: '/commitments', icon: CheckSquare },
     { label: 'Para aprofundar', path: '/admin/conteudos', icon: Sparkles },
+    { label: 'Pesquisas', path: '/admin/pesquisas', icon: ClipboardList },
     { label: 'Indicador 3R', path: '/historia', icon: Compass },
   ]
 

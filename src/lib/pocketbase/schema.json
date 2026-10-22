@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-09-29T19:58:53.658Z",
+  "generatedAt": "2026-10-22T15:22:59.600Z",
   "collections": [
     {
       "name": "users",
@@ -1556,6 +1556,241 @@
       "indexes": [
         "CREATE INDEX idx_point_a_part_prog_vigente ON point_a (participant_id, program_id, vigente)",
         "CREATE INDEX idx_point_a_part_versao ON point_a (participant_id, program_id, versao)"
+      ]
+    },
+    {
+      "name": "surveys",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "delete": "@request.auth.role = 'admin' || @request.auth.role = 'educador'"
+      },
+      "fields": [
+        {
+          "name": "titulo",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "slug",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "orientacoes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["ativo", "rascunho", "arquivado"]
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_surveys_slug ON surveys (slug)",
+        "CREATE INDEX idx_surveys_status ON surveys (status)"
+      ]
+    },
+    {
+      "name": "survey_items",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != ''",
+        "view": "@request.auth.id != ''",
+        "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "delete": "@request.auth.role = 'admin' || @request.auth.role = 'educador'"
+      },
+      "fields": [
+        {
+          "name": "survey",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "surveys"
+        },
+        {
+          "name": "stable_id",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "ordem_original",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "texto",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_survey_items_survey_stable ON survey_items (survey, stable_id)",
+        "CREATE INDEX idx_survey_items_survey_ordem ON survey_items (survey, ordem_original)"
+      ]
+    },
+    {
+      "name": "survey_assignments",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant.user_id = @request.auth.id || participant.email = @request.auth.email)",
+        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant.user_id = @request.auth.id || participant.email = @request.auth.email)",
+        "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "delete": "@request.auth.role = 'admin' || @request.auth.role = 'educador'"
+      },
+      "fields": [
+        {
+          "name": "survey",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "surveys"
+        },
+        {
+          "name": "participant",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "participants"
+        },
+        {
+          "name": "assigned_by",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_survey_assignments_survey_part ON survey_assignments (survey, participant)",
+        "CREATE INDEX idx_survey_assignments_part ON survey_assignments (participant)"
+      ]
+    },
+    {
+      "name": "survey_responses",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.role = 'admin' || (@request.auth.role = 'educador' && (participant.educador_id = @request.auth.id || @request.auth.role = 'educador')) || user = @request.auth.id || participant.user_id = @request.auth.id || participant.email = @request.auth.email",
+        "view": "@request.auth.role = 'admin' || (@request.auth.role = 'educador' && (participant.educador_id = @request.auth.id || @request.auth.role = 'educador')) || user = @request.auth.id || participant.user_id = @request.auth.id || participant.email = @request.auth.email",
+        "create": "@request.auth.id != '' && (user = @request.auth.id || participant.user_id = @request.auth.id || participant.email = @request.auth.email || @request.auth.role = 'admin' || @request.auth.role = 'educador')",
+        "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || ((user = @request.auth.id || participant.user_id = @request.auth.id || participant.email = @request.auth.email) && status = 'em_andamento')",
+        "delete": "@request.auth.role = 'admin' || @request.auth.role = 'educador'"
+      },
+      "fields": [
+        {
+          "name": "survey",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "surveys"
+        },
+        {
+          "name": "participant",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "participants"
+        },
+        {
+          "name": "user",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["em_andamento", "concluida"]
+        },
+        {
+          "name": "ordenacao",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "concluded_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_survey_responses_survey_part ON survey_responses (survey, participant)",
+        "CREATE INDEX idx_survey_responses_survey_status ON survey_responses (survey, status)"
       ]
     }
   ]

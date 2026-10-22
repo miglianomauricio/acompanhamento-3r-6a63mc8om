@@ -32,6 +32,10 @@ import JourneyConversations from './pages/journey/JourneyConversations'
 import JourneyDeepen from './pages/journey/JourneyDeepen'
 import JourneyRealizations from './pages/journey/JourneyRealizations'
 import JourneyTrajectory from './pages/journey/JourneyTrajectory'
+import JourneySurveys from './pages/journey/JourneySurveys'
+import JourneySurveyDetail from './pages/journey/JourneySurveyDetail'
+import SurveysAdmin from './pages/admin/SurveysAdmin'
+import SurveyDetailAdmin from './pages/admin/SurveyDetailAdmin'
 import NotFound from './pages/NotFound'
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
@@ -76,6 +80,8 @@ const App = () => (
             <Route path="meu-percurso" element={<JourneyTrajectory />} />
             <Route path="conversas" element={<JourneyConversations />} />
             <Route path="aprofundar" element={<JourneyDeepen />} />
+            <Route path="pesquisas" element={<JourneySurveys />} />
+            <Route path="pesquisas/:slug" element={<JourneySurveyDetail />} />
             <Route path="realizacoes" element={<JourneyRealizations />} />
             <Route path="historia" element={<History />} />
           </Route>
@@ -104,6 +110,9 @@ const App = () => (
             <Route path="/conversations/:id" element={<ConversationForm />} />
             <Route path="/conversations/new" element={<ConversationForm />} />
             <Route path="/conversations" element={<Conversations />} />
+            <Route path="/admin/pesquisas" element={<SurveysAdmin />} />
+            <Route path="/admin/pesquisas/:id" element={<SurveyDetailAdmin />} />
+            <Route path="/pesquisas" element={<Navigate to="/admin/pesquisas" replace />} />
             <Route path="/admin/conteudos" element={<ContentsAdmin />} />
             <Route path="/conteudos" element={<Navigate to="/admin/conteudos" replace />} />
             <Route path="/educadores" element={<EducatorsList />} />

@@ -20,6 +20,7 @@ import {
   ExternalLink,
   Milestone,
   MessageCircle,
+  ClipboardList,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
@@ -81,12 +82,7 @@ export default function JourneyLayout() {
     ? `https://wa.me/${whatsappNumber}?text=${whatsappMessage}`
     : ''
 
-  // Para o papel de cliente ('cliente' ou 'participante'), o menu tem APENAS 4 itens nesta ordem:
-  // 1. Minha Jornada
-  // 2. Meu percurso
-  // 3. Para aprofundar
-  // 4. Fale com seu educador (se houver educador atribuído com telefone; caso contrário, oculto)
-  // Educadores e administradores acessando a jornada continuam tendo o menu estendido
+  // No piloto de pesquisas, participantes contam com o item "Pesquisas" na Jornada (desktop e mobile)
   const isClientRole = user?.role === 'cliente' || user?.role === 'participante'
 
   const navLinks: JourneyNavLink[] = isClientRole
@@ -94,6 +90,7 @@ export default function JourneyLayout() {
         { label: 'Minha Jornada', path: '/jornada', exact: true, icon: Compass },
         { label: 'Meu percurso', path: '/jornada/meu-percurso', exact: true, icon: Milestone },
         { label: 'Para aprofundar', path: '/jornada/aprofundar', icon: Sparkles },
+        { label: 'Pesquisas', path: '/jornada/pesquisas', icon: ClipboardList },
         ...(whatsappUrl
           ? [
               {
@@ -110,6 +107,7 @@ export default function JourneyLayout() {
         { label: 'Meu percurso', path: '/jornada/meu-percurso', exact: true, icon: Milestone },
         { label: 'Minhas Conversas', path: '/jornada/conversas', icon: MessageSquare },
         { label: 'Para Aprofundar', path: '/jornada/aprofundar', icon: Sparkles },
+        { label: 'Pesquisas', path: '/jornada/pesquisas', icon: ClipboardList },
         { label: 'Minhas Realizações', path: '/jornada/realizacoes', icon: Trophy },
         { label: 'Indicador 3R', path: '/jornada/historia', icon: Compass },
         ...(whatsappUrl
