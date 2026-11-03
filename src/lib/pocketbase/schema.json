@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-03T18:10:37.990Z",
+  "generatedAt": "2026-11-03T18:35:34.277Z",
   "collections": [
     {
       "name": "users",
@@ -1930,6 +1930,95 @@
         "CREATE INDEX idx_dono_quiz_status ON dono_quiz_participations (status)",
         "CREATE INDEX idx_dono_quiz_consentido ON dono_quiz_participations (consentido)",
         "CREATE INDEX idx_dono_quiz_created ON dono_quiz_participations (created)"
+      ]
+    },
+    {
+      "name": "point_b",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
+        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
+        "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
+        "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "delete": "@request.auth.role = 'admin' || @request.auth.role = 'educador'"
+      },
+      "fields": [
+        {
+          "name": "participant_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "participants"
+        },
+        {
+          "name": "program_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "programs"
+        },
+        {
+          "name": "session_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "anamnesis_sessions"
+        },
+        {
+          "name": "content",
+          "type": "json",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "versao",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "vigente",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "origem",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["inicial", "correcao"]
+        },
+        {
+          "name": "correcao_de",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "registrado_em",
+          "type": "date",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_point_b_part_prog_vigente ON point_b (participant_id, program_id, vigente)",
+        "CREATE INDEX idx_point_b_part_versao ON point_b (participant_id, program_id, versao)"
       ]
     }
   ]

@@ -878,6 +878,30 @@ export function InitialConversation({
                   </p>
                 </div>
 
+                {/* 6. O QUE DESEJO CONSTRUIR (Ponto B: visão de futuro, transformações, conquistas) */}
+                {currentSynthesis.sections.desejo_construir && (
+                  <div className="p-4 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-1.5">
+                    <span className="font-serif font-bold text-xs uppercase tracking-wider text-indigo-900 block">
+                      O QUE DESEJO CONSTRUIR
+                    </span>
+                    <p className="text-stone-800 leading-relaxed whitespace-pre-wrap">
+                      {currentSynthesis.sections.desejo_construir.texto}
+                    </p>
+                  </div>
+                )}
+
+                {/* 7. O QUE ESPERO DA METANOIA (Ponto B: expectativas) */}
+                {currentSynthesis.sections.espero_da_metanoia && (
+                  <div className="p-4 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-1.5">
+                    <span className="font-serif font-bold text-xs uppercase tracking-wider text-indigo-900 block">
+                      O QUE ESPERO DA METANOIA
+                    </span>
+                    <p className="text-stone-800 leading-relaxed whitespace-pre-wrap">
+                      {currentSynthesis.sections.espero_da_metanoia.texto}
+                    </p>
+                  </div>
+                )}
+
                 {/* Bloco de Ajuste se solicitado */}
                 {showAdjustmentInput && (
                   <div className="p-4 rounded-xl bg-stone-100 border border-stone-300 space-y-2 animate-fadeIn">

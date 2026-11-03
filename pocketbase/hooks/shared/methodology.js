@@ -125,22 +125,55 @@ var METHODOLOGY_CORE = {
       level: 'essencial',
       invite:
         'Pensando nesse momento que você acabou de me contar, o que você gostaria de construir ou transformar com nosso apoio ao longo do Alta Potência?',
-      deepen:
-        'E se chegarmos ao final deste percurso e você pensar "valeu muito a pena", o que terá acontecido para você dizer isso?',
+      // Porta 6 ampliada: quatro territórios de cobertura obrigatória no fechamento.
+      // Conteúdo da "Parte C" do documento do usuário — redações preservadas.
+      territories: [
+        {
+          id: 'visao_futuro',
+          title: 'Visão de futuro',
+          question:
+            'Imagine seu negócio vivendo um momento extraordinário daqui a dois anos. O que estará diferente?',
+          guidance:
+            'Pense nas pessoas, nos clientes, nos resultados e na maneira como o negócio funciona.',
+        },
+        {
+          id: 'transformacoes_prioritarias',
+          title: 'Transformações prioritárias',
+          question: 'O que você mais gostaria de transformar na realidade atual do seu negócio?',
+          guidance: 'Qual mudança faria uma diferença significativa para você e sua empresa?',
+        },
+        {
+          id: 'expectativas_metanoia',
+          title: 'Expectativas da metanoia',
+          question:
+            'O que você espera construir com o apoio da metanoia ao longo do Alta Potência?',
+          guidance:
+            'Como acredita que essa jornada poderá contribuir para você, sua liderança e seu negócio?',
+        },
+        {
+          id: 'conquistas_desejadas',
+          title: 'Conquistas desejadas',
+          question: 'Ao final desta jornada, quais conquistas você gostaria de celebrar?',
+          guidance:
+            'Imagine nosso último encontro. O que precisaria ter acontecido para você sentir que valeu a pena participar?',
+        },
+      ],
       closingInvite:
         'Antes de eu organizar o que compreendi, existe alguma coisa importante sobre você, sua empresa ou esse momento que eu não perguntei e que você gostaria que soubéssemos?',
       comprehend:
-        'Expectativas concretas para a jornada; critério subjetivo e objetivo de sucesso ao final do programa.',
+        'Visão de futuro (2 anos); transformações prioritárias; expectativas concretas da jornada Alta Potência; conquistas que o participante deseja celebrar ao final; critério subjetivo e objetivo de sucesso.',
     },
   },
 
-  // 5 Seções da Síntese de Anamnese
+  // 7 Seções da Síntese de Anamnese (5 originais + 2 do Ponto B)
   synthesisSections: [
     { key: 'meu_negocio', title: 'MEU NEGÓCIO' },
     { key: 'quando_funciona_bem', title: 'QUANDO ESTAMOS FUNCIONANDO BEM...' },
     { key: 'desafio_atual', title: 'HOJE, O QUE MAIS MERECE MINHA ATENÇÃO...' },
     { key: 'quero_construir', title: 'NESTE PERCURSO QUERO CONSTRUIR...' },
     { key: 'valeu_a_pena', title: 'VOU SENTIR QUE VALEU A PENA SE...' },
+    { key: 'desejo_construir', title: 'O QUE DESEJO CONSTRUIR' },
+    { key: 'espero_da_metanoia', title: 'O QUE ESPERO DA METANOIA' },
   ],
 
   // 4 Seções do Ponto A
@@ -149,6 +182,22 @@ var METHODOLOGY_CORE = {
     { key: 'atencao', title: 'O QUE MAIS MERECE MINHA ATENÇÃO' },
     { key: 'quero_construir', title: 'O QUE QUERO CONSTRUIR' },
     { key: 'valeu_a_pena', title: 'VOU SABER QUE VALEU A PENA QUANDO...' },
+  ],
+
+  // Seções do Ponto B — fotografia temporal do momento futuro imaginado (aditivo ao Ponto A)
+  pointBSections: [
+    {
+      key: 'desejo_construir',
+      title: 'O QUE DESEJO CONSTRUIR',
+      instruction:
+        'Organize a visão de futuro (daqui a 2 anos), as transformações prioritárias desejadas e as conquistas que o participante quer celebrar ao final da jornada. Preserve o sentido das declarações, sem interpretações não sustentadas.',
+    },
+    {
+      key: 'espero_da_metanoia',
+      title: 'O QUE ESPERO DA METANOIA',
+      instruction:
+        'Organize as expectativas do participante em relação à metanoia e ao percurso Alta Potência. Preserve o sentido das declarações, sem interpretações não sustentadas.',
+    },
   ],
 
   // Definições conceituais dos campos legados (PROSA / 3R)
@@ -269,9 +318,26 @@ function buildMethodologyPromptSection(options) {
     lines.push(
       '5. O desafio atual: o que mais merece atenção, impactos, momento. NUNCA PRESCREVER.',
     )
-    lines.push('6. O que queremos construir: expectativas e o que fará ter valido a pena.')
+    lines.push(
+      '6. O que queremos construir (ampliada) — fechamento com quatro territórios de cobertura obrigatória:',
+    )
+    lines.push(
+      '   a) Visão de futuro: "Imagine seu negócio vivendo um momento extraordinário daqui a dois anos. O que estará diferente?" (orientação: "Pense nas pessoas, nos clientes, nos resultados e na maneira como o negócio funciona.").',
+    )
+    lines.push(
+      '   b) Transformações prioritárias: "O que você mais gostaria de transformar na realidade atual do seu negócio?" (orientação: "Qual mudança faria uma diferença significativa para você e sua empresa?").',
+    )
+    lines.push(
+      '   c) Expectativas da metanoia: "O que você espera construir com o apoio da metanoia ao longo do Alta Potência?" (orientação: "Como acredita que essa jornada poderá contribuir para você, sua liderança e seu negócio?").',
+    )
+    lines.push(
+      '   d) Conquistas desejadas: "Ao final desta jornada, quais conquistas você gostaria de celebrar?" (orientação: "Imagine nosso último encontro. O que precisaria ter acontecido para você sentir que valeu a pena participar?").',
+    )
+    lines.push(
+      '   REGRAS QUE PERMANECEM: uma curiosidade por vez; nunca reperguntar o que já foi dito espontaneamente (reconhecer e avançar); não diagnosticar; não prescrever; permitir "não sei responder"; transições naturais.',
+    )
   } else if (op === 'anamnesis_synthesis') {
-    lines.push('CRITÉRIOS PARA A SÍNTESE DE ANAMNESE (5 SEÇÕES):')
+    lines.push('CRITÉRIOS PARA A SÍNTESE DE ANAMNESE (7 SEÇÕES):')
     lines.push('1. MEU NEGÓCIO: síntese fiel da atividade, clientes e organização interna.')
     lines.push('2. QUANDO ESTAMOS FUNCIONANDO BEM...: momentos de melhor funcionamento e dinâmica.')
     lines.push(
@@ -279,6 +345,12 @@ function buildMethodologyPromptSection(options) {
     )
     lines.push('4. NESTE PERCURSO QUERO CONSTRUIR...: objetivos declarados para o programa.')
     lines.push('5. VOU SENTIR QUE VALEU A PENA SE...: o critério de sucesso do participante.')
+    lines.push(
+      '6. O QUE DESEJO CONSTRUIR: visão de futuro (2 anos), transformações prioritárias e conquistas desejadas — preservando o sentido das declarações, sem interpretações não sustentadas.',
+    )
+    lines.push(
+      '7. O QUE ESPERO DA METANOIA: expectativas do participante em relação à metanoia e ao percurso Alta Potência — preservando o sentido das declarações.',
+    )
     lines.push(
       'GUARDRAIL: Cada seção deve guardar as referências das mensagens/anexos que a fundamentam.',
     )

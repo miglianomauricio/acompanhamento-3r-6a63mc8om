@@ -77,12 +77,14 @@ routerAdd(
 
     const systemPrompt = `# GERADOR DE SÍNTESE DE ANAMNESE — METANOIA
 
-Sua tarefa é organizar e devolver o que foi compreendido da conversa inicial com o participante, dividindo estritamente nas 5 seções obrigatórias:
+Sua tarefa é organizar e devolver o que foi compreendido da conversa inicial com o participante, dividindo estritamente nas 7 seções obrigatórias:
 1. "MEU NEGÓCIO"
 2. "QUANDO ESTAMOS FUNCIONANDO BEM..."
 3. "HOJE, O QUE MAIS MERECE MINHA ATENÇÃO..."
 4. "NESTE PERCURSO QUERO CONSTRUIR..."
 5. "VOU SENTIR QUE VALEU A PENA SE..."
+6. "O QUE DESEJO CONSTRUIR" — visão de futuro (2 anos), transformações prioritárias e conquistas desejadas
+7. "O QUE ESPERO DA METANOIA" — expectativas em relação à metanoia e ao percurso Alta Potência
 
 ${methodologyBlock}
 
@@ -90,7 +92,8 @@ ${methodologyBlock}
 - Use texto claro, objetivo, na primeira ou terceira pessoa respeitando a voz do participante.
 - NÃO invente detalhes ausentes. Se uma seção não tiver evidência suficiente, use EXATAMENTE "${methodology.EMPTY_FIELD_CONVENTION}".
 - NUNCA proponha soluções para o desafio na seção 3. Apenas descreva o desafio como relatado.
-- PROVENIÊNCIA (source_refs): Para cada uma das 5 seções, você deve indicar os IDs das mensagens de onde o conteúdo foi extraído.
+- PROVENIÊNCIA (source_refs): Para cada uma das 7 seções, você deve indicar os IDs das mensagens de onde o conteúdo foi extraído.
+- Seções 6 e 7: preserve o sentido das declarações do participante, sem interpretações não sustentadas. Se o participante disse "não sei responder" ou não abordou o território, use o texto de campo vazio.
 ${adjustmentNotes ? `\n## PEDIDO DE AJUSTE DO PARTICIPANTE:\nO participante solicitou o seguinte ajuste na versão anterior:\n"${adjustmentNotes}"\nLeve em consideração esse ajuste para refinar o texto com máxima precisão.` : ''}
 
 Retorne EXCLUSIVAMENTE um objeto JSON válido no formato:
@@ -99,13 +102,15 @@ Retorne EXCLUSIVAMENTE um objeto JSON válido no formato:
   "quando_funciona_bem": { "texto": "...", "source_msg_ids": ["msg_id_2"] },
   "desafio_atual": { "texto": "...", "source_msg_ids": ["msg_id_3"] },
   "quero_construir": { "texto": "...", "source_msg_ids": ["msg_id_4"] },
-  "valeu_a_pena": { "texto": "...", "source_msg_ids": ["msg_id_5"] }
-}`
+  "valeu_a_pena": { "texto": "...", "source_msg_ids": ["msg_id_5"] },
+  "desejo_construir": { "texto": "...", "source_msg_ids": ["msg_id_6"] },
+  "espero_da_metanoia": { "texto": "...", "source_msg_ids": ["msg_id_7"] }
+ }`
 
     const userPrompt = `HISTÓRICO DA CONVERSA:
 ${rawTranscript.join('\n\n')}
 
-Gere a síntese das 5 seções com os IDs das fontes.`
+Gere a síntese das 7 seções com os IDs das fontes.`
 
     let reply = ''
     try {
@@ -194,6 +199,20 @@ Gere a síntese das 5 seções com os IDs das fontes.`
           texto: (parsed.valeu_a_pena && parsed.valeu_a_pena.texto) || empty,
           source_refs: buildSourceRefs(
             parsed.valeu_a_pena ? parsed.valeu_a_pena.source_msg_ids : [],
+          ),
+        },
+        desejo_construir: {
+          title: 'O QUE DESEJO CONSTRUIR',
+          texto: (parsed.desejo_construir && parsed.desejo_construir.texto) || empty,
+          source_refs: buildSourceRefs(
+            parsed.desejo_construir ? parsed.desejo_construir.source_msg_ids : [],
+          ),
+        },
+        espero_da_metanoia: {
+          title: 'O QUE ESPERO DA METANOIA',
+          texto: (parsed.espero_da_metanoia && parsed.espero_da_metanoia.texto) || empty,
+          source_refs: buildSourceRefs(
+            parsed.espero_da_metanoia ? parsed.espero_da_metanoia.source_msg_ids : [],
           ),
         },
       },

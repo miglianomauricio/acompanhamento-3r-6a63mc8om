@@ -26,6 +26,8 @@ export interface SynthesisVersion {
     desafio_atual: SynthesisSection
     quero_construir: SynthesisSection
     valeu_a_pena: SynthesisSection
+    desejo_construir?: SynthesisSection
+    espero_da_metanoia?: SynthesisSection
   }
 }
 
@@ -106,6 +108,47 @@ export interface PointARecord {
   created: string
   updated: string
 }
+
+// Ponto B: fotografia temporal do momento futuro imaginado
+// (visão de 2 anos + transformações prioritárias + conquistas desejadas)
+// e expectativas da metanoia. Registro datado próprio, separado do Ponto A.
+export interface PointBContent {
+  sections: {
+    visao_futuro: SynthesisSection
+    transformacoes_prioritarias: SynthesisSection
+    expectativas_metanoia: SynthesisSection
+    conquistas_desejadas: SynthesisSection
+  }
+}
+
+export interface PointBRecord {
+  id: string
+  participant_id: string
+  program_id: string
+  session_id?: string
+  content: PointBContent
+  versao: number
+  vigente: boolean
+  origem: 'inicial' | 'correcao'
+  correcao_de?: string
+  registrado_em: string
+  created: string
+  updated: string
+}
+
+// Chaves dos 4 territórios de cobertura da Porta 6 ampliada
+export type DonoPorta6Territorio =
+  | 'visao_futuro'
+  | 'transformacoes_prioritarias'
+  | 'expectativas_metanoia'
+  | 'conquistas_desejadas'
+
+export const PORTA6_TERRITORIOS: DonoPorta6Territorio[] = [
+  'visao_futuro',
+  'transformacoes_prioritarias',
+  'expectativas_metanoia',
+  'conquistas_desejadas',
+]
 
 /**
  * Busca a sessão de anamnese ativa ou mais recente de um participante e programa
@@ -294,7 +337,7 @@ export async function requestConversadorSpeech(
 }
 
 /**
- * Solicita a geração da síntese da conversa (5 seções)
+ * Solicita a geração da síntese da conversa (7 seções — inclui as seções do Ponto B)
  */
 export async function requestSynthesis(
   sessionId: string,
@@ -311,7 +354,8 @@ export async function requestSynthesis(
 }
 
 /**
- * Valida a síntese e cria/atualiza o Ponto A
+ * Valida a síntese e cria/atualiza o Ponto A e o Ponto B (registros datados próprios,
+ * independentes: o Ponto A nunca é alterado pelo Ponto B)
  */
 export async function validateSynthesisAndCreatePointA(params: {
   sessionId: string
@@ -320,11 +364,14 @@ export async function validateSynthesisAndCreatePointA(params: {
 }): Promise<{
   success: boolean
   point_a_id: string
+  point_b_id: string
   versao: number
+  ponto_b_versao: number
   origem: string
   registrado_em: string
   vigente: boolean
   content: PointAContent
+  ponto_b_content: PointBContent
 }> {
   return await pb.send('/backend/v1/anamnesis/validate', {
     method: 'POST',
@@ -352,6 +399,43 @@ export async function getVigentePointA(
   } catch (err) {
     console.error('[getVigentePointA]', err)
     return null
+  }
+}
+
+/**
+ * Busca o Ponto B vigente de um participante para um programa
+ */
+export async function getVigentePointB(
+  participantId: string,
+  programId: string,
+): Promise<PointBRecord | null> {
+  try {
+    const list = await pb.collection('point_b').getList<PointBRecord>(1, 1, {
+      filter: `participant_id = "${participantId}" && program_id = "${programId}" && vigente = true`,
+      sort: '-versao',
+    })
+    return list.items[0] || null
+  } catch (err) {
+    console.error('[getVigentePointB]', err)
+    return null
+  }
+}
+
+/**
+ * Retorna todos os Point B (histórico de versões) de um participante
+ */
+export async function getPointBHistory(
+  participantId: string,
+  programId: string,
+): Promise<PointBRecord[]> {
+  try {
+    return await pb.collection('point_b').getFullList<PointBRecord>({
+      filter: `participant_id = "${participantId}" && program_id = "${programId}"`,
+      sort: '-versao',
+    })
+  } catch (err) {
+    console.error('[getPointBHistory]', err)
+    return []
   }
 }
 

@@ -132,6 +132,55 @@ routerAdd(
       },
     }
 
+    // Ponto B: fotografia temporal PRÓPRIA do momento futuro imaginado
+    // (visão de 2 anos + transformações prioritárias + conquistas desejadas)
+    // e expectativas da metanoia. Registro datado separado do Ponto A,
+    // que permanece intocado (fotografia temporal do presente).
+    const pointBContent = {
+      sections: {
+        visao_futuro: {
+          title: 'IMAGINE SEU NEGÓCIO VIVENDO UM MOMENTO EXTRAORDINÁRIO DAQUI A DOIS ANOS',
+          texto:
+            (validatedSections.desejo_construir && validatedSections.desejo_construir.texto) ||
+            empty,
+          source_refs:
+            (validatedSections.desejo_construir &&
+              validatedSections.desejo_construir.source_refs) ||
+            [],
+        },
+        transformacoes_prioritarias: {
+          title: 'O QUE MAIS GOSTARIA DE TRANSFORMAR NA REALIDADE ATUAL',
+          texto:
+            (validatedSections.desejo_construir && validatedSections.desejo_construir.texto) ||
+            empty,
+          source_refs:
+            (validatedSections.desejo_construir &&
+              validatedSections.desejo_construir.source_refs) ||
+            [],
+        },
+        expectativas_metanoia: {
+          title: 'O QUE ESPERO CONSTRUIR COM O APOIO DA METANOIA',
+          texto:
+            (validatedSections.espero_da_metanoia && validatedSections.espero_da_metanoia.texto) ||
+            empty,
+          source_refs:
+            (validatedSections.espero_da_metanoia &&
+              validatedSections.espero_da_metanoia.source_refs) ||
+            [],
+        },
+        conquistas_desejadas: {
+          title: 'CONQUISTAS QUE GOSTARIA DE CELEBRAR AO FINAL DA JORNADA',
+          texto:
+            (validatedSections.desejo_construir && validatedSections.desejo_construir.texto) ||
+            empty,
+          source_refs:
+            (validatedSections.desejo_construir &&
+              validatedSections.desejo_construir.source_refs) ||
+            [],
+        },
+      },
+    }
+
     // Verificar se já existia Ponto A anterior para determinar versão e origem ('inicial' ou 'correcao')
     const existingPointAs = $app.findRecordsByFilter(
       'point_a',
@@ -168,7 +217,43 @@ routerAdd(
     pointARec.set('registrado_em', nowIso)
     $app.save(pointARec)
 
-    // 2. Atualizar a sessão
+    // 3. Criar o Ponto B como registro datado PRÓPRIO (separado do Ponto A).
+    // Se já existe Ponto B vigente para o participante/programa, este novo é
+    // 'correcao' apontando para o anterior; o hook on_point_b_lifecycle garante
+    // exatamente um vigente. O Ponto A NÃO é alterado em nenhuma hipótese.
+    const existingPointBs = $app.findRecordsByFilter(
+      'point_b',
+      `participant_id = "${participantId}" && program_id = "${programId}"`,
+      '-versao',
+      100,
+      0,
+    )
+
+    let bNextVersion = 1
+    let bOrigem = 'inicial'
+    let bCorrecaoDe = ''
+
+    if (existingPointBs && existingPointBs.length > 0) {
+      const topB = existingPointBs[0]
+      bNextVersion = (topB.getInt('versao') || 0) + 1
+      bOrigem = 'correcao'
+      bCorrecaoDe = topB.id
+    }
+
+    const pointBCol = $app.findCollectionByNameOrId('point_b')
+    const pointBRec = new Record(pointBCol)
+    pointBRec.set('participant_id', participantId)
+    pointBRec.set('program_id', programId)
+    pointBRec.set('session_id', sessionId)
+    pointBRec.set('content', pointBContent)
+    pointBRec.set('versao', bNextVersion)
+    pointBRec.set('vigente', true)
+    pointBRec.set('origem', bOrigem)
+    if (bCorrecaoDe) pointBRec.set('correcao_de', bCorrecaoDe)
+    pointBRec.set('registrado_em', nowIso)
+    $app.save(pointBRec)
+
+    // 4. Atualizar a sessão
     sessionRec.set('status', 'validada')
     sessionRec.set('confirmed_version', targetVersion.version_number)
     sessionRec.set('validated_at', nowIso)
@@ -177,11 +262,14 @@ routerAdd(
     return e.json(200, {
       success: true,
       point_a_id: pointARec.id,
+      point_b_id: pointBRec.id,
       versao: nextVersion,
+      ponto_b_versao: bNextVersion,
       origem: origem,
       registrado_em: nowIso,
       vigente: true,
       content: pointAContent,
+      ponto_b_content: pointBContent,
     })
   },
   $apis.requireAuth(),
