@@ -8,75 +8,61 @@ import pb from '@/lib/pocketbase/client'
  * A página pública NUNCA fala com o banco: tudo via /backend/v1/dono-quiz*.
  */
 
-export const DONO_QUIZ_VERSION = 'v2'
-
 export interface DonoQuizItem {
   n: number
   afirmativa: string
   dimensao: 'desatencao' | 'desalinhamento' | 'desesperanca'
-  invertida: boolean
 }
 
-// Ordem e conteúdo VERBATIM do instrumento v2 (decisão do usuário: todas as
-// afirmativas DIRETAS — concordar = mais donodependência). O campo `invertida`
-// permanece na interface para leitura de participações legadas da v1.
-// A tabela completa da v1 (com polaridades) vive no hook backend dono_quiz.js.
+// Ordem e conteúdo VERBATIM do instrumento (decisão do usuário: todas as
+// afirmativas DIRETAS — concordar = mais donodependência).
 export const DONO_QUIZ_ITEMS: DonoQuizItem[] = [
   {
     n: 1,
     afirmativa: 'Decido de bate-pronto tão logo surjam os problemas.',
     dimensao: 'desatencao',
-    invertida: false,
   },
   {
     n: 2,
     afirmativa: 'Para obter resultados, os fins justificam os meios.',
     dimensao: 'desalinhamento',
-    invertida: false,
   },
   {
     n: 3,
     afirmativa: 'Tenho sempre muito mais a fazer do que tempo disponível.',
     dimensao: 'desesperanca',
-    invertida: false,
   },
   {
     n: 4,
     afirmativa:
       'Faço o que precisa ser feito, sem me preocupar com possíveis incômodos que isso possa gerar.',
     dimensao: 'desatencao',
-    invertida: false,
   },
   {
     n: 5,
     afirmativa: 'Nem todas as queixas e reclamações eu costumo levar em consideração.',
     dimensao: 'desalinhamento',
-    invertida: false,
   },
   {
     n: 6,
     afirmativa: 'Perco a motivação quando os resultados ficam abaixo das previsões.',
     dimensao: 'desesperanca',
-    invertida: false,
   },
   {
     n: 7,
     afirmativa: 'Mantenho atenção ao cliente até que o negócio seja fechado.',
     dimensao: 'desatencao',
-    invertida: false,
   },
   {
     n: 8,
     afirmativa:
       'Faço uso de canais informais de comunicação para saber o que realmente se passa na empresa.',
     dimensao: 'desalinhamento',
-    invertida: false,
   },
   {
     n: 9,
     afirmativa: 'Eu me sinto impotente diante de um mercado altamente competitivo e predatório.',
     dimensao: 'desesperanca',
-    invertida: false,
   },
 ]
 
@@ -139,6 +125,14 @@ export const DONO_QUIZ_CONTACT_INTRO =
 export const DONO_QUIZ_CONTACT_QUESTION =
   'Quer conhecer mais sobre a Donodependência e o diagnóstico da metanoia?'
 
+// Texto EXATO definido pelo usuário para a solicitação de e-mail (apenas cadastro)
+export const DONO_QUIZ_EMAIL_LABEL =
+  'Forneça seu e-mail para receber a conclusão do seu Índice de Donodependência'
+
+// Texto EXATO do campo de celular (mantido como o usuário definiu)
+export const DONO_QUIZ_WHATSAPP_HINT =
+  'Caso queira que nossa equipe entre em contato com você para aprofundar essa conversa.'
+
 export const DONO_QUIZ_PRIVACY_URL = '/politica-de-privacidade'
 
 export interface DonoQuizStartResult {
@@ -165,10 +159,10 @@ export interface DonoQuizLead {
   id: string
   created: string
   data_consentimento: string
-  canal_contato: 'whatsapp' | 'email'
+  canal_contato: 'whatsapp'
   contato: string
+  email: string
   status_relacionamento: DonoQuizRelationshipStatus
-  quiz_version: string
   status_quiz: string
   desatencao: number
   desalinhamento: number
@@ -247,28 +241,37 @@ export function startDonoQuizSession(
   }) as Promise<DonoQuizStartResult>
 }
 
-/** Envia as 9 respostas + a versão do instrumento; o BACKEND calcula e devolve a pontuação (fonte autoritativa). */
+/** Envia as 9 respostas; o BACKEND calcula e devolve a pontuação (fonte autoritativa). */
 export function finishDonoQuiz(
   sessionToken: string,
   respostas: number[],
-  quizVersion: string = DONO_QUIZ_VERSION,
 ): Promise<DonoQuizFinishResult> {
   return pb.send('/backend/v1/dono-quiz/finish', {
     method: 'POST',
-    body: JSON.stringify({ session_token: sessionToken, respostas, quiz_version: quizVersion }),
+    body: JSON.stringify({ session_token: sessionToken, respostas }),
     headers: { 'Content-Type': 'application/json' },
   }) as Promise<DonoQuizFinishResult>
 }
 
-/** Registra contato + consentimento (idempotente por sessão). */
+/**
+ * Registra contato + consentimento (idempotente por sessão).
+ * WhatsApp é o canal de contato; o e-mail é apenas cadastro (o envio da
+ * devolutiva por e-mail fica para depois — por ora só coleta e armazena).
+ */
 export function submitDonoQuizContact(
   sessionToken: string,
-  canal: 'whatsapp' | 'email',
-  contato: string,
+  whatsapp: string,
+  email: string,
 ): Promise<DonoQuizContactResult> {
   return pb.send('/backend/v1/dono-quiz/contact', {
     method: 'POST',
-    body: JSON.stringify({ session_token: sessionToken, canal, contato, consentimento: true }),
+    body: JSON.stringify({
+      session_token: sessionToken,
+      canal: 'whatsapp',
+      contato: whatsapp,
+      email,
+      consentimento: true,
+    }),
     headers: { 'Content-Type': 'application/json' },
   }) as Promise<DonoQuizContactResult>
 }

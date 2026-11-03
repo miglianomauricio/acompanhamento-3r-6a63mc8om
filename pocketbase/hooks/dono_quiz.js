@@ -14,25 +14,14 @@
  * A página pública NUNCA fala com o banco: tudo via estas rotas.
  * Pontuação calculada SOMENTE no servidor (fonte autoritativa).
  *
- * Instrumento fechado (9 afirmativas): direta = valor (1–6); invertida = 7 − valor.
- * Soma por dimensão (3 itens): 3–18. Destaque = maior pontuação; empate = todas as empatadas.
- *
- * VERSIONAMENTO DO INSTRUMENTO (decisão do usuário):
- *   v1 — 9 afirmativas originais, com itens INVERTIDOS (1, 2, 8 e 9).
- *   v2 — 9 afirmativas novas, TODAS DIRETAS (concordar = mais donodependência).
- * Cada participação preserva o quiz_version da época; o /finish pontua conforme
- * a versão informada pelo cliente (padrão v1 para sessões antigas sem versão).
- * Participações antigas NÃO são reescritas — o histórico permanece intacto.
+ * Instrumento fechado (9 afirmativas, todas DIRETAS — concordar = mais
+ * donodependência). 3 dimensões, 3 itens cada. Soma por dimensão: 3–18.
+ * Destaque = maior pontuação; empate = todas as empatadas.
  *
  * NOTA JSVM: cada callback roda em pool próprio — helpers são declarados DENTRO de cada rota.
  */
 
 routerAdd('POST', '/backend/v1/dono-quiz/start', function (e) {
-  // Versão do instrumento corrente — grava na criação para que até as
-  // participações abandonadas preservem a versão da época. O /finish regrava
-  // com a versão efetivamente usada na conclusão.
-  var QUIZ_VERSION = 'v2'
-
   function isUtmParam(v, maxLen) {
     return typeof v === 'string' && v.length <= maxLen
   }
@@ -61,7 +50,6 @@ routerAdd('POST', '/backend/v1/dono-quiz/start', function (e) {
   try {
     const col = $app.findCollectionByNameOrId('dono_quiz_participations')
     const rec = new Record(col)
-    rec.set('quiz_version', QUIZ_VERSION)
     rec.set('status', 'iniciada')
     rec.set('session_token', sessionToken)
     rec.set('utm_source', utmSource)
@@ -88,45 +76,25 @@ routerAdd('POST', '/backend/v1/dono-quiz/start', function (e) {
 })
 
 routerAdd('POST', '/backend/v1/dono-quiz/finish', function (e) {
-  // Instrumento v1 — ordem e conteúdo da época (dimensão e polaridade por afirmativa).
-  // Invertida: "inv" = true.
-  // 1 Desatenção INVERTIDA, 2 Desalinhamento INVERTIDA, 3 Desesperança DIRETA,
-  // 4 Desatenção DIRETA, 5 Desalinhamento DIRETA, 6 Desesperança DIRETA,
-  // 7 Desatenção DIRETA, 8 Desalinhamento INVERTIDA, 9 Desesperança INVERTIDA
-  var DONO_QUIZ_ITEMS_V1 = [
-    { n: 1, dimensao: 'desatencao', inv: true },
-    { n: 2, dimensao: 'desalinhamento', inv: true },
-    { n: 3, dimensao: 'desesperanca', inv: false },
-    { n: 4, dimensao: 'desatencao', inv: false },
-    { n: 5, dimensao: 'desalinhamento', inv: false },
-    { n: 6, dimensao: 'desesperanca', inv: false },
-    { n: 7, dimensao: 'desatencao', inv: false },
-    { n: 8, dimensao: 'desalinhamento', inv: true },
-    { n: 9, dimensao: 'desesperanca', inv: true },
-  ]
-
-  // Instrumento v2 — mesmas 3 dimensões (3 itens cada), TODAS DIRETAS.
+  // Instrumento fechado: mesmas 3 dimensões (3 itens cada), TODAS DIRETAS.
   // 1 Desatenção, 2 Desalinhamento, 3 Desesperança,
   // 4 Desatenção, 5 Desalinhamento, 6 Desesperança,
   // 7 Desatenção, 8 Desalinhamento, 9 Desesperança
-  var DONO_QUIZ_ITEMS_V2 = [
-    { n: 1, dimensao: 'desatencao', inv: false },
-    { n: 2, dimensao: 'desalinhamento', inv: false },
-    { n: 3, dimensao: 'desesperanca', inv: false },
-    { n: 4, dimensao: 'desatencao', inv: false },
-    { n: 5, dimensao: 'desalinhamento', inv: false },
-    { n: 6, dimensao: 'desesperanca', inv: false },
-    { n: 7, dimensao: 'desatencao', inv: false },
-    { n: 8, dimensao: 'desalinhamento', inv: false },
-    { n: 9, dimensao: 'desesperanca', inv: false },
+  var DONO_QUIZ_ITEMS = [
+    { n: 1, dimensao: 'desatencao' },
+    { n: 2, dimensao: 'desalinhamento' },
+    { n: 3, dimensao: 'desesperanca' },
+    { n: 4, dimensao: 'desatencao' },
+    { n: 5, dimensao: 'desalinhamento' },
+    { n: 6, dimensao: 'desesperanca' },
+    { n: 7, dimensao: 'desatencao' },
+    { n: 8, dimensao: 'desalinhamento' },
+    { n: 9, dimensao: 'desesperanca' },
   ]
-
-  var QUIZ_VERSIONS = { v1: DONO_QUIZ_ITEMS_V1, v2: DONO_QUIZ_ITEMS_V2 }
 
   const body = e.requestInfo().body || {}
   const sessionToken = typeof body.session_token === 'string' ? body.session_token.trim() : ''
   const respostas = body.respostas
-  const quizVersion = typeof body.quiz_version === 'string' ? body.quiz_version.trim() : ''
 
   if (!sessionToken || sessionToken.length < 8 || sessionToken.length > 64) {
     return e.badRequestError('session_token inválido')
@@ -140,23 +108,14 @@ routerAdd('POST', '/backend/v1/dono-quiz/finish', function (e) {
       return e.badRequestError('Resposta inválida na afirmativa ' + (i + 1))
     }
   }
-  // Versão do instrumento: a informada pelo cliente; padrão v1 (sessões antigas
-  // que só conheciam o formato original). Desconhecida → erro, nunca pontua errado.
-  var version = QUIZ_VERSIONS[quizVersion || 'v1'] ? quizVersion || 'v1' : ''
-  if (!version) {
-    return e.badRequestError('Versão do quiz desconhecida: ' + quizVersion)
-  }
-  var DONO_QUIZ_ITEMS = QUIZ_VERSIONS[version]
 
-  // Pontuação: direta = valor; invertida = 7 − valor. Soma por dimensão: 3–18.
+  // Pontuação: todas as afirmativas são diretas → pontos = valor (1–6).
+  // Soma por dimensão: 3–18.
   var scores = { desatencao: 0, desalinhamento: 0, desesperanca: 0 }
   var answered = []
   for (var j = 0; j < DONO_QUIZ_ITEMS.length; j++) {
-    var item = DONO_QUIZ_ITEMS[j]
-    var raw = respostas[j]
-    var pts = item.inv ? 7 - raw : raw
-    scores[item.dimensao] += pts
-    answered.push(raw)
+    scores[DONO_QUIZ_ITEMS[j].dimensao] += respostas[j]
+    answered.push(respostas[j])
   }
 
   // Destaque = maior pontuação; EMPATE = todas as empatadas
@@ -181,8 +140,6 @@ routerAdd('POST', '/backend/v1/dono-quiz/finish', function (e) {
       rec.set('session_token', sessionToken)
     }
 
-    // Grava a versão do instrumento EFETIVAMENTE usada nesta conclusão
-    rec.set('quiz_version', version)
     rec.set('status', 'concluida')
     rec.set('respostas', JSON.stringify(answered))
     rec.set('desatencao', scores.desatencao)
@@ -233,26 +190,24 @@ routerAdd('POST', '/backend/v1/dono-quiz/contact', function (e) {
   const sessionToken = typeof body.session_token === 'string' ? body.session_token.trim() : ''
   const canal = body.canal
   const contato = typeof body.contato === 'string' ? body.contato.trim() : ''
+  const email = typeof body.email === 'string' ? body.email.trim() : ''
   const consentiu = body.consentimento === true
 
   if (!sessionToken || sessionToken.length < 8 || sessionToken.length > 64) {
     return e.badRequestError('session_token inválido')
   }
-  if (canal !== 'whatsapp' && canal !== 'email') {
-    return e.badRequestError('Escolha WhatsApp ou e-mail')
+  if (canal !== 'whatsapp') {
+    return e.badRequestError('Canal de contato inválido')
   }
   if (!contato) {
     return e.badRequestError('Informe o contato')
   }
-
-  var contatoNormalizado = contato
-  if (canal === 'email') {
-    if (!isEmail(contato)) return e.badRequestError('E-mail inválido')
-  } else {
-    var digits = normalizeWhatsapp(contato)
-    if (!digits) return e.badRequestError('Número de WhatsApp inválido')
-    contatoNormalizado = digits
+  if (email && !isEmail(email)) {
+    return e.badRequestError('E-mail inválido')
   }
+
+  var digits = normalizeWhatsapp(contato)
+  if (!digits) return e.badRequestError('Número de WhatsApp inválido')
 
   if (!consentiu) {
     return e.badRequestError('Consentimento obrigatório para registrar o contato')
@@ -275,7 +230,8 @@ routerAdd('POST', '/backend/v1/dono-quiz/contact', function (e) {
     }
 
     rec.set('canal_contato', canal)
-    rec.set('contato', contatoNormalizado)
+    rec.set('contato', digits)
+    rec.set('email', email)
     rec.set('consentido', true)
     rec.set('data_consentimento', new Date().toISOString())
     $app.save(rec)
@@ -302,6 +258,7 @@ routerAdd('GET', '/backend/v1/dono-quiz/leads', function (e) {
     concluidas: 0,
     taxa_conclusao: 0,
     contatos_consentidos: 0,
+    contatos_com_email: 0,
     dimensoes_destaque: { desatencao: 0, desalinhamento: 0, desesperanca: 0 },
     medias_dimensoes: { desatencao: null, desalinhamento: null, desesperanca: null },
     utm: [],
@@ -335,6 +292,7 @@ routerAdd('GET', '/backend/v1/dono-quiz/leads', function (e) {
         }
       }
       if (r.getBool('consentido')) stats.contatos_consentidos++
+      if (r.getBool('consentido') && r.getString('email')) stats.contatos_com_email++
 
       // Origem UTM (todas as participações, inclusive anônimas)
       var us = r.getString('utm_source') || ''
@@ -357,10 +315,9 @@ routerAdd('GET', '/backend/v1/dono-quiz/leads', function (e) {
 
       // Camada "Leads": APENAS quem consentiu
       if (r.getBool('consentido') && r.getString('contato')) {
-        var canal = r.getString('canal_contato')
         var contatoRaw = r.getString('contato')
         var contatoFormatado = contatoRaw
-        if (canal === 'whatsapp' && contatoRaw.length >= 10) {
+        if (contatoRaw.length >= 10) {
           contatoFormatado =
             '+55 (' +
             contatoRaw.slice(0, 2) +
@@ -373,10 +330,10 @@ routerAdd('GET', '/backend/v1/dono-quiz/leads', function (e) {
           id: r.id,
           created: r.getString('created'),
           data_consentimento: r.getString('data_consentimento'),
-          canal_contato: canal,
+          canal_contato: 'whatsapp',
           contato: contatoFormatado,
+          email: r.getString('email') || '',
           status_relacionamento: r.getString('status_relacionamento') || 'novo_contato',
-          quiz_version: r.getString('quiz_version'),
           status_quiz: st,
           desatencao: r.getInt('desatencao'),
           desalinhamento: r.getInt('desalinhamento'),

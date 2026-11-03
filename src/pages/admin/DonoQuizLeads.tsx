@@ -36,7 +36,6 @@ import {
   Percent,
 } from 'lucide-react'
 
-type CanalFilter = 'todos' | 'whatsapp' | 'email'
 type StatusFilter = 'todos' | DonoQuizRelationshipStatus
 
 const DESTAQUE_LABEL: Record<DonoQuizDimensao, string> = {
@@ -62,7 +61,6 @@ export default function DonoQuizLeads() {
   const [data, setData] = useState<DonoQuizLeadsResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
-  const [canalFilter, setCanalFilter] = useState<CanalFilter>('todos')
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('todos')
   const [updatingId, setUpdatingId] = useState<string | null>(null)
 
@@ -90,12 +88,12 @@ export default function DonoQuizLeads() {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
     return leads.filter((l) => {
-      if (canalFilter !== 'todos' && l.canal_contato !== canalFilter) return false
       if (statusFilter !== 'todos' && l.status_relacionamento !== statusFilter) return false
-      if (q && !l.contato.toLowerCase().includes(q)) return false
+      if (q && !(l.contato.toLowerCase().includes(q) || (l.email || '').toLowerCase().includes(q)))
+        return false
       return true
     })
-  }, [leads, search, canalFilter, statusFilter])
+  }, [leads, search, statusFilter])
 
   const updateStatus = async (lead: DonoQuizLead, novo: DonoQuizRelationshipStatus) => {
     setUpdatingId(lead.id)
@@ -126,8 +124,8 @@ export default function DonoQuizLeads() {
   const exportCsv = () => {
     const header = [
       'Data consentimento',
-      'Contato',
-      'Canal',
+      'Contato (WhatsApp)',
+      'E-mail',
       'Status relacionamento',
       'Desatencao',
       'Desalinhamento',
@@ -141,7 +139,7 @@ export default function DonoQuizLeads() {
     const rows = filtered.map((l) => [
       formatDateBR(l.data_consentimento || l.created),
       l.contato,
-      l.canal_contato,
+      l.email || '',
       DONO_RELATIONSHIP_STATUS_LABEL[l.status_relacionamento] || l.status_relacionamento,
       String(l.desatencao),
       String(l.desalinhamento),
@@ -317,19 +315,9 @@ export default function DonoQuizLeads() {
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar contato..."
+              placeholder="Buscar contato ou e-mail..."
               className="sm:max-w-xs"
             />
-            <Select value={canalFilter} onValueChange={(v) => setCanalFilter(v as CanalFilter)}>
-              <SelectTrigger className="sm:w-44">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="todos">Todos os canais</SelectItem>
-                <SelectItem value="whatsapp">WhatsApp</SelectItem>
-                <SelectItem value="email">E-mail</SelectItem>
-              </SelectContent>
-            </Select>
             <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as StatusFilter)}>
               <SelectTrigger className="sm:w-56">
                 <SelectValue />
@@ -365,28 +353,28 @@ export default function DonoQuizLeads() {
                 >
                   <div className="flex-1 min-w-0 space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
-                      {lead.canal_contato === 'whatsapp' ? (
-                        <MessageCircle className="w-4 h-4 text-emerald-600" />
-                      ) : (
-                        <Mail className="w-4 h-4 text-stone-500" />
-                      )}
+                      <MessageCircle className="w-4 h-4 text-emerald-600" />
                       <span className="font-medium text-stone-900 truncate">{lead.contato}</span>
-                      {lead.canal_contato === 'whatsapp' ? (
-                        <a
-                          href={whatsappLink(lead.contato)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-xs text-emerald-700 hover:underline"
-                        >
-                          abrir WhatsApp
-                        </a>
-                      ) : (
-                        <a
-                          href={`mailto:${lead.contato}`}
-                          className="text-xs text-stone-600 hover:underline"
-                        >
-                          enviar e-mail
-                        </a>
+                      <a
+                        href={whatsappLink(lead.contato)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs text-emerald-700 hover:underline"
+                      >
+                        abrir WhatsApp
+                      </a>
+                      {(lead.email || '') !== '' && (
+                        <>
+                          <span className="text-stone-300">·</span>
+                          <Mail className="w-4 h-4 text-stone-500" />
+                          <span className="text-sm text-stone-700 truncate">{lead.email}</span>
+                          <a
+                            href={`mailto:${lead.email}`}
+                            className="text-xs text-stone-600 hover:underline"
+                          >
+                            enviar e-mail
+                          </a>
+                        </>
                       )}
                     </div>
                     <p className="text-xs text-stone-500">

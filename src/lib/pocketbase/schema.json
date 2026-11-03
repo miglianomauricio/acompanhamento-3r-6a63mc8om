@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-03T22:30:31.401Z",
+  "generatedAt": "2026-11-03T23:36:18.163Z",
   "collections": [
     {
       "name": "users",
@@ -1805,12 +1805,6 @@
       },
       "fields": [
         {
-          "name": "quiz_version",
-          "type": "text",
-          "required": true,
-          "system": false
-        },
-        {
           "name": "respostas",
           "type": "json",
           "required": false,
@@ -1853,7 +1847,7 @@
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": ["whatsapp", "email"]
+          "selectValues": ["whatsapp"]
         },
         {
           "name": "contato",
@@ -1923,6 +1917,12 @@
             "interesse_diagnostico",
             "sem_interesse"
           ]
+        },
+        {
+          "name": "email",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
