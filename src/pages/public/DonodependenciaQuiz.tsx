@@ -15,7 +15,7 @@ import {
   DONO_QUIZ_RESULT_INTRO,
   DONO_QUIZ_RESULT_DISCLAIMER,
   DONO_QUIZ_CONTACT_TITLE,
-  DONO_QUIZ_CONTACT_INTRO,
+  DONO_QUIZ_CONTACT_INTRO_PARAGRAPHS,
   DONO_QUIZ_CONTACT_QUESTION,
   DONO_QUIZ_EMAIL_LABEL,
   DONO_QUIZ_WHATSAPP_HINT,
@@ -323,7 +323,11 @@ export default function DonodependenciaQuiz() {
             <h1 className="text-2xl sm:text-3xl font-serif font-bold text-stone-900 tracking-tight leading-snug">
               {DONO_QUIZ_CONTACT_TITLE}
             </h1>
-            <p className="text-[15px] leading-relaxed text-stone-600">{DONO_QUIZ_CONTACT_INTRO}</p>
+            {DONO_QUIZ_CONTACT_INTRO_PARAGRAPHS.map((paragrafo) => (
+              <p key={paragrafo} className="text-[15px] leading-relaxed text-stone-600">
+                {paragrafo}
+              </p>
+            ))}
 
             <div className="rounded-xl border border-stone-200 bg-white p-5 space-y-4">
               <p className="text-[15px] font-semibold text-stone-900">

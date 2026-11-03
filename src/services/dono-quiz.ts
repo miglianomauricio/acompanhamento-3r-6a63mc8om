@@ -119,9 +119,14 @@ export const DONO_QUIZ_RESULT_INTRO =
 export const DONO_QUIZ_RESULT_DISCLAIMER =
   'Esta é uma experiência inicial de autopercepção, não um diagnóstico conclusivo.'
 
-export const DONO_QUIZ_CONTACT_TITLE = 'Quanto da sua empresa depende exclusivamente de você?'
-export const DONO_QUIZ_CONTACT_INTRO =
-  'Essas nove respostas são apenas o começo de uma descoberta. A Visão da Liderança pode ajudar você a aprofundar a compreensão dos comportamentos que favorecem ou dificultam o desenvolvimento do negócio e das pessoas.'
+// Título e parágrafos de abertura da tela de encerramento — texto EXATO
+// aprovado pelo usuário (mantidos WhatsApp, e-mail e consentimento como estão).
+export const DONO_QUIZ_CONTACT_TITLE = 'O próximo passo é desenvolver a autonomia do seu time.'
+export const DONO_QUIZ_CONTACT_INTRO_PARAGRAPHS = [
+  'Suas respostas revelam pistas sobre comportamentos que podem estar tornando seu negócio dependente de você.',
+  'Que tal aprofundar essa descoberta?',
+  'Converse com nossos educadores e descubra caminhos para construir uma liderança de alta potência.',
+]
 export const DONO_QUIZ_CONTACT_QUESTION =
   'Quer conhecer mais sobre a Donodependência e o diagnóstico da metanoia?'
 
