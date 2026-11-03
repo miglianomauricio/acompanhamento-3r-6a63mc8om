@@ -186,6 +186,132 @@ routerAdd('POST', '/backend/v1/dono-quiz/contact', function (e) {
     return digits
   }
 
+  // Envio transacional da conclusão do Índice ao e-mail informado.
+  // Textos espelham DONO_QUIZ_DEVOLUTIVAS / DONO_QUIZ_RESULT_* de src/services/dono-quiz.ts
+  // (manter sincronizados). Lança erro em caso de falha — quem chama registra em log.
+  function enviarConclusaoPorEmail(rec, destino) {
+    var DEVOLUTIVAS = {
+      desatencao: {
+        label: 'Desatenção',
+        devolutiva:
+          'Talvez existam sinais importantes dos clientes, da equipe ou do próprio negócio que não estejam recebendo a atenção necessária.',
+        pergunta:
+          'O que você pode estar deixando de perceber enquanto está ocupado resolvendo tudo?',
+      },
+      desalinhamento: {
+        label: 'Desalinhamento',
+        devolutiva:
+          'Talvez decisões, informações e responsabilidades estejam concentradas demais em você, dificultando a autonomia da equipe.',
+        pergunta:
+          'Quantas decisões ainda precisam passar por você para que o negócio continue funcionando?',
+      },
+      desesperanca: {
+        label: 'Desesperança',
+        devolutiva:
+          'Talvez as dificuldades estejam reduzindo sua confiança na capacidade de outras pessoas encontrarem soluções e sustentarem resultados.',
+        pergunta:
+          'O que sua equipe poderia aprender a resolver se você não precisasse intervir tão rapidamente?',
+      },
+    }
+    var TITULO = 'O que pode estar alimentando a Donodependência?'
+    var INTRO =
+      'Suas respostas oferecem algumas pistas sobre comportamentos que podem estar influenciando a autonomia da sua equipe e o desenvolvimento do seu negócio.'
+    var DISCLAIMER =
+      'Esta é uma experiência inicial de autopercepção, não um diagnóstico conclusivo.'
+    var ORDEM = ['desatencao', 'desalinhamento', 'desesperanca']
+
+    if (rec.getString('status') !== 'concluida') return 'quiz_nao_concluido'
+
+    var scores = {
+      desatencao: rec.getInt('desatencao'),
+      desalinhamento: rec.getInt('desalinhamento'),
+      desesperanca: rec.getInt('desesperanca'),
+    }
+    var destaque = rec.getStringSlice('dimensoes_destaque') || []
+    var norm = {}
+    for (var k = 0; k < ORDEM.length; k++) {
+      norm[ORDEM[k]] = Math.round(((scores[ORDEM[k]] - 3) / 15) * 100)
+    }
+
+    var linhasIndice = ''
+    var blocosDevolutiva = ''
+    var textoIndice = ''
+    var textoDevolutiva = ''
+    for (var i = 0; i < ORDEM.length; i++) {
+      var dim = ORDEM[i]
+      var info = DEVOLUTIVAS[dim]
+      linhasIndice +=
+        '<tr><td style="padding:8px 0;color:#44403c;font-size:15px;">' +
+        info.label +
+        '</td><td style="padding:8px 0;text-align:right;color:#1c1917;font-size:15px;font-weight:bold;">' +
+        norm[dim] +
+        '/100</td></tr>'
+      textoIndice += '- ' + info.label + ': ' + norm[dim] + '/100\n'
+    }
+    for (var j = 0; j < ORDEM.length; j++) {
+      var d = ORDEM[j]
+      if (destaque.indexOf(d) === -1) continue
+      var inf = DEVOLUTIVAS[d]
+      blocosDevolutiva +=
+        '<div style="border:1px solid #e7e5e4;border-radius:12px;padding:18px;margin-top:14px;">' +
+        '<p style="margin:0 0 8px;font-size:12px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;color:#7c3aed;">' +
+        inf.label +
+        ' (' +
+        norm[d] +
+        '/100)</p>' +
+        '<p style="margin:0;font-size:15px;line-height:1.6;color:#44403c;">' +
+        inf.devolutiva +
+        '</p>' +
+        '<p style="margin:12px 0 0;font-size:15px;line-height:1.6;font-weight:bold;color:#1c1917;">' +
+        inf.pergunta +
+        '</p></div>'
+      textoDevolutiva +=
+        '\n' + inf.label + ' (' + norm[d] + '/100)\n' + inf.devolutiva + '\n' + inf.pergunta + '\n'
+    }
+
+    var html =
+      '<!DOCTYPE html><html><body style="margin:0;padding:0;background:#fafaf9;font-family:Arial,Helvetica,sans-serif;">' +
+      '<div style="max-width:560px;margin:0 auto;padding:24px 16px;">' +
+      '<p style="margin:0 0 6px;font-size:12px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;color:#7c3aed;">Índice de Donodependência</p>' +
+      '<h1 style="margin:0 0 14px;font-size:24px;line-height:1.3;color:#1c1917;">' +
+      TITULO +
+      '</h1>' +
+      '<p style="margin:0;font-size:15px;line-height:1.6;color:#44403c;">' +
+      INTRO +
+      '</p>' +
+      '<table style="width:100%;border-collapse:collapse;margin-top:20px;border-top:1px solid #e7e5e4;border-bottom:1px solid #e7e5e4;">' +
+      linhasIndice +
+      '</table>' +
+      blocosDevolutiva +
+      '<p style="margin:20px 0 0;font-size:13px;font-style:italic;line-height:1.6;color:#78716c;">' +
+      DISCLAIMER +
+      '</p>' +
+      '<p style="margin:28px 0 0;font-size:12px;color:#a8a29e;">metanoia · Jornadas de Desenvolvimento</p>' +
+      '</div></body></html>'
+
+    var texto =
+      TITULO +
+      '\n\n' +
+      INTRO +
+      '\n\n' +
+      'Índice por dimensão:\n' +
+      textoIndice +
+      textoDevolutiva +
+      '\n' +
+      DISCLAIMER +
+      '\n\nmetanoia · Jornadas de Desenvolvimento'
+
+    var message = new MailerMessage({
+      from: { address: 'metanoia@metanoia.com.br', name: 'metanoia' },
+      to: [{ address: destino }],
+      subject: 'Sua conclusão do Índice de Donodependência',
+      html: html,
+      text: texto,
+    })
+    $app.newMailClient().send(message)
+    return 'enviado'
+  }
+
   const body = e.requestInfo().body || {}
   const sessionToken = typeof body.session_token === 'string' ? body.session_token.trim() : ''
   const canal = body.canal
@@ -235,7 +361,25 @@ routerAdd('POST', '/backend/v1/dono-quiz/contact', function (e) {
     rec.set('consentido', true)
     rec.set('data_consentimento', new Date().toISOString())
     $app.save(rec)
-    return e.json(200, { ok: true, id: rec.id })
+
+    // Devolutiva por e-mail: falha NÃO quebra o fluxo do participante (lead já gravado).
+    // Resultado registrado em log (aba "hooks"/"emails" do painel).
+    var envioEmail = 'nao_solicitado'
+    if (email) {
+      try {
+        envioEmail = enviarConclusaoPorEmail(rec, email)
+        console.log('[dono-quiz] envio de conclusão ' + envioEmail + ' participacao=' + rec.id)
+      } catch (mailErr) {
+        envioEmail = 'falhou'
+        console.error(
+          '[dono-quiz] falha no envio de conclusão por e-mail participacao=' +
+            rec.id +
+            ': ' +
+            (mailErr && mailErr.message ? mailErr.message : String(mailErr)),
+        )
+      }
+    }
+    return e.json(200, { ok: true, id: rec.id, email_conclusao: envioEmail })
   } catch (err) {
     return e.json(500, {
       error: 'Falha ao registrar o contato: ' + (err && err.message ? err.message : String(err)),
