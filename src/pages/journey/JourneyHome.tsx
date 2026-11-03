@@ -6,7 +6,15 @@ import { trackClientActivitySilently } from '@/services/participants'
 import { ClientJourneyRoad } from '@/components/journey/ClientJourneyRoad'
 import { AltaPotenciaEntryGate } from '@/components/journey/AltaPotenciaEntryGate'
 import { PointADialog } from '@/components/journey/PointADialog'
-import { getVigentePointA, PointARecord } from '@/services/anamnesis'
+import {
+  getVigentePointA,
+  getVigentePointB,
+  getPointBHistory,
+  getActiveAnamnesisSession,
+  AnamnesisSession,
+  PointARecord,
+  PointBRecord,
+} from '@/services/anamnesis'
 import { checkAltaPotenciaEligibility } from '@/services/alta-potencia-gate'
 import { NextStepCard } from '@/components/journey/NextStepCard'
 import { RecommendedSection } from '@/components/journey/RecommendedSection'
@@ -38,6 +46,9 @@ export default function JourneyHome() {
   const [loading, setLoading] = useState(true)
 
   const [pointA, setPointA] = useState<PointARecord | null>(null)
+  const [pointB, setPointB] = useState<PointBRecord | null>(null)
+  const [pointBHistory, setPointBHistory] = useState<PointBRecord[]>([])
+  const [anamnesisSession, setAnamnesisSession] = useState<AnamnesisSession | null>(null)
   const [showPointADialog, setShowPointADialog] = useState(false)
 
   const loadAll = async () => {
@@ -50,17 +61,34 @@ export default function JourneyHome() {
       // Busca Ponto A: prioriza o programa Alta Potência se o participante tiver vínculo ativo nele;
       // caso contrário usa o programa principal da ficha como fallback legado.
       try {
+        let progId: string | null = null
         const { activeLink, pointA: apPointA } = await checkAltaPotenciaEligibility(participant.id)
         if (activeLink.isEligible && activeLink.programId) {
           setPointA(apPointA)
+          progId = activeLink.programId
         } else {
-          const progId = participant.program_id || res?.program?.id
+          progId = participant.program_id || res?.program?.id || null
           if (progId) {
             const ptA = await getVigentePointA(participant.id, progId)
             setPointA(ptA)
           } else {
             setPointA(null)
           }
+        }
+
+        // Ponto B (futuro/expectativas/conquistas) + histórico de versões + sessão
+        // da anamnese (síntese "Meu Ponto de Partida" com as 7 seções). Podem não
+        // existir em registros anteriores à v0.0.173 — a tela renderiza
+        // condicionalmente.
+        if (progId) {
+          const [ptB, ptBHistory, session] = await Promise.all([
+            getVigentePointB(participant.id, progId),
+            getPointBHistory(participant.id, progId),
+            getActiveAnamnesisSession(participant.id, progId),
+          ])
+          setPointB(ptB)
+          setPointBHistory(ptBHistory)
+          setAnamnesisSession(session?.status === 'validada' ? session : null)
         }
       } catch (err) {
         console.error('[JourneyHome loadAll PointA error]', err)
@@ -211,7 +239,14 @@ export default function JourneyHome() {
           onOpenPointA={() => setShowPointADialog(true)}
         />
 
-        <PointADialog pointA={pointA} open={showPointADialog} onOpenChange={setShowPointADialog} />
+        <PointADialog
+          pointA={pointA}
+          pointB={pointB}
+          pointBHistory={pointBHistory}
+          session={anamnesisSession}
+          open={showPointADialog}
+          onOpenChange={setShowPointADialog}
+        />
 
         {/* 2. PRÓXIMOS PASSOS (com data do próximo encontro e da próxima conversa) */}
         <NextStepCard
