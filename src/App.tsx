@@ -1,6 +1,8 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { Toaster } from '@/components/ui/toaster'
 import { Toaster as Sonner } from '@/components/ui/sonner'
+import DonodependenciaQuiz from '@/pages/public/DonodependenciaQuiz'
+import DonoQuizLeads from '@/pages/admin/DonoQuizLeads'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { AuthProvider, useAuth } from '@/hooks/use-auth'
 import Layout from './components/Layout'
@@ -62,6 +64,8 @@ const App = () => (
         <Sonner />
         <Routes>
           <Route path="/login" element={<Login />} />
+          {/* Quiz público Donodependência — fora do guarda de autenticação (sem login) */}
+          <Route path="/donodependencia" element={<DonodependenciaQuiz />} />
           <Route path="/esqueci-minha-senha" element={<Login initialForgotPassword={true} />} />
           <Route path="/recuperar-senha" element={<Login initialForgotPassword={true} />} />
           <Route path="/reset-password" element={<ResetPassword />} />
@@ -114,6 +118,8 @@ const App = () => (
             <Route path="/admin/pesquisas/:id" element={<SurveyDetailAdmin />} />
             <Route path="/pesquisas" element={<Navigate to="/admin/pesquisas" replace />} />
             <Route path="/admin/conteudos" element={<ContentsAdmin />} />
+            <Route path="/admin/leads" element={<DonoQuizLeads />} />
+            <Route path="/leads" element={<Navigate to="/admin/leads" replace />} />
             <Route path="/conteudos" element={<Navigate to="/admin/conteudos" replace />} />
             <Route path="/educadores" element={<EducatorsList />} />
             <Route path="/educadores/new" element={<EducatorForm />} />
