@@ -34,6 +34,7 @@ import {
   Heart,
   Paperclip,
   FileText,
+  Compass,
 } from 'lucide-react'
 import { format } from 'date-fns'
 import { ClientContextCard } from '@/components/ClientContextCard'
@@ -50,7 +51,7 @@ import {
   canDeleteCommitment,
 } from '@/lib/delete-permissions'
 import { deleteDiscovery, isPdfAttachment } from '@/services/discoveries'
-
+import { RaioXTab, useRaioXData } from '@/components/conversations/RaioXTab'
 const FORMAT_LABELS: Record<string, string> = {
   presencial: 'Presencial',
   video: 'Vídeo',
@@ -93,6 +94,7 @@ interface DiaryDiscovery {
 type DiaryTimelineItem =
   | { type: 'conversation'; id: string; date: string | null; created: string; record: any }
   | DiaryDiscovery
+  | { type: 'raiox'; id: string; date: string | null; created: string }
 
 export default function ConversationDiary() {
   const { id } = useParams()
@@ -107,6 +109,20 @@ export default function ConversationDiary() {
   const [commitments, setCommitments] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [accessDenied, setAccessDenied] = useState(false)
+  const [activeTab, setActiveTab] = useState('diary')
+
+  // Raio-X (anamnese Alta Potência): o hook resolve o vínculo ativo em
+  // participant_programs (status='ativo') e carrega sessão, mensagens, Ponto A e Ponto B.
+  const raiox = useRaioXData(id)
+
+  // Guarda: educador/admin + vínculo ativo com Alta Potência. O hook devolve
+  // eligible=null quando não há vínculo ativo, então basta checá-lo.
+  const isEducatorOrAdmin = user?.role === 'admin' || user?.role === 'educador'
+  const canSeeRaioX = Boolean(isEducatorOrAdmin && raiox.eligible?.isEligible)
+  // Marco datado na linha do tempo apenas quando o Raio-X está concluído.
+  const showRaioXMilestone = canSeeRaioX && raiox.status === 'concluido'
+  const raioxMilestoneDate =
+    raiox.session?.validated_at || raiox.pointA?.registrado_em || raiox.lastActivityAt
 
   const loadData = async () => {
     if (!id) return
@@ -189,12 +205,23 @@ export default function ConversationDiary() {
       created: c.created,
       record: c,
     }))
-    return [...convItems, ...discoveries].sort((a, b) => {
+    const raioxItems: DiaryTimelineItem[] =
+      showRaioXMilestone && raioxMilestoneDate
+        ? [
+            {
+              type: 'raiox' as const,
+              id: 'raiox-milestone',
+              date: raioxMilestoneDate.split(' ')[0] || raioxMilestoneDate,
+              created: raioxMilestoneDate,
+            },
+          ]
+        : []
+    return [...convItems, ...discoveries, ...raioxItems].sort((a, b) => {
       const dateA = a.date || a.created || ''
       const dateB = b.date || b.created || ''
       return new Date(dateB).getTime() - new Date(dateA).getTime()
     })
-  }, [conversations, discoveries])
+  }, [conversations, discoveries, showRaioXMilestone, raioxMilestoneDate])
 
   if (loading) {
     return (
@@ -246,8 +273,8 @@ export default function ConversationDiary() {
       {/* Top Header Card */}
       <ClientContextCard participant={participant} />
 
-      {/* Tabs: Diário [Cliente] | Diário de Conversas | Diário de Descobertas | Compromissos */}
-      <Tabs defaultValue="diary" className="space-y-6">
+      {/* Tabs: Diário [Cliente] | Diário de Conversas | Diário de Descobertas | Compromissos | Raio-X */}
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b pb-2">
           <TabsList className="bg-transparent border-0 rounded-none h-auto p-0 space-x-6">
             <TabsTrigger
@@ -274,16 +301,25 @@ export default function ConversationDiary() {
             >
               Compromissos ({commitments.length + futureConversations.length})
             </TabsTrigger>
+            {canSeeRaioX && (
+              <TabsTrigger
+                value="raiox"
+                className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-1 py-2 font-medium text-base"
+              >
+                Raio-X
+              </TabsTrigger>
+            )}
           </TabsList>
         </div>
 
-        {/* Tab 1: Diário [Cliente] — linha do tempo completa (conversas + descobertas) */}
+        {/* Tab 1: Diário [Cliente] — linha do tempo completa (conversas + descobertas + Raio-X) */}
         <TabsContent value="diary" className="space-y-6 pt-2">
           <ChronologicalList
             items={timeline}
             user={user}
             participant={participant}
             educatorProgramIds={educatorProgramIds}
+            onOpenRaioX={() => setActiveTab('raiox')}
           />
         </TabsContent>
 
@@ -464,22 +500,31 @@ export default function ConversationDiary() {
             </div>
           </div>
         </TabsContent>
+
+        {/* Tab 5: Raio-X — apenas educador/admin com vínculo ativo em Alta Potência */}
+        {canSeeRaioX && (
+          <TabsContent value="raiox" className="pt-2">
+            <RaioXTab participant={participant} data={raiox} />
+          </TabsContent>
+        )}
       </Tabs>
     </div>
   )
 }
 
-/** Lista cronológica (mais recente primeiro) de conversas + descobertas. */
+/** Lista cronológica (mais recente primeiro) de conversas + descobertas + Raio-X. */
 function ChronologicalList({
   items,
   user,
   participant,
   educatorProgramIds,
+  onOpenRaioX,
 }: {
   items: DiaryTimelineItem[]
   user: any
   participant: any
   educatorProgramIds: string[]
+  onOpenRaioX?: () => void
 }) {
   return (
     <>
@@ -497,6 +542,7 @@ function ChronologicalList({
               user={user}
               participant={participant}
               educatorProgramIds={educatorProgramIds}
+              onOpenRaioX={onOpenRaioX}
             />
           ))}
         </div>
@@ -505,20 +551,25 @@ function ChronologicalList({
   )
 }
 
-/** Entrada única da linha do tempo: card de conversa ou card de descoberta. */
+/** Entrada única da linha do tempo: card de conversa, descoberta ou marco do Raio-X. */
 function DiaryTimelineEntry({
   item,
   user,
   participant,
   educatorProgramIds,
+  onOpenRaioX,
 }: {
   item: DiaryTimelineItem
   user: any
   participant: any
   educatorProgramIds: string[]
+  onOpenRaioX?: () => void
 }) {
   if (item.type === 'discovery') {
     return <DiscoveryTimelineCard discovery={item} />
+  }
+  if (item.type === 'raiox') {
+    return <RaioXTimelineCard date={item.date} onOpen={onOpenRaioX} />
   }
 
   const conv = item.record
@@ -745,6 +796,52 @@ function DiaryTimelineEntry({
             <p className="whitespace-pre-wrap">{conv.continuidade}</p>
           </div>
         )}
+      </CardContent>
+    </Card>
+  )
+}
+
+/**
+ * Marco do Raio-X concluído na linha do tempo do Diário [Cliente] —
+ * mesmo padrão dos cards de descobertas, com link para o detalhe (aba Raio-X).
+ */
+function RaioXTimelineCard({ date, onOpen }: { date: string | null; onOpen?: () => void }) {
+  const dateFormatted = date ? format(new Date(date), 'dd/MM/yyyy') : 'Data não definida'
+
+  return (
+    <Card className="overflow-hidden border-metanoia-green-200 shadow-sm hover:shadow transition-all">
+      {/* Header: Data do marco + Badge Raio-X */}
+      <CardHeader className="bg-metanoia-green-50/70 border-b border-metanoia-green-100 py-3.5 px-6">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+          <div className="flex items-center gap-3 flex-wrap">
+            <div className="flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-metanoia-green-600" />
+              <span className="font-serif font-bold text-lg text-stone-900">{dateFormatted}</span>
+            </div>
+            <Badge
+              variant="secondary"
+              className="text-xs bg-metanoia-green-100 text-metanoia-green-800 border border-metanoia-green-200 flex items-center gap-1 font-semibold"
+            >
+              <Compass className="w-3 h-3 text-metanoia-green-600" />
+              Raio-X
+            </Badge>
+          </div>
+        </div>
+      </CardHeader>
+
+      <CardContent className="p-6 space-y-3">
+        <div className="p-4 bg-metanoia-green-50/50 rounded-lg text-stone-800 border-l-4 border-metanoia-green-400">
+          <span className="text-xs font-bold uppercase tracking-wider text-metanoia-green-800 block mb-1">
+            Raio-X concluído
+          </span>
+          <p className="text-sm sm:text-base leading-relaxed">
+            O cliente concluiu o Raio-X: a síntese "Meu Ponto de Partida" foi validada e os
+            registros datados (Ponto A e Ponto B) foram criados nesta data.
+          </p>
+        </div>
+        <Button variant="outline" size="sm" className="h-8 text-xs" onClick={onOpen}>
+          <Compass className="w-3.5 h-3.5 mr-1" /> Ver Raio-X completo
+        </Button>
       </CardContent>
     </Card>
   )
