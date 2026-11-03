@@ -8,7 +8,7 @@ import pb from '@/lib/pocketbase/client'
  * A página pública NUNCA fala com o banco: tudo via /backend/v1/dono-quiz*.
  */
 
-export const DONO_QUIZ_VERSION = 'v1'
+export const DONO_QUIZ_VERSION = 'v2'
 
 export interface DonoQuizItem {
   n: number
@@ -17,66 +17,66 @@ export interface DonoQuizItem {
   invertida: boolean
 }
 
-// Ordem e conteúdo VERBATIM do instrumento. Invertida: pontuação 7 − valor.
+// Ordem e conteúdo VERBATIM do instrumento v2 (decisão do usuário: todas as
+// afirmativas DIRETAS — concordar = mais donodependência). O campo `invertida`
+// permanece na interface para leitura de participações legadas da v1.
+// A tabela completa da v1 (com polaridades) vive no hook backend dono_quiz.js.
 export const DONO_QUIZ_ITEMS: DonoQuizItem[] = [
   {
     n: 1,
-    afirmativa:
-      'Tenho grande interesse pelas informações dos clientes para proporcionar a eles a melhor entrega.',
+    afirmativa: 'Decido de bate-pronto tão logo surjam os problemas.',
     dimensao: 'desatencao',
-    invertida: true,
+    invertida: false,
   },
   {
     n: 2,
-    afirmativa:
-      'Envolvo as pessoas na construção das metas, fazendo com que todos se comprometam com elas.',
+    afirmativa: 'Para obter resultados, os fins justificam os meios.',
     dimensao: 'desalinhamento',
-    invertida: true,
+    invertida: false,
   },
   {
     n: 3,
-    afirmativa: 'Perco a motivação quando os resultados ficam abaixo das previsões.',
+    afirmativa: 'Tenho sempre muito mais a fazer do que tempo disponível.',
     dimensao: 'desesperanca',
     invertida: false,
   },
   {
     n: 4,
-    afirmativa: 'Evito alongar as discussões, pois as pessoas têm muito a fazer.',
+    afirmativa:
+      'Faço o que precisa ser feito, sem me preocupar com possíveis incômodos que isso possa gerar.',
     dimensao: 'desatencao',
     invertida: false,
   },
   {
     n: 5,
-    afirmativa:
-      'Compartilho apenas as informações que julgo pertinentes para manter a equipe desafiada.',
+    afirmativa: 'Nem todas as queixas e reclamações eu costumo levar em consideração.',
     dimensao: 'desalinhamento',
     invertida: false,
   },
   {
     n: 6,
-    afirmativa: 'Eu me sinto impotente diante de um mercado altamente competitivo e predatório.',
+    afirmativa: 'Perco a motivação quando os resultados ficam abaixo das previsões.',
     dimensao: 'desesperanca',
     invertida: false,
   },
   {
     n: 7,
-    afirmativa: 'Nem todas as queixas e reclamações eu costumo levar em consideração.',
+    afirmativa: 'Mantenho atenção ao cliente até que o negócio seja fechado.',
     dimensao: 'desatencao',
     invertida: false,
   },
   {
     n: 8,
     afirmativa:
-      'Minha equipe consegue tomar decisões importantes sem depender da minha aprovação a todo momento.',
+      'Faço uso de canais informais de comunicação para saber o que realmente se passa na empresa.',
     dimensao: 'desalinhamento',
-    invertida: true,
+    invertida: false,
   },
   {
     n: 9,
-    afirmativa:
-      'Mesmo diante de dificuldades, confio na capacidade da minha equipe de encontrar soluções sem a minha intervenção.',
+    afirmativa: 'Eu me sinto impotente diante de um mercado altamente competitivo e predatório.',
     dimensao: 'desesperanca',
-    invertida: true,
+    invertida: false,
   },
 ]
 
@@ -247,14 +247,15 @@ export function startDonoQuizSession(
   }) as Promise<DonoQuizStartResult>
 }
 
-/** Envia as 9 respostas; o BACKEND calcula e devolve a pontuação (fonte autoritativa). */
+/** Envia as 9 respostas + a versão do instrumento; o BACKEND calcula e devolve a pontuação (fonte autoritativa). */
 export function finishDonoQuiz(
   sessionToken: string,
   respostas: number[],
+  quizVersion: string = DONO_QUIZ_VERSION,
 ): Promise<DonoQuizFinishResult> {
   return pb.send('/backend/v1/dono-quiz/finish', {
     method: 'POST',
-    body: JSON.stringify({ session_token: sessionToken, respostas }),
+    body: JSON.stringify({ session_token: sessionToken, respostas, quiz_version: quizVersion }),
     headers: { 'Content-Type': 'application/json' },
   }) as Promise<DonoQuizFinishResult>
 }

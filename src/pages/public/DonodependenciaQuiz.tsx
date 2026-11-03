@@ -154,17 +154,12 @@ export default function DonodependenciaQuiz() {
               Donodependência
             </h1>
             <p className="text-lg text-stone-700 mt-2 font-medium">
-              Seu negócio depende demais de você?
+              Seu negócio depende quanto de você?
             </p>
             <div className="mt-5 space-y-4 text-[15px] leading-relaxed text-stone-600">
               <p>
-                Você pode estar alcançando resultados e, ainda assim, cultivando comportamentos que
-                fazem sua empresa depender cada vez mais das suas decisões, da sua presença e da sua
-                energia.
-              </p>
-              <p>
                 Até que ponto você está desenvolvendo um negócio capaz de prosperar sem depender de
-                você para tudo? Descubra o que pode estar alimentando a Donodependência.
+                você para tudo? Descubra agora seu Índice de Donodependência.
               </p>
             </div>
 

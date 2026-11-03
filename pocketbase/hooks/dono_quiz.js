@@ -17,11 +17,21 @@
  * Instrumento fechado (9 afirmativas): direta = valor (1–6); invertida = 7 − valor.
  * Soma por dimensão (3 itens): 3–18. Destaque = maior pontuação; empate = todas as empatadas.
  *
+ * VERSIONAMENTO DO INSTRUMENTO (decisão do usuário):
+ *   v1 — 9 afirmativas originais, com itens INVERTIDOS (1, 2, 8 e 9).
+ *   v2 — 9 afirmativas novas, TODAS DIRETAS (concordar = mais donodependência).
+ * Cada participação preserva o quiz_version da época; o /finish pontua conforme
+ * a versão informada pelo cliente (padrão v1 para sessões antigas sem versão).
+ * Participações antigas NÃO são reescritas — o histórico permanece intacto.
+ *
  * NOTA JSVM: cada callback roda em pool próprio — helpers são declarados DENTRO de cada rota.
  */
 
 routerAdd('POST', '/backend/v1/dono-quiz/start', function (e) {
-  var QUIZ_VERSION = 'v1'
+  // Versão do instrumento corrente — grava na criação para que até as
+  // participações abandonadas preservem a versão da época. O /finish regrava
+  // com a versão efetivamente usada na conclusão.
+  var QUIZ_VERSION = 'v2'
 
   function isUtmParam(v, maxLen) {
     return typeof v === 'string' && v.length <= maxLen
@@ -78,12 +88,12 @@ routerAdd('POST', '/backend/v1/dono-quiz/start', function (e) {
 })
 
 routerAdd('POST', '/backend/v1/dono-quiz/finish', function (e) {
-  // Ordem e conteúdo do instrumento (dimensão e polaridade por afirmativa).
+  // Instrumento v1 — ordem e conteúdo da época (dimensão e polaridade por afirmativa).
   // Invertida: "inv" = true.
   // 1 Desatenção INVERTIDA, 2 Desalinhamento INVERTIDA, 3 Desesperança DIRETA,
   // 4 Desatenção DIRETA, 5 Desalinhamento DIRETA, 6 Desesperança DIRETA,
   // 7 Desatenção DIRETA, 8 Desalinhamento INVERTIDA, 9 Desesperança INVERTIDA
-  var DONO_QUIZ_ITEMS = [
+  var DONO_QUIZ_ITEMS_V1 = [
     { n: 1, dimensao: 'desatencao', inv: true },
     { n: 2, dimensao: 'desalinhamento', inv: true },
     { n: 3, dimensao: 'desesperanca', inv: false },
@@ -95,9 +105,28 @@ routerAdd('POST', '/backend/v1/dono-quiz/finish', function (e) {
     { n: 9, dimensao: 'desesperanca', inv: true },
   ]
 
+  // Instrumento v2 — mesmas 3 dimensões (3 itens cada), TODAS DIRETAS.
+  // 1 Desatenção, 2 Desalinhamento, 3 Desesperança,
+  // 4 Desatenção, 5 Desalinhamento, 6 Desesperança,
+  // 7 Desatenção, 8 Desalinhamento, 9 Desesperança
+  var DONO_QUIZ_ITEMS_V2 = [
+    { n: 1, dimensao: 'desatencao', inv: false },
+    { n: 2, dimensao: 'desalinhamento', inv: false },
+    { n: 3, dimensao: 'desesperanca', inv: false },
+    { n: 4, dimensao: 'desatencao', inv: false },
+    { n: 5, dimensao: 'desalinhamento', inv: false },
+    { n: 6, dimensao: 'desesperanca', inv: false },
+    { n: 7, dimensao: 'desatencao', inv: false },
+    { n: 8, dimensao: 'desalinhamento', inv: false },
+    { n: 9, dimensao: 'desesperanca', inv: false },
+  ]
+
+  var QUIZ_VERSIONS = { v1: DONO_QUIZ_ITEMS_V1, v2: DONO_QUIZ_ITEMS_V2 }
+
   const body = e.requestInfo().body || {}
   const sessionToken = typeof body.session_token === 'string' ? body.session_token.trim() : ''
   const respostas = body.respostas
+  const quizVersion = typeof body.quiz_version === 'string' ? body.quiz_version.trim() : ''
 
   if (!sessionToken || sessionToken.length < 8 || sessionToken.length > 64) {
     return e.badRequestError('session_token inválido')
@@ -111,6 +140,13 @@ routerAdd('POST', '/backend/v1/dono-quiz/finish', function (e) {
       return e.badRequestError('Resposta inválida na afirmativa ' + (i + 1))
     }
   }
+  // Versão do instrumento: a informada pelo cliente; padrão v1 (sessões antigas
+  // que só conheciam o formato original). Desconhecida → erro, nunca pontua errado.
+  var version = QUIZ_VERSIONS[quizVersion || 'v1'] ? quizVersion || 'v1' : ''
+  if (!version) {
+    return e.badRequestError('Versão do quiz desconhecida: ' + quizVersion)
+  }
+  var DONO_QUIZ_ITEMS = QUIZ_VERSIONS[version]
 
   // Pontuação: direta = valor; invertida = 7 − valor. Soma por dimensão: 3–18.
   var scores = { desatencao: 0, desalinhamento: 0, desesperanca: 0 }
@@ -142,10 +178,11 @@ routerAdd('POST', '/backend/v1/dono-quiz/finish', function (e) {
       // Sessão sem /start (usuário pulou direto para o fim): cria o registro aqui
       const col = $app.findCollectionByNameOrId('dono_quiz_participations')
       rec = new Record(col)
-      rec.set('quiz_version', 'v1')
       rec.set('session_token', sessionToken)
     }
 
+    // Grava a versão do instrumento EFETIVAMENTE usada nesta conclusão
+    rec.set('quiz_version', version)
     rec.set('status', 'concluida')
     rec.set('respostas', JSON.stringify(answered))
     rec.set('desatencao', scores.desatencao)
