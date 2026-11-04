@@ -360,5 +360,50 @@ export function runGateDecisionTests(): TestCaseResult[] {
     })
   }
 
+  // 9. Raio-X guiado concluído (completed_guided = true) → gate NÃO bloqueia a jornada normal
+  {
+    const links = [makeLink(AP_PROGRAM_ID, 'METANOIA ALTA POTÊNCIA', 'ativo')]
+    const activeLink = findActiveAltaPotenciaLink(links)
+    const fakeSessionCompleted: AnamnesisSession = {
+      id: 'session_completed',
+      participant_id: 'part_test',
+      program_id: AP_PROGRAM_ID,
+      status: 'em_andamento',
+      completed_guided: true,
+      created: new Date().toISOString(),
+      updated: new Date().toISOString(),
+    }
+    const decisionCompleted = evaluateAltaPotenciaGate({
+      hasValidParticipant: true,
+      activeAltaPotenciaLink: activeLink,
+      pointA: null,
+      activeSession: fakeSessionCompleted,
+      messageCount: 14,
+    })
+
+    const passed =
+      decisionCompleted.showInitialExperience === false &&
+      decisionCompleted.shouldResumeConversation === false &&
+      decisionCompleted.isEligible === true
+
+    results.push({
+      id: 9,
+      description:
+        'Raio-X guiado concluído (completed_guided = true) → libera jornada sem exigir Ponto A',
+      expected: {
+        gateVisible: false,
+        resumesConversation: false,
+        reason: 'completed_guided dispensa síntese obrigatória imediata',
+      },
+      actual: {
+        gateVisible: decisionCompleted.showInitialExperience,
+        resumesConversation: decisionCompleted.shouldResumeConversation,
+        isEligible: decisionCompleted.isEligible,
+        reason: 'Acesso direto à jornada concedido',
+      },
+      passed,
+    })
+  }
+
   return results
 }

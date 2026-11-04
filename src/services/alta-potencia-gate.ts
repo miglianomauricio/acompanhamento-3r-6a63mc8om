@@ -119,7 +119,23 @@ export function evaluateAltaPotenciaGate(params: {
     }
   }
 
-  // Se não possui Ponto A vigente, o participante entra na experiência inicial Alta Potência
+  // Se o participante já completou o Raio-X guiado (completed_guided === true),
+  // a experiência inicial obrigatória foi cumprida e ele pode acessar a estrada normal
+  // mesmo antes de ter uma síntese/Ponto A validado.
+  const hasCompletedGuided = Boolean(activeSession && (activeSession as any).completed_guided)
+  if (hasCompletedGuided) {
+    return {
+      isEligible: true,
+      programId: activeAltaPotenciaLink.programId,
+      programName: activeAltaPotenciaLink.programName,
+      pointA: null,
+      activeSession,
+      showInitialExperience: false,
+      shouldResumeConversation: false,
+    }
+  }
+
+  // Se não possui Ponto A vigente e não completou o modo guiado, o participante entra na experiência inicial Alta Potência
   // Se já existe sessão e ela está aguardando validação OU possui >1 mensagem, retoma a conversa diretamente
   const shouldResumeConversation = Boolean(
     activeSession && (activeSession.status === 'aguardando_validacao' || messageCount > 1),

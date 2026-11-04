@@ -40,6 +40,8 @@ export interface AnamnesisSession {
   coverage_internal?: any
   /** Estados das 7 perguntas do Raio-X guiado (migration 188). */
   question_states?: any[]
+  /** Marca se o percurso das 7 perguntas do modo guiado foi concluído (migration 0189). */
+  completed_guided?: boolean
   synthesis_versions?: SynthesisVersion[]
   confirmed_version?: number
   validated_at?: string
@@ -326,6 +328,11 @@ export async function transcribeAudioMessage(messageId: string): Promise<{
 export async function requestConversadorSpeech(
   sessionId: string,
   messageId?: string,
+  options?: {
+    guided?: boolean
+    skip?: boolean
+    defer?: boolean
+  },
 ): Promise<{
   message_id: string
   speech: string
@@ -340,7 +347,9 @@ export async function requestConversadorSpeech(
     body: JSON.stringify({
       session_id: sessionId,
       message_id: messageId,
-      guided: true,
+      guided: options?.guided !== false, // default true
+      skip: options?.skip,
+      defer: options?.defer,
     }),
   })
 }

@@ -20,6 +20,7 @@ import {
   getVigentePointA,
 } from '@/services/anamnesis'
 import { checkAltaPotenciaEligibility, AltaPotenciaLinkInfo } from '@/services/alta-potencia-gate'
+import { raioxOpeningText } from '@/services/raiox-guided'
 import { InitialConversation } from '@/components/journey/InitialConversation'
 import { PointADialog } from '@/components/journey/PointADialog'
 
@@ -104,8 +105,9 @@ export function AltaPotenciaEntryGate({
     )
   }
 
-  // Se já possui Ponto A vigente e não está revisitando a conversa explicitamente, entra na estrada
-  if (pointA && !inConversationMode) {
+  // Se já possui Ponto A vigente ou concluiu o Raio-X guiado e não está em modo de conversa, entra na estrada
+  const hasCompletedGuided = Boolean(session && session.completed_guided)
+  if ((pointA || hasCompletedGuided) && !inConversationMode) {
     return (
       <>
         {arrivalMessage && (
@@ -115,36 +117,42 @@ export function AltaPotenciaEntryGate({
               <div>
                 <p className="font-serif font-bold text-sm sm:text-base">{arrivalMessage}</p>
                 <p className="text-xs text-stone-300">
-                  Seu Ponto A está registrado e visível como o marco inicial na sua estrada.
+                  {pointA
+                    ? 'Seu Ponto A está registrado e visível como o marco inicial na sua estrada.'
+                    : 'Suas respostas do Raio-X foram registradas com sucesso.'}
                 </p>
               </div>
             </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setShowPointAOnArrival(true)}
-              className="bg-white/10 text-white border-white/20 hover:bg-white/20 text-xs shrink-0"
-            >
-              Ver Ponto A
-            </Button>
+            {pointA && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowPointAOnArrival(true)}
+                className="bg-white/10 text-white border-white/20 hover:bg-white/20 text-xs shrink-0"
+              >
+                Ver Ponto A
+              </Button>
+            )}
           </div>
         )}
 
         {children}
 
         {/* Modal do Ponto A recém-criado */}
-        <PointADialog
-          pointA={pointA}
-          open={showPointAOnArrival}
-          onOpenChange={setShowPointAOnArrival}
-          onRevisitConversation={async () => {
-            if (session) {
-              const msgs = await getAnamnesisMessages(session.id)
-              setMessages(msgs)
-              setInConversationMode(true)
-            }
-          }}
-        />
+        {pointA && (
+          <PointADialog
+            pointA={pointA}
+            open={showPointAOnArrival}
+            onOpenChange={setShowPointAOnArrival}
+            onRevisitConversation={async () => {
+              if (session) {
+                const msgs = await getAnamnesisMessages(session.id)
+                setMessages(msgs)
+                setInConversationMode(true)
+              }
+            }}
+          />
+        )}
       </>
     )
   }
@@ -170,15 +178,22 @@ export function AltaPotenciaEntryGate({
     }
   }
 
-  // Conclusão com sucesso da conversa e nascimento do Ponto A
+  // Conclusão com sucesso da conversa (modo guiado concluído ou síntese validada)
   const handleConversationCompleted = async () => {
     setInConversationMode(false)
     if (effectiveProgramId) {
       const vigente = await getVigentePointA(participant.id, effectiveProgramId)
       setPointA(vigente)
+      if (session) {
+        setSession({ ...session, completed_guided: true })
+      }
+      if (vigente) {
+        setArrivalMessage('Este é o seu Ponto A. O lugar de onde você começa esta jornada hoje.')
+        setShowPointAOnArrival(true)
+      } else {
+        setArrivalMessage('Obrigado por compartilhar! Suas respostas do Raio-X foram registradas.')
+      }
     }
-    setArrivalMessage('Este é o seu Ponto A. O lugar de onde você começa esta jornada hoje.')
-    setShowPointAOnArrival(true)
   }
 
   // Se estiver em modo de conversa, renderiza o Conversador
@@ -194,7 +209,10 @@ export function AltaPotenciaEntryGate({
     )
   }
 
-  // TELA DE ENTRADA (Texto Verbatim obrigatório antes da conversa)
+  // TELA DE ENTRADA (Abertura Verbatim do documento metodológico "Ajuste da Experiência Inicial — Raio-X do Negócio")
+  const firstName = participant.name?.split(' ')[0] || 'participante'
+  const openingVerbatim = raioxOpeningText(firstName)
+
   return (
     <div className="max-w-3xl mx-auto py-8 sm:py-12 px-4 sm:px-6">
       <Card className="border-stone-200/90 shadow-lg rounded-3xl overflow-hidden bg-gradient-to-b from-white via-white to-stone-50/50">
@@ -211,32 +229,40 @@ export function AltaPotenciaEntryGate({
             </div>
 
             <h1 className="text-3xl sm:text-4xl font-serif font-bold text-white tracking-tight leading-tight">
-              Toda jornada começa de algum lugar. Vamos conhecer o seu.
+              Raio-X do Negócio
             </h1>
 
             <p className="text-stone-300 text-sm sm:text-base leading-relaxed">
-              Antes de seguirmos pelo Alta Potência, queremos conhecer um pouco melhor você, seu
-              negócio e o momento que estão vivendo.
+              Primeira conversa da sua jornada no metanoia Alta Potência.
             </p>
           </div>
         </div>
 
         <CardContent className="p-8 sm:p-12 space-y-8">
-          {/* Texto de Entrada Verbatim */}
-          <div className="space-y-4 text-stone-700 text-sm sm:text-base leading-relaxed">
-            <p className="font-serif text-lg sm:text-xl text-stone-900 font-medium">
-              Não é um questionário e não existem respostas certas. Esta será uma conversa.
+          {/* Texto de Abertura Verbatim do Documento */}
+          <div className="p-6 rounded-2xl bg-stone-50 border border-stone-200/80 text-stone-800 text-sm sm:text-base leading-relaxed space-y-4 font-sans">
+            <p className="font-serif text-lg sm:text-xl text-stone-950 font-medium">
+              Olá, {firstName}! Que bom ter você conosco no metanoia Alta Potência!
             </p>
             <p>
-              Conte do seu jeito. Você pode escrever, falar ou anexar algo que nos ajude a
-              compreender melhor o que está contando.
+              Antes de começarmos nossa jornada, queremos conhecer um pouco mais sobre você, seu
+              negócio e aquilo que deseja construir.
             </p>
+            <p>
+              Preparamos algumas perguntas para essa primeira conversa. Você pode responder
+              escrevendo, ditando ou enviando áudios, como preferir.
+            </p>
+            <p className="text-stone-700">
+              Não existem respostas certas ou erradas. E, se alguma pergunta não fizer sentido
+              agora, você pode deixá-la para depois.
+            </p>
+            <p className="font-medium text-stone-900 pt-1">Vamos começar?</p>
           </div>
 
           {/* 3 Modos de Expressão (Livre fala) */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-2">
-            <div className="p-4 rounded-2xl bg-stone-50 border border-stone-200/80 space-y-1.5">
-              <div className="w-8 h-8 rounded-xl bg-white border border-stone-200 flex items-center justify-center text-stone-700 shadow-2xs">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-1">
+            <div className="p-4 rounded-2xl bg-white border border-stone-200/80 space-y-1.5 shadow-2xs">
+              <div className="w-8 h-8 rounded-xl bg-stone-100 border border-stone-200 flex items-center justify-center text-stone-700">
                 <MessageSquare className="w-4 h-4" />
               </div>
               <span className="font-semibold text-xs text-stone-900 block">
@@ -247,8 +273,8 @@ export function AltaPotenciaEntryGate({
               </p>
             </div>
 
-            <div className="p-4 rounded-2xl bg-stone-50 border border-stone-200/80 space-y-1.5">
-              <div className="w-8 h-8 rounded-xl bg-white border border-stone-200 flex items-center justify-center text-stone-700 shadow-2xs">
+            <div className="p-4 rounded-2xl bg-white border border-stone-200/80 space-y-1.5 shadow-2xs">
+              <div className="w-8 h-8 rounded-xl bg-stone-100 border border-stone-200 flex items-center justify-center text-stone-700">
                 <Volume2 className="w-4 h-4" />
               </div>
               <span className="font-semibold text-xs text-stone-900 block">Fale com calma</span>
@@ -257,8 +283,8 @@ export function AltaPotenciaEntryGate({
               </p>
             </div>
 
-            <div className="p-4 rounded-2xl bg-stone-50 border border-stone-200/80 space-y-1.5">
-              <div className="w-8 h-8 rounded-xl bg-white border border-stone-200 flex items-center justify-center text-stone-700 shadow-2xs">
+            <div className="p-4 rounded-2xl bg-white border border-stone-200/80 space-y-1.5 shadow-2xs">
+              <div className="w-8 h-8 rounded-xl bg-stone-100 border border-stone-200 flex items-center justify-center text-stone-700">
                 <FileText className="w-4 h-4" />
               </div>
               <span className="font-semibold text-xs text-stone-900 block">Anexe o que ajudar</span>
@@ -268,11 +294,11 @@ export function AltaPotenciaEntryGate({
             </div>
           </div>
 
-          {/* CTA "Começar minha jornada" */}
+          {/* CTA "Vamos conversar" Verbatim */}
           <div className="pt-4 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-stone-100">
             <div className="flex items-center gap-2 text-xs text-stone-500">
               <ShieldCheck className="w-4 h-4 text-emerald-600" />
-              <span>Suas respostas são confidenciais e fundamentam seu Ponto A</span>
+              <span>Suas respostas são confidenciais e ficam guardadas no seu histórico</span>
             </div>
 
             <Button
@@ -288,7 +314,7 @@ export function AltaPotenciaEntryGate({
                 </>
               ) : (
                 <>
-                  <span>Começar minha jornada</span>
+                  <span>Vamos conversar</span>
                   <ArrowRight className="w-4 h-4" />
                 </>
               )}

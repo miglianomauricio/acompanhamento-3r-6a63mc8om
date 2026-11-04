@@ -43,7 +43,19 @@ import {
   validateSynthesisAndCreatePointA,
   updateMessageCorrection,
   saveAudioConsent,
+  completeAnamnesisSession,
 } from '@/services/anamnesis'
+import {
+  RaioXQuestionState,
+  RAIOX_QUESTIONS,
+  RAIOX_SKIP_BUTTON_LABEL,
+  RAIOX_CLOSING_TEXT,
+  initRaioXStates,
+  raioxProgress,
+  raioxAllTraversed,
+  ensureRaioXStates,
+  persistRaioXStates,
+} from '@/services/raiox-guided'
 import { format } from 'date-fns'
 
 interface InitialConversationProps {
@@ -106,6 +118,32 @@ export function InitialConversation({
   const [adjustmentText, setAdjustmentText] = useState('')
   const [isValidating, setIsValidating] = useState(false)
 
+  // Modo Guiado do Raio-X
+  // É guiado se a sessão possui question_states, completed_guided ou se é uma sessão nova em andamento
+  const [isGuidedMode, setIsGuidedMode] = useState<boolean>(() => {
+    const qs = (initialSession as any)?.question_states
+    if (Array.isArray(qs) && qs.length > 0) return true
+    if (initialSession.completed_guided) return true
+    // Sessões antigas que já possuem síntese ou status aguardando_validacao/validada sem question_states seguem modo livre
+    if (initialSession.status === 'aguardando_validacao' || initialSession.status === 'validada') {
+      return false
+    }
+    // Nova sessão ou sessão padrão do Alta Potência -> modo guiado ativo
+    return true
+  })
+
+  const [guidedStates, setGuidedStates] = useState<RaioXQuestionState[]>(() => {
+    const qs = (initialSession as any)?.question_states
+    if (Array.isArray(qs) && qs.length === RAIOX_QUESTIONS.length) {
+      return qs
+    }
+    return initRaioXStates()
+  })
+  const [guidedCompleted, setGuidedCompleted] = useState<boolean>(
+    Boolean(initialSession.completed_guided || raioxAllTraversed(guidedStates)),
+  )
+  const [isFinishingGuided, setIsFinishingGuided] = useState(false)
+
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
   const scrollToBottom = () => {
@@ -115,6 +153,62 @@ export function InitialConversation({
   useEffect(() => {
     scrollToBottom()
   }, [messages, isAiThinking])
+
+  // Inicialização e Retomada do Modo Guiado
+  useEffect(() => {
+    if (!isGuidedMode) return
+
+    let cancelled = false
+    const initGuided = async () => {
+      try {
+        const states = await ensureRaioXStates(session)
+        if (cancelled) return
+        setGuidedStates(states)
+        const allDone = raioxAllTraversed(states) || Boolean(session.completed_guided)
+        setGuidedCompleted(allDone)
+
+        // Se ainda não há mensagens da inteligência, dispara o primeiro speech da IA para enviar Q1
+        const hasAiMessage = messages.some((m) => m.author === 'inteligencia')
+        if (!hasAiMessage && !allDone) {
+          setIsAiThinking(true)
+          try {
+            const aiReply = await requestConversadorSpeech(session.id, undefined, { guided: true })
+            if (cancelled) return
+            const aiMsg: AnamnesisMessage = {
+              id: aiReply.message_id,
+              session_id: session.id,
+              participant_id: session.participant_id,
+              author: 'inteligencia',
+              text: aiReply.speech,
+              origin: 'sistema',
+              transcription_status: 'nao_aplica',
+              created: aiReply.created,
+              updated: aiReply.created,
+            }
+            setMessages((prev) => [...prev, aiMsg])
+            if (Array.isArray(aiReply.question_states)) {
+              setGuidedStates(aiReply.question_states)
+              persistRaioXStates(session, aiReply.question_states)
+            }
+            if (aiReply.all_traversed) {
+              setGuidedCompleted(true)
+            }
+          } catch (err) {
+            console.error('[initGuided speech error]', err)
+          } finally {
+            if (!cancelled) setIsAiThinking(false)
+          }
+        }
+      } catch (err) {
+        console.error('[initGuided error]', err)
+      }
+    }
+
+    initGuided()
+    return () => {
+      cancelled = true
+    }
+  }, [session.id, isGuidedMode])
 
   // Setup Web Speech API para Ditado
   useEffect(() => {
@@ -334,7 +428,11 @@ export function InitialConversation({
 
       // 3. Chamar Conversador
       setIsAiThinking(true)
-      const aiReply = await requestConversadorSpeech(session.id, newMsg.id)
+      const aiReply = await requestConversadorSpeech(
+        session.id,
+        newMsg.id,
+        isGuidedMode ? { guided: true } : undefined,
+      )
 
       const aiMsg: AnamnesisMessage = {
         id: aiReply.message_id,
@@ -350,8 +448,17 @@ export function InitialConversation({
       setMessages((prev) => [...prev, aiMsg])
       setIsAiThinking(false)
 
-      // Se a inteligência indicou prontidão para síntese
-      if (aiReply.is_ready_for_synthesis) {
+      // Atualiza estados no modo guiado
+      if (isGuidedMode) {
+        if (Array.isArray(aiReply.question_states)) {
+          setGuidedStates(aiReply.question_states)
+          persistRaioXStates(session, aiReply.question_states)
+        }
+        if (aiReply.all_traversed) {
+          setGuidedCompleted(true)
+        }
+      } else if (aiReply.is_ready_for_synthesis) {
+        // Modo livre legado: se a inteligência indicou prontidão para síntese
         handleTriggerSynthesis()
       }
     } catch (err: any) {
@@ -379,7 +486,78 @@ export function InitialConversation({
     }
   }
 
-  // Disparo manual ou sugerido da Síntese
+  // Ação explícita do botão "Prefiro responder depois" (Modo Guiado)
+  const handleSkipQuestion = async () => {
+    if (isSending || isAiThinking) return
+    setIsSending(true)
+
+    try {
+      // 1. Salva mensagem do participante com o texto "Prefiro responder depois."
+      const skipText = 'Prefiro responder depois.'
+      const newMsg = await sendParticipantMessage({
+        sessionId: session.id,
+        participantId: session.participant_id,
+        text: skipText,
+        origin: 'digitado',
+      })
+
+      setMessages((prev) => [...prev, newMsg])
+      setTextInput('')
+      setAudioBlob(null)
+      setSelectedFiles([])
+
+      // 2. Chama Conversador com skip: true (o hook já reconhece a frase ou o flag)
+      setIsAiThinking(true)
+      const aiReply = await requestConversadorSpeech(session.id, newMsg.id, {
+        guided: true,
+        skip: true,
+      })
+
+      const aiMsg: AnamnesisMessage = {
+        id: aiReply.message_id,
+        session_id: session.id,
+        participant_id: session.participant_id,
+        author: 'inteligencia',
+        text: aiReply.speech,
+        origin: 'sistema',
+        transcription_status: 'nao_aplica',
+        created: aiReply.created,
+        updated: aiReply.created,
+      }
+      setMessages((prev) => [...prev, aiMsg])
+
+      if (Array.isArray(aiReply.question_states)) {
+        setGuidedStates(aiReply.question_states)
+        persistRaioXStates(session, aiReply.question_states)
+      }
+      if (aiReply.all_traversed) {
+        setGuidedCompleted(true)
+      }
+    } catch (err: any) {
+      console.error('[handleSkipQuestion error]', err)
+      alert('Não foi possível registrar o adiamento: ' + (err.message || 'Tente novamente.'))
+    } finally {
+      setIsSending(false)
+      setIsAiThinking(false)
+    }
+  }
+
+  // Conclusão do modo guiado (Botão "Acessar minha jornada" no encerramento)
+  const handleFinishGuidedJourney = async () => {
+    setIsFinishingGuided(true)
+    try {
+      await completeAnamnesisSession(session.id)
+      onCompleted(null)
+    } catch (err: any) {
+      console.error('[handleFinishGuidedJourney error]', err)
+      // Fallback: se falhar a chamada, libera a jornada localmente
+      onCompleted(null)
+    } finally {
+      setIsFinishingGuided(false)
+    }
+  }
+
+  // Disparo manual ou sugerido da Síntese (Modo Livre)
   const handleTriggerSynthesis = async (notes?: string) => {
     setIsSynthesizing(true)
     try {
@@ -418,21 +596,34 @@ export function InitialConversation({
       {/* Top Header da Conversa */}
       <div className="px-6 py-4 bg-stone-900 text-white flex items-center justify-between border-b border-stone-800">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-metanoia-orange-500 flex items-center justify-center text-white font-serif font-bold">
+          <div className="w-10 h-10 rounded-full bg-metanoia-orange-500 flex items-center justify-center text-white font-serif font-bold shrink-0">
             AP
           </div>
           <div>
-            <h2 className="font-serif font-bold text-lg leading-tight">
-              Conversa Inicial • Alta Potência
+            <h2 className="font-serif font-bold text-base sm:text-lg leading-tight">
+              {isGuidedMode ? 'Raio-X do Negócio' : 'Conversa Inicial • Alta Potência'}
             </h2>
             <p className="text-xs text-stone-300">
-              Conhecendo você, seu negócio e o momento que estão vivendo
+              {isGuidedMode
+                ? 'Conhecendo você, seu negócio e aquilo que deseja construir'
+                : 'Conhecendo você, seu negócio e o momento que estão vivendo'}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
-          {messages.length >= 4 && (
+        <div className="flex items-center gap-3">
+          {/* Progresso Discreto no Modo Guiado: quantas perguntas foram percorridas das 7 */}
+          {isGuidedMode && (
+            <div className="flex items-center gap-2 bg-stone-800/80 px-3 py-1.5 rounded-full border border-stone-700/60 text-xs">
+              <span className="text-stone-400 font-medium">Progresso:</span>
+              <span className="font-semibold text-metanoia-orange-300">
+                {raioxProgress(guidedStates)} de {RAIOX_QUESTIONS.length}
+              </span>
+            </div>
+          )}
+
+          {/* Botão Ver Síntese apenas no modo livre legado */}
+          {!isGuidedMode && messages.length >= 4 && (
             <Button
               variant="outline"
               size="sm"
@@ -680,95 +871,142 @@ export function InitialConversation({
           </div>
         )}
 
-        <div className="flex items-end gap-2">
-          {/* Botão de Anexo */}
-          <input
-            type="file"
-            ref={fileInputRef}
-            onChange={handleFileChange}
-            multiple
-            className="hidden"
-            accept="image/*,.pdf,.doc,.docx"
-          />
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            onClick={() => fileInputRef.current?.click()}
-            title="Anexar arquivo, foto ou organograma"
-            className="shrink-0 h-11 w-11 rounded-xl text-stone-500 hover:text-stone-900 border-stone-200"
-          >
-            <Paperclip className="w-5 h-5" />
-          </Button>
+        {/* Bloco de Ação / Opção "Prefiro responder depois" no Modo Guiado */}
+        {isGuidedMode && !guidedCompleted && (
+          <div className="flex items-center justify-between gap-2 px-1 pt-0.5">
+            <span className="text-[11px] text-stone-400">
+              Se esta pergunta não fizer sentido agora, você pode deixá-la para depois.
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={handleSkipQuestion}
+              disabled={isSending || isAiThinking}
+              className="text-xs text-stone-600 hover:text-stone-900 hover:bg-stone-100 font-medium h-7 px-2.5 rounded-lg border border-dashed border-stone-300"
+            >
+              {RAIOX_SKIP_BUTTON_LABEL}
+            </Button>
+          </div>
+        )}
 
-          {/* Botão de Ditado (Web Speech) */}
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            onClick={handleToggleDictation}
-            title={isDictating ? 'Parar ditado' : 'Ditar texto por voz'}
-            className={`shrink-0 h-11 w-11 rounded-xl border-stone-200 ${
-              isDictating
-                ? 'bg-red-50 text-red-600 border-red-300 animate-pulse'
-                : 'text-stone-500 hover:text-stone-900'
-            }`}
-          >
-            <Mic className="w-5 h-5" />
-          </Button>
-
-          {/* Botão de Gravação de Áudio Preservado */}
-          {!isRecording && (
+        {/* Card de Conclusão se guiado e completado */}
+        {isGuidedMode && guidedCompleted ? (
+          <div className="p-4 sm:p-5 bg-stone-900 text-white rounded-2xl border border-stone-800 space-y-4">
+            <div className="space-y-2">
+              <p className="text-sm sm:text-base leading-relaxed text-stone-200 whitespace-pre-wrap font-serif">
+                {RAIOX_CLOSING_TEXT}
+              </p>
+            </div>
+            <div className="flex justify-end pt-1">
+              <Button
+                type="button"
+                onClick={handleFinishGuidedJourney}
+                disabled={isFinishingGuided}
+                className="bg-metanoia-orange-500 hover:bg-metanoia-orange-600 text-white font-medium text-xs sm:text-sm px-6 py-2.5 rounded-xl shadow-xs shrink-0 w-full sm:w-auto"
+              >
+                {isFinishingGuided ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    Acessando jornada...
+                  </>
+                ) : (
+                  'Acessar minha jornada'
+                )}
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-end gap-2">
+            {/* Botão de Anexo */}
+            <input
+              type="file"
+              ref={fileInputRef}
+              onChange={handleFileChange}
+              multiple
+              className="hidden"
+              accept="image/*,.pdf,.doc,.docx"
+            />
             <Button
               type="button"
               variant="outline"
               size="icon"
-              onClick={startRecording}
-              title="Gravar áudio com transcrição"
+              onClick={() => fileInputRef.current?.click()}
+              title="Anexar arquivo, foto ou organograma"
               className="shrink-0 h-11 w-11 rounded-xl text-stone-500 hover:text-stone-900 border-stone-200"
             >
-              <Volume2 className="w-5 h-5" />
+              <Paperclip className="w-5 h-5" />
             </Button>
-          )}
 
-          {/* Campo Único de Resposta */}
-          <div className="flex-1">
-            <Textarea
-              value={textInput}
-              onChange={(e) => setTextInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault()
-                  handleSendMessage()
-                }
-              }}
-              placeholder="Escreva ou fale do seu jeito..."
-              rows={2}
-              className="w-full resize-none text-sm border-stone-200 focus-visible:ring-metanoia-orange-500 rounded-xl"
-            />
-          </div>
+            {/* Botão de Ditado (Web Speech) */}
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={handleToggleDictation}
+              title={isDictating ? 'Parar ditado' : 'Ditar texto por voz'}
+              className={`shrink-0 h-11 w-11 rounded-xl border-stone-200 ${
+                isDictating
+                  ? 'bg-red-50 text-red-600 border-red-300 animate-pulse'
+                  : 'text-stone-500 hover:text-stone-900'
+              }`}
+            >
+              <Mic className="w-5 h-5" />
+            </Button>
 
-          {/* Botão Enviar */}
-          <Button
-            type="button"
-            onClick={handleSendMessage}
-            disabled={
-              isSending ||
-              isAiThinking ||
-              (!textInput.trim() && !audioBlob && selectedFiles.length === 0)
-            }
-            className="h-11 px-5 rounded-xl bg-metanoia-orange-500 hover:bg-metanoia-orange-600 text-white shrink-0 font-medium text-xs sm:text-sm"
-          >
-            {isSending ? (
-              <Loader2 className="w-5 h-5 animate-spin" />
-            ) : (
-              <>
-                <span className="hidden sm:inline mr-1.5">Enviar</span>
-                <Send className="w-4 h-4" />
-              </>
+            {/* Botão de Gravação de Áudio Preservado */}
+            {!isRecording && (
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={startRecording}
+                title="Gravar áudio com transcrição"
+                className="shrink-0 h-11 w-11 rounded-xl text-stone-500 hover:text-stone-900 border-stone-200"
+              >
+                <Volume2 className="w-5 h-5" />
+              </Button>
             )}
-          </Button>
-        </div>
+
+            {/* Campo Único de Resposta */}
+            <div className="flex-1">
+              <Textarea
+                value={textInput}
+                onChange={(e) => setTextInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault()
+                    handleSendMessage()
+                  }
+                }}
+                placeholder="Escreva ou fale do seu jeito..."
+                rows={2}
+                className="w-full resize-none text-sm border-stone-200 focus-visible:ring-metanoia-orange-500 rounded-xl"
+              />
+            </div>
+
+            {/* Botão Enviar */}
+            <Button
+              type="button"
+              onClick={handleSendMessage}
+              disabled={
+                isSending ||
+                isAiThinking ||
+                (!textInput.trim() && !audioBlob && selectedFiles.length === 0)
+              }
+              className="h-11 px-5 rounded-xl bg-metanoia-orange-500 hover:bg-metanoia-orange-600 text-white shrink-0 font-medium text-xs sm:text-sm"
+            >
+              {isSending ? (
+                <Loader2 className="w-5 h-5 animate-spin" />
+              ) : (
+                <>
+                  <span className="hidden sm:inline mr-1.5">Enviar</span>
+                  <Send className="w-4 h-4" />
+                </>
+              )}
+            </Button>
+          </div>
+        )}
       </div>
 
       {/* Modal de Consentimento de Gravação */}
