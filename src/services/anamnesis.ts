@@ -163,7 +163,7 @@ export async function getActiveAnamnesisSession(
 ): Promise<AnamnesisSession | null> {
   try {
     const list = await pb.collection('anamnesis_sessions').getList<AnamnesisSession>(1, 1, {
-      filter: `participant_id = "${participantId}" && program_id = "${programId}"`,
+      filter: `participant_id = "${participantId}" && program_id = "${programId}" && status != "cancelada"`,
       sort: '-created',
     })
     return list.items[0] || null
@@ -176,6 +176,25 @@ export async function getActiveAnamnesisSession(
 /**
  * Cria ou recupera uma sessão de anamnese em andamento
  */
+export async function resetAnamnesisForParticipant(
+  participantId: string,
+  programId?: string,
+): Promise<{
+  success: boolean
+  participant_id: string
+  cancelled_sessions: number
+  point_a_deactivated: number
+  point_b_deactivated: number
+}> {
+  return await pb.send('/backend/v1/anamnesis/reset', {
+    method: 'POST',
+    body: JSON.stringify({
+      participant_id: participantId,
+      program_id: programId,
+    }),
+  })
+}
+
 export async function getOrCreateAnamnesisSession(
   participantId: string,
   programId: string,
