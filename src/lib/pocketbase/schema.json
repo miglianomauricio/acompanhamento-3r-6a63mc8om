@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-04T17:53:21.057Z",
+  "generatedAt": "2026-11-04T18:18:12.323Z",
   "collections": [
     {
       "name": "users",
@@ -1348,6 +1348,12 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "question_states",
+          "type": "json",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
