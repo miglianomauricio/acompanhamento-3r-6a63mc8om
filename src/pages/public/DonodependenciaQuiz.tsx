@@ -10,10 +10,11 @@ import { Input } from '@/components/ui/input'
 import {
   DONO_QUIZ_ITEMS,
   DONO_QUIZ_OPTIONS,
-  DONO_QUIZ_DEVOLUTIVAS,
   DONO_QUIZ_RESULT_TITLE,
   DONO_QUIZ_RESULT_INTRO,
   DONO_QUIZ_RESULT_DISCLAIMER,
+  DONO_QUIZ_INDICE_LABEL,
+  getDonoQuizIndiceFaixa,
   DONO_QUIZ_CONTACT_TITLE,
   DONO_QUIZ_CONTACT_INTRO_PARAGRAPHS,
   DONO_QUIZ_CONTACT_QUESTION,
@@ -24,7 +25,6 @@ import {
   startDonoQuizSession,
   finishDonoQuiz,
   submitDonoQuizContact,
-  DonoQuizDimensao,
   DonoQuizFinishResult,
 } from '@/services/dono-quiz'
 import { ArrowLeft, CheckCircle2, ChevronRight, Loader2, ShieldCheck } from 'lucide-react'
@@ -146,7 +146,11 @@ export default function DonodependenciaQuiz() {
     }
   }
 
-  const destaqueDims: DonoQuizDimensao[] = result?.dimensoes_destaque || []
+  // A tela final mostra APENAS o Índice de Donodependência (média das 3
+  // dimensões, 0–100) + o texto da faixa correspondente — por decisão de
+  // produto, os nomes das dimensões/sabotadores NUNCA aparecem ao participante.
+  const indice = result?.indice ?? null
+  const faixaTexto = indice !== null ? getDonoQuizIndiceFaixa(indice).texto : []
 
   return (
     <div className="min-h-screen bg-stone-50 flex flex-col">
@@ -283,28 +287,23 @@ export default function DonodependenciaQuiz() {
             </h1>
             <p className="text-[15px] leading-relaxed text-stone-600">{DONO_QUIZ_RESULT_INTRO}</p>
 
-            {destaqueDims.map((dim) => {
-              const info = DONO_QUIZ_DEVOLUTIVAS[dim]
-              return (
-                <div
-                  key={dim}
-                  className="rounded-xl border border-stone-200 bg-white p-5 text-center"
-                >
-                  <p className="text-xs font-bold uppercase tracking-[0.2em] text-primary mb-2">
-                    {info.label}
-                    {result && result.normalizado[dim] !== undefined && (
-                      <span className="ml-2 text-stone-400 normal-case tracking-normal font-medium">
-                        ({result.normalizado[dim]}/100)
-                      </span>
-                    )}
-                  </p>
-                  <p className="text-[15px] leading-relaxed text-stone-700">{info.devolutiva}</p>
-                  <p className="mt-3 text-[15px] leading-relaxed font-medium text-stone-900">
-                    {info.pergunta}
-                  </p>
-                </div>
-              )
-            })}
+            {/* Único número exibido ao participante: o Índice de Donodependência */}
+            <div className="rounded-xl border border-stone-200 bg-white p-6 text-center">
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-primary mb-3">
+                {DONO_QUIZ_INDICE_LABEL}
+              </p>
+              <p className="font-serif text-6xl sm:text-7xl font-bold text-stone-900 leading-none tabular-nums">
+                {indice}
+              </p>
+              <p className="text-sm text-stone-500 mt-2">de 100</p>
+            </div>
+
+            {/* Texto EXATO da faixa do índice (aprovado pelo usuário) */}
+            <div className="space-y-4 text-[15px] leading-relaxed text-stone-700 text-center">
+              {faixaTexto.map((paragrafo) => (
+                <p key={paragrafo}>{paragrafo}</p>
+              ))}
+            </div>
 
             <p className="text-xs text-stone-500 italic flex items-start gap-2">
               <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-stone-400" />

@@ -18,6 +18,12 @@
  * donodependência). 3 dimensões, 3 itens cada. Soma por dimensão: 3–18.
  * Destaque = maior pontuação; empate = todas as empatadas.
  *
+ * DECISÃO DE PRODUTO (participante nunca vê os sabotadores): ao participante
+ * (tela final e e-mail) retorna APENAS o Índice de Donodependência — média das
+ * 3 dimensões normalizadas (0–100), faixas 0–33 / 34–66 / 67–100. As pontuações
+ * por dimensão continuam gravadas no banco e visíveis SÓ no painel /admin/leads
+ * e no export CSV. /finish grava também o campo `indice` na participação.
+ *
  * NOTA JSVM: cada callback roda em pool próprio — helpers são declarados DENTRO de cada rota.
  */
 
@@ -118,13 +124,26 @@ routerAdd('POST', '/backend/v1/dono-quiz/finish', function (e) {
     answered.push(respostas[j])
   }
 
-  // Destaque = maior pontuação; EMPATE = todas as empatadas
+  // Destaque = maior pontuação; EMPATE = todas as empatadas (só para o painel
+  // interno — o participante nunca vê os nomes das dimensões)
   var maxScore = Math.max(scores.desatencao, scores.desalinhamento, scores.desesperanca)
   var destaque = []
   var dims = ['desatencao', 'desalinhamento', 'desesperanca']
   for (var d = 0; d < dims.length; d++) {
     if (scores[dims[d]] === maxScore) destaque.push(dims[d])
   }
+
+  // Índice de Donodependência (único número mostrado ao participante):
+  // média das 3 dimensões normalizadas 0–100, arredondada.
+  var indice = Math.round(
+    (normDim(scores.desatencao) + normDim(scores.desalinhamento) + normDim(scores.desesperanca)) /
+      3,
+  )
+
+  function normDim(soma) {
+    return ((soma - 3) / 15) * 100
+  }
+  // (declaração de função içada — chamada acima é válida)
 
   try {
     var rec
@@ -146,23 +165,14 @@ routerAdd('POST', '/backend/v1/dono-quiz/finish', function (e) {
     rec.set('desalinhamento', scores.desalinhamento)
     rec.set('desesperanca', scores.desesperanca)
     rec.set('dimensoes_destaque', destaque)
+    rec.set('indice', indice)
     $app.save(rec)
 
-    // Normalização opcional 0–100: ((soma − 3) / 15) × 100 — informativa no resultado
-    var norm = {
-      desatencao: Math.round(((scores.desatencao - 3) / 15) * 100),
-      desalinhamento: Math.round(((scores.desalinhamento - 3) / 15) * 100),
-      desesperanca: Math.round(((scores.desesperanca - 3) / 15) * 100),
-    }
-
-    return e.json(200, {
-      id: rec.id,
-      desatencao: scores.desatencao,
-      desalinhamento: scores.desalinhamento,
-      desesperanca: scores.desesperanca,
-      dimensoes_destaque: destaque,
-      normalizado: norm,
-    })
+    // Decisão de produto: a resposta PÚBLICA ao participante contém APENAS o
+    // Índice de Donodependência (média das 3 dimensões normalizadas, 0–100).
+    // Pontuações por dimensão ficam gravadas no registro e expostas somente
+    // pela rota /leads (restrita à equipe) — nunca nesta rota aberta.
+    return e.json(200, { id: rec.id, indice: indice })
   } catch (err) {
     return e.json(500, {
       error: 'Falha ao registrar a conclusão: ' + (err && err.message ? err.message : String(err)),
@@ -187,102 +197,100 @@ routerAdd('POST', '/backend/v1/dono-quiz/contact', function (e) {
   }
 
   // Envio transacional da conclusão do Índice ao e-mail informado.
-  // Textos espelham DONO_QUIZ_DEVOLUTIVAS / DONO_QUIZ_RESULT_* de src/services/dono-quiz.ts
+  // Textos espelham DONO_QUIZ_INDICE_FAIXAS de src/services/dono-quiz.ts
   // (manter sincronizados). Lança erro em caso de falha — quem chama registra em log.
+  // Decisão de produto: o e-mail mostra APENAS o Índice de Donodependência e o
+  // texto da faixa — nunca nomes nem pontuações das dimensões (sabotadores).
   function enviarConclusaoPorEmail(rec, destino) {
-    var DEVOLUTIVAS = {
-      desatencao: {
-        label: 'Desatenção',
-        devolutiva:
-          'Talvez existam sinais importantes dos clientes, da equipe ou do próprio negócio que não estejam recebendo a atenção necessária.',
-        pergunta:
-          'O que você pode estar deixando de perceber enquanto está ocupado resolvendo tudo?',
+    // Faixas e textos EXATOS aprovados pelo usuário — usar VERBATIM
+    // (espelham DONO_QUIZ_INDICE_FAIXAS de src/services/dono-quiz.ts).
+    var FAIXAS = [
+      {
+        min: 0,
+        max: 33,
+        paragrafos: [
+          'Suas respostas revelam um negócio que respira com autonomia — decisões que fluem, operações que sustentam o dia a dia sem depender da presença constante do dono.',
+          'Autonomia, porém, não é estado permanente: se cultiva todos os dias. E o próximo degrau é transformá-la em alta potência.',
+          'A metanoia segue à disposição para caminhar junto nessa etapa.',
+        ],
       },
-      desalinhamento: {
-        label: 'Desalinhamento',
-        devolutiva:
-          'Talvez decisões, informações e responsabilidades estejam concentradas demais em você, dificultando a autonomia da equipe.',
-        pergunta:
-          'Quantas decisões ainda precisam passar por você para que o negócio continue funcionando?',
+      {
+        min: 34,
+        max: 66,
+        paragrafos: [
+          'Suas respostas revelam um negócio que ainda carrega dependência — e isso tem um custo que aparece no dia a dia: decisões que esperam autorização, crescimento que espera o momento.',
+          'A dependência, porém, não é destino: nasce de comportamentos — e comportamentos se transformam.',
+          'O próximo passo é o desenvolvimento da autonomia do time. Nossos educadores podem apresentar caminhos para uma liderança de alta potência.',
+        ],
       },
-      desesperanca: {
-        label: 'Desesperança',
-        devolutiva:
-          'Talvez as dificuldades estejam reduzindo sua confiança na capacidade de outras pessoas encontrarem soluções e sustentarem resultados.',
-        pergunta:
-          'O que sua equipe poderia aprender a resolver se você não precisasse intervir tão rapidamente?',
+      {
+        min: 67,
+        max: 100,
+        paragrafos: [
+          'Suas respostas revelam um negócio que depende do dono para quase tudo — e isso cobra um preço alto: liberdade, descanso e crescimento que avança apenas com a presença constante de quem lidera.',
+          'Reconhecer esse quadro já é o primeiro passo da transformação. Ninguém sai dessa condição trabalhando mais — sai mudando a forma de liderar.',
+          'Que tal aprofundar essa descoberta? Nossos educadores podem apresentar caminhos concretos para uma liderança de alta potência.',
+        ],
       },
-    }
-    var TITULO = 'O que pode estar alimentando a Donodependência?'
-    var INTRO =
-      'Suas respostas oferecem algumas pistas sobre comportamentos que podem estar influenciando a autonomia da sua equipe e o desenvolvimento do seu negócio.'
+    ]
+    var TITULO = 'Sua conclusão do Índice de Donodependência'
     var DISCLAIMER =
       'Esta é uma experiência inicial de autopercepção, não um diagnóstico conclusivo.'
-    var ORDEM = ['desatencao', 'desalinhamento', 'desesperanca']
 
     if (rec.getString('status') !== 'concluida') return 'quiz_nao_concluido'
 
-    var scores = {
-      desatencao: rec.getInt('desatencao'),
-      desalinhamento: rec.getInt('desalinhamento'),
-      desesperanca: rec.getInt('desesperanca'),
-    }
-    var destaque = rec.getStringSlice('dimensoes_destaque') || []
-    var norm = {}
-    for (var k = 0; k < ORDEM.length; k++) {
-      norm[ORDEM[k]] = Math.round(((scores[ORDEM[k]] - 3) / 15) * 100)
+    // Índice de Donodependência: média das 3 dimensões normalizadas (0–100).
+    // Gravado na própria participação; recálculo aqui serve a registros antigos
+    // (anteriores ao campo indice), para nunca falhar.
+    var indice = rec.getInt('indice')
+    if (!indice) {
+      var sDes = rec.getInt('desatencao')
+      var sAli = rec.getInt('desalinhamento')
+      var sEsp = rec.getInt('desesperanca')
+      indice = Math.round(
+        (((sDes - 3) / 15) * 100 + ((sAli - 3) / 15) * 100 + ((sEsp - 3) / 15) * 100) / 3,
+      )
     }
 
-    var linhasIndice = ''
-    var blocosDevolutiva = ''
-    var textoIndice = ''
-    var textoDevolutiva = ''
-    for (var i = 0; i < ORDEM.length; i++) {
-      var dim = ORDEM[i]
-      var info = DEVOLUTIVAS[dim]
-      linhasIndice +=
-        '<tr><td style="padding:8px 0;color:#44403c;font-size:15px;">' +
-        info.label +
-        '</td><td style="padding:8px 0;text-align:right;color:#1c1917;font-size:15px;font-weight:bold;">' +
-        norm[dim] +
-        '/100</td></tr>'
-      textoIndice += '- ' + info.label + ': ' + norm[dim] + '/100\n'
+    var faixa = FAIXAS[FAIXAS.length - 1]
+    for (var f = 0; f < FAIXAS.length; f++) {
+      if (indice >= FAIXAS[f].min && indice <= FAIXAS[f].max) {
+        faixa = FAIXAS[f]
+        break
+      }
     }
-    for (var j = 0; j < ORDEM.length; j++) {
-      var d = ORDEM[j]
-      if (destaque.indexOf(d) === -1) continue
-      var inf = DEVOLUTIVAS[d]
-      blocosDevolutiva +=
-        '<div style="border:1px solid #e7e5e4;border-radius:12px;padding:18px;margin-top:14px;">' +
-        '<p style="margin:0 0 8px;font-size:12px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;color:#7c3aed;">' +
-        inf.label +
-        ' (' +
-        norm[d] +
-        '/100)</p>' +
-        '<p style="margin:0;font-size:15px;line-height:1.6;color:#44403c;">' +
-        inf.devolutiva +
-        '</p>' +
-        '<p style="margin:12px 0 0;font-size:15px;line-height:1.6;font-weight:bold;color:#1c1917;">' +
-        inf.pergunta +
-        '</p></div>'
-      textoDevolutiva +=
-        '\n' + inf.label + ' (' + norm[d] + '/100)\n' + inf.devolutiva + '\n' + inf.pergunta + '\n'
+
+    // Único número + texto da faixa. Nenhuma dimensão, nome ou pontuação por
+    // dimensão aparece no e-mail (decisão de produto).
+    var blocosFaixa = ''
+    var textoFaixa = ''
+    for (var p = 0; p < faixa.paragrafos.length; p++) {
+      blocosFaixa +=
+        '<p style="margin:0 0 12px;font-size:15px;line-height:1.6;color:#44403c;">' +
+        faixa.paragrafos[p] +
+        '</p>'
+      textoFaixa += faixa.paragrafos[p] + '\n\n'
     }
 
     var html =
       '<!DOCTYPE html><html><body style="margin:0;padding:0;background:#fafaf9;font-family:Arial,Helvetica,sans-serif;">' +
-      '<div style="max-width:560px;margin:0 auto;padding:24px 16px;">' +
+      '<div style="max-width:560px;margin:0 auto;padding:24px 16px;text-align:center;">' +
       '<p style="margin:0 0 6px;font-size:12px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;color:#7c3aed;">Índice de Donodependência</p>' +
-      '<h1 style="margin:0 0 14px;font-size:24px;line-height:1.3;color:#1c1917;">' +
+      '<h1 style="margin:0 0 8px;font-size:24px;line-height:1.3;color:#1c1917;">' +
       TITULO +
       '</h1>' +
-      '<p style="margin:0;font-size:15px;line-height:1.6;color:#44403c;">' +
-      INTRO +
-      '</p>' +
-      '<table style="width:100%;border-collapse:collapse;margin-top:20px;border-top:1px solid #e7e5e4;border-bottom:1px solid #e7e5e4;">' +
-      linhasIndice +
-      '</table>' +
-      blocosDevolutiva +
+      '<div style="margin:24px 0 6px;">' +
+      '<span style="display:inline-block;border:2px solid #7c3aed;border-radius:14px;padding:14px 30px;background:#ffffff;">' +
+      '<span style="font-size:44px;font-weight:bold;color:#1c1917;">' +
+      indice +
+      '</span>' +
+      '<span style="font-size:16px;color:#78716c;">&nbsp;/ 100</span>' +
+      '</span>' +
+      '<p style="margin:10px 0 0;font-size:13px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#7c3aed;">Índice de Donodependência</p>' +
+      '</div>' +
+      '<div style="border:1px solid #e7e5e4;border-radius:12px;padding:18px;margin-top:14px;text-align:left;">' +
+      blocosFaixa +
+      '</div>' +
       '<p style="margin:20px 0 0;font-size:13px;font-style:italic;line-height:1.6;color:#78716c;">' +
       DISCLAIMER +
       '</p>' +
@@ -292,11 +300,10 @@ routerAdd('POST', '/backend/v1/dono-quiz/contact', function (e) {
     var texto =
       TITULO +
       '\n\n' +
-      INTRO +
-      '\n\n' +
-      'Índice por dimensão:\n' +
-      textoIndice +
-      textoDevolutiva +
+      'Índice de Donodependência: ' +
+      indice +
+      '/100\n\n' +
+      textoFaixa +
       '\n' +
       DISCLAIMER +
       '\n\nmetanoia · Jornadas de Desenvolvimento'
@@ -483,6 +490,7 @@ routerAdd('GET', '/backend/v1/dono-quiz/leads', function (e) {
           desalinhamento: r.getInt('desalinhamento'),
           desesperanca: r.getInt('desesperanca'),
           dimensoes_destaque: r.getStringSlice('dimensoes_destaque') || [],
+          indice: Math.round(r.getFloat('indice')),
           utm_source: r.getString('utm_source') || '',
           utm_medium: r.getString('utm_medium') || '',
           utm_campaign: r.getString('utm_campaign') || '',

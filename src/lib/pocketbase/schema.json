@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-04T01:20:40.083Z",
+  "generatedAt": "2026-11-04T17:25:37.811Z",
   "collections": [
     {
       "name": "users",
@@ -1921,6 +1921,12 @@
         {
           "name": "email",
           "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "indice",
+          "type": "number",
           "required": false,
           "system": false
         }

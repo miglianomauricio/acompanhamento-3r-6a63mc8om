@@ -26,6 +26,8 @@ import {
   getDonoQuizLeads,
   updateDonoQuizLeadStatus,
 } from '@/services/dono-quiz'
+// Painel interno: as pontuações e os nomes das 3 dimensões (sabotadores) são
+// EXCLUSIVOS da equipe — nunca aparecem para o participante.
 import {
   ArrowUpDown,
   Download,
@@ -141,6 +143,7 @@ export default function DonoQuizLeads() {
       l.contato,
       l.email || '',
       DONO_RELATIONSHIP_STATUS_LABEL[l.status_relacionamento] || l.status_relacionamento,
+      String(l.indice),
       String(l.desatencao),
       String(l.desalinhamento),
       String(l.desesperanca),

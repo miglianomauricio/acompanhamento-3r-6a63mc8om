@@ -119,6 +119,55 @@ export const DONO_QUIZ_RESULT_INTRO =
 export const DONO_QUIZ_RESULT_DISCLAIMER =
   'Esta é uma experiência inicial de autopercepção, não um diagnóstico conclusivo.'
 
+// Rótulo do único número exibido ao participante (decisão: os nomes das 3
+// dimensões/sabotadores NUNCA aparecem para o participante — nem na tela
+// final, nem no e-mail; as pontuações por dimensão ficam só no painel).
+export const DONO_QUIZ_INDICE_LABEL = 'Índice de Donodependência'
+
+// Faixas do Índice (cortes fixos em terços) com os textos EXATOS aprovados
+// pelo usuário — usados verbatim na tela final e no e-mail da devolutiva.
+export interface DonoQuizIndiceFaixa {
+  min: number
+  max: number
+  texto: string[]
+}
+
+export const DONO_QUIZ_INDICE_FAIXAS: DonoQuizIndiceFaixa[] = [
+  {
+    min: 0,
+    max: 33,
+    texto: [
+      'Suas respostas revelam um negócio que respira com autonomia — decisões que fluem, operações que sustentam o dia a dia sem depender da presença constante do dono.',
+      'Autonomia, porém, não é estado permanente: se cultiva todos os dias. E o próximo degrau é transformá-la em alta potência.',
+      'A metanoia segue à disposição para caminhar junto nessa etapa.',
+    ],
+  },
+  {
+    min: 34,
+    max: 66,
+    texto: [
+      'Suas respostas revelam um negócio que ainda carrega dependência — e isso tem um custo que aparece no dia a dia: decisões que esperam autorização, crescimento que espera o momento.',
+      'A dependência, porém, não é destino: nasce de comportamentos — e comportamentos se transformam.',
+      'O próximo passo é o desenvolvimento da autonomia do time. Nossos educadores podem apresentar caminhos para uma liderança de alta potência.',
+    ],
+  },
+  {
+    min: 67,
+    max: 100,
+    texto: [
+      'Suas respostas revelam um negócio que depende do dono para quase tudo — e isso cobra um preço alto: liberdade, descanso e crescimento que avança apenas com a presença constante de quem lidera.',
+      'Reconhecer esse quadro já é o primeiro passo da transformação. Ninguém sai dessa condição trabalhando mais — sai mudando a forma de liderar.',
+      'Que tal aprofundar essa descoberta? Nossos educadores podem apresentar caminhos concretos para uma liderança de alta potência.',
+    ],
+  },
+]
+
+/** Faixa do Índice de Donodependência: 0–33 baixo, 34–66 médio, 67–100 alto. */
+export function getDonoQuizIndiceFaixa(indice: number): DonoQuizIndiceFaixa {
+  const faixa = DONO_QUIZ_INDICE_FAIXAS.find((f) => indice >= f.min && indice <= f.max)
+  return faixa || DONO_QUIZ_INDICE_FAIXAS[DONO_QUIZ_INDICE_FAIXAS.length - 1]
+}
+
 // Título e parágrafos de abertura da tela de encerramento — texto EXATO
 // aprovado pelo usuário (mantidos WhatsApp, e-mail e consentimento como estão).
 export const DONO_QUIZ_CONTACT_TITLE = 'O próximo passo é desenvolver a autonomia do seu time.'
@@ -147,11 +196,9 @@ export interface DonoQuizStartResult {
 
 export interface DonoQuizFinishResult {
   id: string
-  desatencao: number
-  desalinhamento: number
-  desesperanca: number
-  dimensoes_destaque: DonoQuizDimensao[]
-  normalizado: Record<DonoQuizDimensao, number>
+  /** Índice de Donodependência (0–100): média das 3 dimensões — ÚNICO número
+   * exibido ao participante; por decisão, dimensões ficam só no painel. */
+  indice: number
 }
 
 export interface DonoQuizContactResult {
@@ -173,6 +220,7 @@ export interface DonoQuizLead {
   desalinhamento: number
   desesperanca: number
   dimensoes_destaque: DonoQuizDimensao[]
+  indice: number
   utm_source: string
   utm_medium: string
   utm_campaign: string
