@@ -10,6 +10,7 @@ import JourneyLayout from './components/JourneyLayout'
 import Login from './pages/Login'
 import ResetPassword from './pages/ResetPassword'
 import Dashboard from './pages/Dashboard'
+import HomeDashboard from './pages/HomeDashboard'
 import ParticipantsList from './pages/participants/ParticipantsList'
 import ParticipantDetail from './pages/participants/ParticipantDetail'
 import ParticipantReport from './pages/participants/ParticipantReport'
@@ -98,7 +99,7 @@ const App = () => (
               </EducatorRoute>
             }
           >
-            <Route path="/" element={<HomeRedirect />} />
+            <Route path="/" element={<HomeDashboard />} />
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/historia" element={<History />} />
             <Route path="/participants/new" element={<ParticipantForm />} />
@@ -144,14 +145,6 @@ const App = () => (
     </AuthProvider>
   </BrowserRouter>
 )
-
-function HomeRedirect() {
-  const { user } = useAuth()
-  if (user?.role === 'participante' || user?.role === 'cliente') {
-    return <Navigate to="/jornada" replace />
-  }
-  return <Dashboard />
-}
 
 export default App
 // Release v0.0.61 QA verified
