@@ -1,7 +1,7 @@
 // Constantes e textos verbatim do Raio-X guiado (documento de especificação aprovado).
 // Núcleo metodológico: 7 perguntas, liberdade de expressão, possibilidade de pular.
 import pb from '@/lib/pocketbase/client'
-import { AnamnesisSession } from '@/services/anamnesis'
+import { AnamnesisSession, AnamnesisMessage } from '@/services/anamnesis'
 
 export type RaioXQuestionStatus = 'nao_iniciada' | 'respondida' | 'pulada' | 'adiada'
 
@@ -9,6 +9,10 @@ export interface RaioXQuestionState {
   questionId: string
   status: RaioXQuestionStatus
   answeredAt?: string
+  /** Resposta original declarada pelo participante (texto ou transcrição). */
+  texto?: string
+  /** Verdadeiro enquanto a IA aguarda a resposta à única pergunta complementar. */
+  awaitingComplemento?: boolean
 }
 
 export interface RaioXQuestion {
@@ -126,12 +130,7 @@ export function loadRaioXStates(sessionId: string): RaioXQuestionState[] | null 
     /* ignora e tenta o banco */
   }
 
-  // Retomada: estados podem ter sido persistidos na sessão (campo question_states).
-  try {
-    // Leitura síncrona não existe no SDK; chamadores usam ensureRaioXStates antes de renderizar.
-  } catch {
-    /* noop */
-  }
+  // Retomada pelo banco é feita em ensureRaioXStates (leitura assíncrona do SDK).
   return null
 }
 
@@ -208,6 +207,7 @@ export async function saveRaioXHostMessage(
       text,
       origin: 'sistema',
       transcription_status: 'nao_aplica',
+      metadata: { guided: true },
     })
     return {
       ...local,

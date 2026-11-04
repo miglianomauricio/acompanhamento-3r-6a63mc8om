@@ -38,6 +38,8 @@ export interface AnamnesisSession {
   user_id?: string
   status: 'em_andamento' | 'aguardando_validacao' | 'validada' | 'cancelada'
   coverage_internal?: any
+  /** Estados das 7 perguntas do Raio-X guiado (migration 188). */
+  question_states?: any[]
   synthesis_versions?: SynthesisVersion[]
   confirmed_version?: number
   validated_at?: string
@@ -329,11 +331,33 @@ export async function requestConversadorSpeech(
   speech: string
   is_ready_for_synthesis: boolean
   created: string
+  guided?: boolean
+  question_states?: any[]
+  all_traversed?: boolean
 }> {
   return await pb.send('/backend/v1/anamnesis/interact', {
     method: 'POST',
-    body: JSON.stringify({ session_id: sessionId, message_id: messageId }),
+    body: JSON.stringify({
+      session_id: sessionId,
+      message_id: messageId,
+      guided: true,
+    }),
   })
+}
+
+/**
+ * Registra a conclusão do Raio-X guiado (encerramento alcançado) — a conclusão
+ * NÃO exige síntese; a síntese passa a ser opcional e desacoplada. A sessão
+ * permanece em_andamento: a síntese opcional pode ser gerada depois.
+ */
+export async function completeAnamnesisSession(sessionId: string): Promise<void> {
+  try {
+    await pb.collection('anamnesis_sessions').update(sessionId, {
+      completed_guided: true,
+    })
+  } catch (err) {
+    console.warn('[completeAnamnesisSession]', err)
+  }
 }
 
 /**
