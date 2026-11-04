@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-04T18:31:19.975Z",
+  "generatedAt": "2026-11-04T19:03:17.359Z",
   "collections": [
     {
       "name": "users",
@@ -1352,6 +1352,12 @@
         {
           "name": "question_states",
           "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "completed_guided",
+          "type": "bool",
           "required": false,
           "system": false
         }

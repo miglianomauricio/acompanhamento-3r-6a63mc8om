@@ -114,6 +114,8 @@ routerAdd(
     const body = e.requestInfo().body || {}
     const sessionId = body.session_id
     const userMessageId = body.message_id
+    const isExplicitGuided = Boolean(body.guided)
+    const isExplicitSkip = Boolean(body.skip || body.defer)
     const auth = e.auth
     const userId = auth ? auth.id : ''
 
@@ -131,22 +133,314 @@ routerAdd(
     const participantId = sessionRec.getString('participant_id')
 
     // Validar autorização: admin, educador ou participante proprietário
+    let participantRec = null
+    try {
+      participantRec = $app.findRecordById('participants', participantId)
+    } catch (_) {}
+
     if (auth) {
       const role = auth.getString('role')
-      if (role === 'participante') {
-        const pRec = $app.findRecordById('participants', participantId)
+      if (role === 'participante' && participantRec) {
         if (
-          pRec.getString('user_id') !== auth.id &&
-          pRec.getString('email') !== auth.getString('email')
+          participantRec.getString('user_id') !== auth.id &&
+          participantRec.getString('email') !== auth.getString('email')
         ) {
           return e.forbiddenError('Acesso não autorizado a esta sessão')
         }
       }
     }
 
+    // Carregar question_states da sessão via getString() + JSON.parse
+    let sessionQuestionStates = null
+    try {
+      const rawStates = sessionRec.getString('question_states')
+      if (rawStates && rawStates !== 'null') {
+        const parsedStates = JSON.parse(rawStates)
+        if (Array.isArray(parsedStates) && parsedStates.length > 0) {
+          sessionQuestionStates = parsedStates
+        }
+      }
+    } catch (qsErr) {
+      console.warn('[anamnesis_interact] question_states ilegível', qsErr)
+      sessionQuestionStates = null
+    }
+
+    // Detecção do modo guiado: flag explícita na requisição OU presença de question_states já inicializados na sessão
+    const isGuidedMode = isExplicitGuided || Boolean(sessionQuestionStates)
+
     // Carregar mensagens anteriores da sessão
     const filter = `session_id = "${sessionId}"`
     const pastMessages = $app.findRecordsByFilter('anamnesis_messages', filter, 'created', 100, 0)
+
+    // =========================================================================
+    // MODO GUIADO (7 perguntas metodológicas, uma por vez, anfitrião educativo)
+    // =========================================================================
+    if (isGuidedMode) {
+      // Definição verbatim das 7 perguntas e dimensões
+      var GUIDED_QUESTIONS = [
+        {
+          id: 'q1',
+          parte: 1,
+          parteTitulo: 'Reconhecendo o momento atual — Ponto A',
+          texto:
+            'Como você reconhece que seu negócio está indo bem? Quais são os indicadores mais importantes do seu negócio?',
+        },
+        {
+          id: 'q2',
+          parte: 1,
+          parteTitulo: 'Reconhecendo o momento atual — Ponto A',
+          texto: 'Qual é o principal problema que seu negócio resolve para seus clientes?',
+        },
+        {
+          id: 'q3',
+          parte: 1,
+          parteTitulo: 'Reconhecendo o momento atual — Ponto A',
+          texto: 'Quais são os principais desafios ou gargalos do seu negócio atualmente?',
+        },
+        {
+          id: 'q4',
+          parte: 2,
+          parteTitulo: 'O futuro que queremos construir — Ponto B',
+          texto:
+            'Imagine seu negócio vivendo um momento extraordinário daqui a dois anos. O que estará diferente?',
+        },
+        {
+          id: 'q5',
+          parte: 2,
+          parteTitulo: 'O futuro que queremos construir — Ponto B',
+          texto: 'O que você mais gostaria de transformar na realidade atual do seu negócio?',
+        },
+        {
+          id: 'q6',
+          parte: 3,
+          parteTitulo: 'Expectativas sobre a jornada metanoia',
+          texto: 'O que você espera construir com o apoio da metanoia ao longo do Alta Potência?',
+        },
+        {
+          id: 'q7',
+          parte: 3,
+          parteTitulo: 'Expectativas sobre a jornada metanoia',
+          texto: 'Ao final desta jornada, quais conquistas você gostaria de celebrar?',
+        },
+      ]
+
+      var CLOSING_TEXT =
+        'Obrigado por compartilhar um pouco sobre você e seu negócio!\n' +
+        'Essa primeira conversa nos ajuda a conhecer seu momento atual e aquilo que você deseja construir.\n' +
+        'Vamos guardar essas percepções como um ponto de partida.\n' +
+        'Ao longo da jornada, teremos oportunidades de olhar novamente para elas e reconhecer o que está mudando.\n' +
+        'Nos vemos em breve no Alta Potência!'
+
+      var ACKNOWLEDGMENTS = [
+        'Obrigado por compartilhar! Vamos à próxima.',
+        'Registrado. Obrigado! Vamos à próxima.',
+        'Anotado, obrigado. Vamos à próxima.',
+      ]
+
+      var DEFERRED_ACK = 'Sem problema! Podemos deixar essa para depois. Vamos seguir.'
+
+      var SKIP_REGEX =
+        /(não sei|nao sei|não pensei|nao pensei|prefiro não|prefiro nao|prefiro responder depois|vamos para a próxima|vamos para a proxima|depois eu respondo|deixa pra depois|deixa para depois)/i
+
+      var checkIsSkipPhrase = function (txt) {
+        var t = (txt || '').trim()
+        return t.length > 0 && t.length <= 120 && SKIP_REGEX.test(t)
+      }
+
+      // Inicializar ou sincronizar os estados das 7 perguntas
+      var states = []
+      if (
+        Array.isArray(sessionQuestionStates) &&
+        sessionQuestionStates.length === GUIDED_QUESTIONS.length
+      ) {
+        // Deep copy simples
+        for (var si = 0; si < sessionQuestionStates.length; si++) {
+          var orig = sessionQuestionStates[si]
+          states.push({
+            questionId: orig.questionId || GUIDED_QUESTIONS[si].id,
+            status: orig.status || 'nao_iniciada',
+            answeredAt: orig.answeredAt || null,
+            texto: orig.texto || '',
+            awaitingComplemento: Boolean(orig.awaitingComplemento),
+          })
+        }
+      } else {
+        for (var qi = 0; qi < GUIDED_QUESTIONS.length; qi++) {
+          states.push({
+            questionId: GUIDED_QUESTIONS[qi].id,
+            status: 'nao_iniciada',
+            answeredAt: null,
+            texto: '',
+            awaitingComplemento: false,
+          })
+        }
+      }
+
+      // Encontrar a última mensagem do participante (se houver)
+      var lastParticipantMsg = null
+      if (userMessageId) {
+        try {
+          lastParticipantMsg = $app.findRecordById('anamnesis_messages', userMessageId)
+        } catch (_) {}
+      }
+      if (!lastParticipantMsg && pastMessages.length > 0) {
+        for (var pi = pastMessages.length - 1; pi >= 0; pi--) {
+          if (pastMessages[pi].getString('author') === 'participante') {
+            lastParticipantMsg = pastMessages[pi]
+            break
+          }
+        }
+      }
+
+      var lastParticipantText = ''
+      if (lastParticipantMsg) {
+        lastParticipantText =
+          lastParticipantMsg.getString('corrected_text') ||
+          lastParticipantMsg.getString('text') ||
+          ''
+      }
+
+      // Índice da pergunta em foco: primeiro checar se alguma está aguardando complemento
+      var activeIndex = -1
+      for (var ai = 0; ai < states.length; ai++) {
+        if (states[ai].awaitingComplemento) {
+          activeIndex = ai
+          break
+        }
+      }
+      // Se nenhuma aguarda complemento, pegar a primeira nao_iniciada
+      if (activeIndex === -1) {
+        for (var ni = 0; ni < states.length; ni++) {
+          if (states[ni].status === 'nao_iniciada') {
+            activeIndex = ni
+            break
+          }
+        }
+      }
+
+      var speech = ''
+      var nowIso = new Date().toISOString()
+      var ackPrefix = ACKNOWLEDGMENTS[activeIndex >= 0 ? activeIndex % ACKNOWLEDGMENTS.length : 0]
+
+      if (activeIndex === -1) {
+        // Todas as 7 perguntas já foram percorridas (respondidas, puladas ou adiadas)
+        speech = CLOSING_TEXT
+        sessionRec.set('completed_guided', true)
+      } else {
+        var currentQ = GUIDED_QUESTIONS[activeIndex]
+        var currentState = states[activeIndex]
+
+        // Caso A: pulo ou adiamento explícito (via payload skip:true ou defer:true)
+        if (isExplicitSkip) {
+          currentState.status = 'pulada'
+          currentState.awaitingComplemento = false
+          currentState.answeredAt = nowIso
+          var nextIdx = activeIndex + 1
+          if (nextIdx < GUIDED_QUESTIONS.length) {
+            speech = DEFERRED_ACK + '\n\n' + GUIDED_QUESTIONS[nextIdx].texto
+          } else {
+            speech = DEFERRED_ACK + '\n\n' + CLOSING_TEXT
+            sessionRec.set('completed_guided', true)
+          }
+        } else if (!lastParticipantText || lastParticipantText.trim().length === 0) {
+          // Caso B: sem fala do participante ainda (ex: primeira chamada para abrir a questão ativa)
+          speech = currentQ.texto
+        } else if (checkIsSkipPhrase(lastParticipantText)) {
+          // Caso C: participante usou frase natural de adiamento ("Não sei.", "Prefiro não responder.", etc.)
+          currentState.status = 'adiada'
+          currentState.awaitingComplemento = false
+          currentState.texto = lastParticipantText
+          currentState.answeredAt = nowIso
+          var nextIdx2 = activeIndex + 1
+          if (nextIdx2 < GUIDED_QUESTIONS.length) {
+            speech = DEFERRED_ACK + '\n\n' + GUIDED_QUESTIONS[nextIdx2].texto
+          } else {
+            speech = DEFERRED_ACK + '\n\n' + CLOSING_TEXT
+            sessionRec.set('completed_guided', true)
+          }
+        } else if (currentState.awaitingComplemento) {
+          // Caso D: participante respondeu à pergunta complementar prévia
+          // Segundo a regra: no máximo UMA pergunta complementar por questão, acolher e seguir em frente!
+          currentState.status = 'respondida'
+          currentState.awaitingComplemento = false
+          currentState.texto =
+            (currentState.texto ? currentState.texto + '\n[complemento]: ' : '') +
+            lastParticipantText
+          currentState.answeredAt = nowIso
+
+          var nextIdx3 = activeIndex + 1
+          if (nextIdx3 < GUIDED_QUESTIONS.length) {
+            speech = ackPrefix + '\n\n' + GUIDED_QUESTIONS[nextIdx3].texto
+          } else {
+            speech = ackPrefix + '\n\n' + CLOSING_TEXT
+            sessionRec.set('completed_guided', true)
+          }
+        } else {
+          // Caso E: resposta normal do participante à pergunta corrente.
+          // Comportamento do anfitrião educativo: aceitar qualquer extensão (inclusive 1 palavra, "Vender mais.").
+          // NUNCA exigir detalhamento, metas, números ou justificativas.
+          // Por padrão Metanoia: acolhe brevemente e avança para a próxima pergunta.
+          currentState.status = 'respondida'
+          currentState.awaitingComplemento = false
+          currentState.texto = lastParticipantText
+          currentState.answeredAt = nowIso
+
+          var nextIdx4 = activeIndex + 1
+          if (nextIdx4 < GUIDED_QUESTIONS.length) {
+            speech = ackPrefix + '\n\n' + GUIDED_QUESTIONS[nextIdx4].texto
+          } else {
+            speech = ackPrefix + '\n\n' + CLOSING_TEXT
+            sessionRec.set('completed_guided', true)
+          }
+        }
+      }
+
+      // Verificar se todas as 7 perguntas já foram percorridas
+      var allTraversed = true
+      for (var ti = 0; ti < states.length; ti++) {
+        if (states[ti].status === 'nao_iniciada') {
+          allTraversed = false
+          break
+        }
+      }
+      if (allTraversed) {
+        sessionRec.set('completed_guided', true)
+      }
+
+      // Persistir question_states atualizados na sessão (leitura/escrita íntegras)
+      sessionRec.set('question_states', states)
+      $app.save(sessionRec)
+
+      // Salvar a mensagem da inteligência no histórico de mensagens
+      const guidedMsgCol = $app.findCollectionByNameOrId('anamnesis_messages')
+      const guidedAiMsg = new Record(guidedMsgCol)
+      guidedAiMsg.set('session_id', sessionId)
+      guidedAiMsg.set('participant_id', participantId)
+      guidedAiMsg.set('author', 'inteligencia')
+      guidedAiMsg.set('text', speech)
+      guidedAiMsg.set('origin', 'sistema')
+      guidedAiMsg.set('transcription_status', 'nao_aplica')
+      guidedAiMsg.set('metadata', {
+        guided: true,
+        all_traversed: allTraversed,
+        question_states: states,
+      })
+      $app.save(guidedAiMsg)
+
+      return e.json(200, {
+        message_id: guidedAiMsg.id,
+        speech: speech,
+        is_ready_for_synthesis: false,
+        created: guidedAiMsg.getString('created'),
+        guided: true,
+        question_states: states,
+        all_traversed: allTraversed,
+      })
+    }
+
+    // =========================================================================
+    // MODO CONVERSADOR LIVRE LEGADO (sessões não-guiadas continuam intactas)
+    // =========================================================================
 
     // Histórico formatado para o prompt
     const transcriptLines = []
