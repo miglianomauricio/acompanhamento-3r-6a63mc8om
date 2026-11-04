@@ -2,7 +2,98 @@ routerAdd(
   'POST',
   '/backend/v1/process-transcription',
   (e) => {
-    const methodology = require(`${__hooks}/shared/methodology.js`)
+    // --- Núcleo metodológico (antes em shared/methodology.js, agora inline) ---
+    // O runtime PocketBase do Skip Cloud executa handlers em um pool de VMs
+    // separado: require() de arquivos compartilhados falha com "Invalid module".
+    var EMPTY_FIELD_CONVENTION = 'Não identificado neste período.'
+    var METHODOLOGY_DISTINCTIONS = [
+      'Experimentação ≠ Incorporação: Testar, praticar ou tentar uma ação ainda não constitui incorporação.',
+      'Experimentação ≠ Realização: Tentar algo não é o mesmo que ter concluído uma entrega concreta.',
+      'Realização ≠ Resultado: A conclusão de uma entrega ou projeto é realização; o efeito mensurável, métrica ou impacto de negócio gerado por ela é resultado.',
+      'Intenção ≠ Ação: Planejar, ter vontade ou prometer fazer não é experimentação nem realização.',
+      'Correlação ≠ Causalidade: Dois fatos ocorridos concomitantemente não implicam que um causou o outro sem evidência explícita.',
+      'Hipótese ≠ Fato: Interpretações ou possibilidades devem ser tratadas como hipóteses, nunca como certezas factuais.',
+      'Ausência de evidência ≠ Evidência de ausência: Se a conversa não abordou um aspecto, não significa que ele não exista, apenas que não há dados no período.',
+      'Correção ≠ Evolução: Correção do Ponto A cria nova versão datada com origem "correção", mantendo apenas uma versão vigente. Evolução posterior na jornada nunca altera o Ponto A.',
+      'Evidência ≠ Interpretação ≠ Validado: Três camadas nunca fundidas: o que o participante disse/anexou (evidência), a síntese provisória da IA (interpretação) e o que recebeu confirmação explícita (conteúdo validado).',
+    ]
+    var METHODOLOGY_GUARDRAILS = [
+      'REGRA DE OURO CONTRA ALUCINAÇÃO: É terminantemente proibido inventar, extrapolar, supor ou deduzir fatos, decisões, números, métricas, projetos ou ações que não estejam expressamente documentados na evidência.',
+      'LACUNA POR AUSÊNCIA: Quando não houver evidência suficiente, JAMAIS preencher a lacuna por inferência ou suposição. Use a convenção padronizada: "Não identificado neste período.".',
+      'NEUTRALIDADE DE LEITURA (SEM VIÉS DE AVANÇO AUTOMÁTICO): Não pressuponha que necessariamente houve progresso ou avanço. A inteligência deve registrar com fidelidade neutra: avanço, manutenção, dificuldade, tensão, tentativa sem resultado perceptível, retrocesso relatado, contradição ou ausência de dados para determinar movimento. Evite positividade artificial e linguagem celebratória automática.',
+      'MÉTRICA DECLARADA (self_perception_index): Uma nota ou métrica declarada pelo participante só existe se foi EFETIVAMENTE declarada pelo participante na conversa ou evidência. Se o participante informou explicitamente a nota (0 a 10), registre-a. Se NÃO informou, o campo DEVE permanecer estritamente nulo (null). A IA NUNCA deve estimar, completar, calcular, deduzir ou ponderar uma nota ausente. Não transformar percepção qualitativa em número.',
+      'AUTORIA EM CONTINUIDADE: No campo continuidade, preserve a autoria explícita identificada nos registros: (a) compromisso declarado pelo participante; (b) sugestão/provocação do Educador-Guia; (c) decisão construída conjuntamente; ou (d) hipótese sugerida. Se a autoria não puder ser determinada com certeza, relate o próximo passo sem forçar atribuição incorreta.',
+      'REGIÃO DE LUCRO: Campo de inteligência comercial INTERNA da Metanoia. Destina-se a identificar possibilidades legítimas de ampliação (dentro da organização, continuidade da jornada, novas necessidades Metanoia, expansão por relacionamento). Guardrail: Necessidade percebida NÃO é automaticamente oportunidade comercial; não converta todo problema ou tensão em oportunidade comercial. Exija evidência concreta que sustente a possibilidade legítima. Se houver apenas indício vago, trate como "possibilidade a investigar". Nunca invente intenção de compra, indicação ou disponibilidade.',
+    ]
+    var methodology = {
+      EMPTY_FIELD_CONVENTION: EMPTY_FIELD_CONVENTION,
+      buildMethodologyPromptSection: function (options) {
+        var op = (options && options.operationType) || 'transcription'
+        var lines = []
+        lines.push('--- NÚCLEO METODOLÓGICO METANOIA ---')
+        lines.push(
+          'Princípio: escuta atenta, critério interpretativo factual e rigor metodológico.',
+        )
+        lines.push('')
+        lines.push('DISTINÇÕES CARDINAIS:')
+        for (var i = 0; i < METHODOLOGY_DISTINCTIONS.length; i++) {
+          lines.push('• ' + METHODOLOGY_DISTINCTIONS[i])
+        }
+        lines.push('')
+        lines.push('GUARDRAILS OBRIGATÓRIOS:')
+        for (var j = 0; j < METHODOLOGY_GUARDRAILS.length; j++) {
+          lines.push('• ' + METHODOLOGY_GUARDRAILS[j])
+        }
+        lines.push('')
+        if (op === 'anamnesis_synthesis') {
+          lines.push('CRITÉRIOS PARA A SÍNTESE DE ANAMNESE (7 SEÇÕES):')
+          lines.push('1. MEU NEGÓCIO: síntese fiel da atividade, clientes e organização interna.')
+          lines.push(
+            '2. QUANDO ESTAMOS FUNCIONANDO BEM...: momentos de melhor funcionamento e dinâmica.',
+          )
+          lines.push(
+            '3. HOJE, O QUE MAIS MERECE MINHA ATENÇÃO...: o desafio principal sem julgamento ou solução.',
+          )
+          lines.push('4. NESTE PERCURSO QUERO CONSTRUIR...: objetivos declarados para o programa.')
+          lines.push('5. VOU SENTIR QUE VALEU A PENA SE...: o critério de sucesso do participante.')
+          lines.push(
+            '6. O QUE DESEJO CONSTRUIR: visão de futuro (2 anos), transformações prioritárias e conquistas desejadas — preservando o sentido das declarações, sem interpretações não sustentadas.',
+          )
+          lines.push(
+            '7. O QUE ESPERO DA METANOIA: expectativas do participante em relação à metanoia e ao percurso Alta Potência — preservando o sentido das declarações.',
+          )
+          lines.push(
+            'GUARDRAIL: Cada seção deve guardar as referências das mensagens/anexos que a fundamentam.',
+          )
+          lines.push('Se uma seção não tiver evidência, use: "' + EMPTY_FIELD_CONVENTION + '".')
+        } else if (op === 'transcription' || op === 'notes_synthesis') {
+          lines.push('CRITÉRIOS DOS CAMPOS DA CONVERSA:')
+          lines.push(
+            '1. Síntese (synthesis): Resumo conciso, neutro e objetivo dos tópicos do encontro.',
+          )
+          lines.push(
+            '2. Revelação / Consciência (consciencia): Tomadas de consciência e percepções.',
+          )
+          lines.push(
+            '3. Significado / Escolha (escolha): Decisões conscientes, valores ou diretrizes.',
+          )
+          lines.push('4. Experimentação (realizacao): Testes, novas práticas em andamento.')
+          lines.push(
+            '5. Incorporação (impacto): Hábitos internalizados e transformações consolidadas.',
+          )
+          lines.push('6. Continuidade (continuidade): Próximos passos preservando autoria.')
+          lines.push('7. Realizações 3R (realizacoes): Entregas/projetos concluídos comprovados.')
+          lines.push('8. Resultados 3R (resultados): Efeitos práticos mensuráveis.')
+          lines.push(
+            '9. Região de Lucro (regiao_de_lucro): Oportunidades comerciais legítimas Metanoia.',
+          )
+          lines.push(
+            '10. Índice de Autopercepção: Nota numérica 0 a 10 SOMENTE SE DITA VERBALMENTE.',
+          )
+        }
+        return lines.join('\n')
+      },
+    }
     const body = e.requestInfo().body || {}
     const text = body.text
     const filename = body.filename || ''

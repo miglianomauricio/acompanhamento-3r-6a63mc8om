@@ -12,6 +12,31 @@ export interface ParticipantJourneyData {
 }
 
 /**
+ * Resolve os dados públicos do educador do participante via rota server-side
+ * /backend/v1/journey/my-educator (a viewRule de users não abre leitura de
+ * terceiros para participantes). Injeta o resultado em participant.expand
+ * preservando o id real da relação.
+ */
+export async function attachEducatorFromRoute(participant: any): Promise<void> {
+  try {
+    const res = await pb.send('/backend/v1/journey/my-educator', { method: 'GET' })
+    const educator = res?.educator
+    if (!educator) return
+
+    participant.expand = {
+      ...(participant.expand || {}),
+      educador_id: {
+        ...(participant.expand?.educador_id || {}),
+        ...educator,
+        id: participant.educador_id || educator.id,
+      },
+    }
+  } catch {
+    // Sem educador resolvível a jornada segue sem o nome — nunca bloqueia a tela
+  }
+}
+
+/**
  * Busca o participante vinculado ao usuário logado ou pelo e-mail,
  * garantindo também a resolução do educador responsável e seus dados (incluindo celular)
  */
@@ -45,51 +70,10 @@ export async function getCurrentParticipant(userId?: string, userEmail?: string)
 
     if (!participant) return null
 
-    // Se o educador expandido não veio com todos os campos ou precisamos checar participant_programs
+    // Se o educador não veio completo no expand, resolve via rota server-side
+    // (participante não pode ler registros de terceiros em users)
     if (participant && !participant.expand?.educador_id?.celular) {
-      // Se tiver educador_id direto no participante, tentar buscar o educador
-      if (participant.educador_id) {
-        try {
-          const eduUser = await pb.collection('users').getOne(participant.educador_id)
-          if (eduUser) {
-            participant.expand = {
-              ...(participant.expand || {}),
-              educador_id: eduUser,
-            }
-          }
-        } catch {
-          /* intentionally ignored */
-        }
-      }
-
-      // Se ainda não tiver educador ou celular, tentar via participant_programs
-      if (!participant.expand?.educador_id?.celular && participant.id) {
-        try {
-          const pps = await pb.collection('participant_programs').getList(1, 10, {
-            filter: `participant_id = "${participant.id}" && educador_id != ""`,
-            expand: 'educador_id',
-          })
-          const foundWithEducator = pps.items.find(
-            (item: any) => item.expand?.educador_id || item.educador_id,
-          )
-          if (foundWithEducator) {
-            const eduObj =
-              foundWithEducator.expand?.educador_id ||
-              (await pb
-                .collection('users')
-                .getOne(foundWithEducator.educador_id)
-                .catch(() => null))
-            if (eduObj) {
-              participant.expand = {
-                ...(participant.expand || {}),
-                educador_id: eduObj,
-              }
-            }
-          }
-        } catch {
-          /* intentionally ignored */
-        }
-      }
+      await attachEducatorFromRoute(participant)
     }
 
     return participant
@@ -112,6 +96,12 @@ export async function getParticipantJourneyData(
     const participant = await pb.collection('participants').getOne(participantId, {
       expand: 'program_id,educador_id',
     })
+
+    // Participante não pode ler registros de terceiros em users: quando o
+    // expand do educador não veio completo, resolve via rota server-side
+    if (participant && !participant.expand?.educador_id?.celular) {
+      await attachEducatorFromRoute(participant)
+    }
 
     // Conversas ordenadas por data (mais recente primeiro)
     const conversations = await pb.collection('conversations').getFullList({
