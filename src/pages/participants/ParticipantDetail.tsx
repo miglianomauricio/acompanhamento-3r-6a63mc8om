@@ -64,6 +64,7 @@ import {
   getParticipantDeepenContents,
   syncParticipantDeepenContents,
 } from '@/services/participant-deepen'
+import { ResetRaioXButton } from '@/components/participants/ResetRaioXButton'
 
 interface SelectedProgramConfig {
   program_id: string
@@ -379,6 +380,14 @@ export default function ParticipantDetail() {
               <BookOpen className="w-4 h-4 mr-1.5" /> Relatório
             </Link>
           </Button>
+
+          {user?.role === 'admin' && (
+            <ResetRaioXButton
+              participantId={id}
+              participantName={formData.name || participant?.name}
+              disabled={saving}
+            />
+          )}
 
           {canDeleteParticipant(user, participant, educatorProgramIds) && (
             <AlertDialog>
@@ -723,24 +732,38 @@ export default function ParticipantDetail() {
       </Card>
 
       {/* Bottom Actions */}
-      <div className="flex items-center justify-between pt-4 border-t">
+      <div className="flex items-center justify-between pt-4 border-t flex-wrap gap-3">
         <Button variant="outline" onClick={() => navigate('/usuarios')} disabled={saving}>
           <ArrowLeft className="w-4 h-4 mr-2" /> Voltar para Nossas pessoas
         </Button>
-        {isEditable && (
-          <Button
-            onClick={handleSave}
-            disabled={saving}
-            className="bg-primary hover:bg-primary/90 px-8 font-semibold shadow"
-          >
-            {saving ? (
-              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-            ) : (
-              <Save className="w-4 h-4 mr-2" />
-            )}
-            Salvar Alterações
+        <div className="flex items-center gap-2 flex-wrap">
+          <Button variant="outline" asChild>
+            <Link to={`/participants/${id}/relatorio`}>
+              <BookOpen className="w-4 h-4 mr-1.5 text-primary" /> Relatório de Jornada
+            </Link>
           </Button>
-        )}
+          {user?.role === 'admin' && (
+            <ResetRaioXButton
+              participantId={id}
+              participantName={formData.name || participant?.name}
+              disabled={saving}
+            />
+          )}
+          {isEditable && (
+            <Button
+              onClick={handleSave}
+              disabled={saving}
+              className="bg-primary hover:bg-primary/90 px-8 font-semibold shadow"
+            >
+              {saving ? (
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              ) : (
+                <Save className="w-4 h-4 mr-2" />
+              )}
+              Salvar Alterações
+            </Button>
+          )}
+        </div>
       </div>
     </div>
   )

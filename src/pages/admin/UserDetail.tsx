@@ -62,6 +62,7 @@ import {
   getParticipantDeepenContents,
   syncParticipantDeepenContents,
 } from '@/services/participant-deepen'
+import { ResetRaioXButton } from '@/components/participants/ResetRaioXButton'
 
 export default function UserDetail() {
   const { id } = useParams<{ id: string }>()
@@ -695,6 +696,18 @@ export default function UserDetail() {
             </Button>
           )}
 
+          {/* Botão Reiniciar Raio-X (Admin / Participante) */}
+          {isAdmin &&
+            (targetUser.role === 'participante' ||
+              role === 'participante' ||
+              participantRecord) && (
+              <ResetRaioXButton
+                participantId={participantRecord?.id || targetUser?.id}
+                participantName={name || targetUser?.name}
+                disabled={saving}
+              />
+            )}
+
           <Button variant="outline" onClick={() => navigate('/usuarios')} disabled={saving}>
             Voltar
           </Button>
@@ -1251,7 +1264,7 @@ export default function UserDetail() {
         <Button variant="outline" onClick={() => navigate('/usuarios')} disabled={saving}>
           <ArrowLeft className="w-4 h-4 mr-2" /> Voltar para Nossas pessoas
         </Button>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           {(targetUser.role === 'participante' || role === 'participante' || participantRecord) && (
             <Button variant="outline" asChild>
               <Link to={`/participants/${participantRecord?.id || targetUser.id}/relatorio`}>
@@ -1259,6 +1272,16 @@ export default function UserDetail() {
               </Link>
             </Button>
           )}
+          {isAdmin &&
+            (targetUser.role === 'participante' ||
+              role === 'participante' ||
+              participantRecord) && (
+              <ResetRaioXButton
+                participantId={participantRecord?.id || targetUser?.id}
+                participantName={name || targetUser?.name}
+                disabled={saving}
+              />
+            )}
           {isEditable && (
             <Button
               onClick={handleSave}
