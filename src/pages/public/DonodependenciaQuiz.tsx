@@ -158,7 +158,7 @@ export default function DonodependenciaQuiz() {
 
       <main className="flex-1 w-full max-w-xl mx-auto px-4 py-6 sm:py-10">
         {stage === 'intro' && (
-          <section className="animate-in fade-in duration-300">
+          <section className="animate-in fade-in duration-300 text-center">
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-primary mb-3">Quiz</p>
             <h1 className="text-3xl sm:text-4xl font-serif font-bold text-stone-900 tracking-tight">
               Donodependência
@@ -169,16 +169,17 @@ export default function DonodependenciaQuiz() {
             <div className="mt-5 space-y-4 text-[15px] leading-relaxed text-stone-600">
               <p>
                 Até que ponto você está desenvolvendo um negócio capaz de prosperar sem depender de
-                você para tudo? Descubra agora seu Índice de Donodependência.
+                você para tudo?
               </p>
+              <p>Descubra agora seu Índice de Donodependência.</p>
             </div>
 
-            <div className="mt-6 rounded-lg border border-stone-200 bg-white px-4 py-3 text-sm text-stone-600 flex flex-wrap items-center gap-x-2">
+            <div className="mt-6 rounded-lg border border-stone-200 bg-white px-4 py-3 text-sm text-stone-600 flex flex-wrap items-center justify-center gap-x-2">
               <span>Tempo estimado: 3 minutos</span>
               <span className="text-stone-300">·</span>
               <span>9 afirmativas</span>
               <span className="text-stone-300">·</span>
-              <span>Resultado inicial ao final</span>
+              <span>Resultado ao final deste quiz.</span>
             </div>
 
             <Button
@@ -193,7 +194,7 @@ export default function DonodependenciaQuiz() {
         )}
 
         {stage === 'quiz' && (
-          <section className="animate-in fade-in duration-300">
+          <section className="animate-in fade-in duration-300 text-center">
             {/* Barra de progresso */}
             <div className="mb-6">
               <div className="flex justify-between text-xs font-medium text-stone-500 mb-2">
@@ -221,7 +222,7 @@ export default function DonodependenciaQuiz() {
               <p className="text-xs font-bold uppercase tracking-[0.2em] text-primary mb-3">
                 Afirmativa {current + 1}
               </p>
-              <h2 className="text-xl sm:text-2xl font-serif font-semibold text-stone-900 leading-snug">
+              <h2 className="text-xl sm:text-2xl font-serif font-semibold text-stone-900 leading-snug text-center">
                 {DONO_QUIZ_ITEMS[current].afirmativa}
               </h2>
 
@@ -234,14 +235,14 @@ export default function DonodependenciaQuiz() {
                   <div key={idx}>
                     <Label
                       htmlFor={`opt-${idx}`}
-                      className={`flex items-center gap-3 rounded-lg border px-4 py-3.5 cursor-pointer transition-colors ${
+                      className={`flex items-center justify-center gap-3 rounded-lg border px-4 py-3.5 cursor-pointer transition-colors text-center ${
                         answers[current] === idx + 1
                           ? 'border-primary bg-primary/5'
                           : 'border-stone-200 bg-white hover:bg-stone-100/70'
                       }`}
                     >
                       <RadioGroupItem value={String(idx + 1)} id={`opt-${idx}`} />
-                      <span className="text-[15px] text-stone-800">{opt}</span>
+                      <span className="text-[15px] text-stone-800 text-center">{opt}</span>
                     </Label>
                   </div>
                 ))}
