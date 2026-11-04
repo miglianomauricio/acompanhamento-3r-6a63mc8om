@@ -276,7 +276,7 @@ export default function DonodependenciaQuiz() {
 
         {stage === 'resultado' && loadingResult && <Skeleton className="h-64 w-full" />}
         {stage === 'resultado' && !loadingResult && result && (
-          <section className="animate-in fade-in duration-300 space-y-6">
+          <section className="animate-in fade-in duration-300 space-y-6 text-center">
             <h1 className="text-2xl sm:text-3xl font-serif font-bold text-stone-900 tracking-tight leading-snug">
               {DONO_QUIZ_RESULT_TITLE}
             </h1>
@@ -285,7 +285,10 @@ export default function DonodependenciaQuiz() {
             {destaqueDims.map((dim) => {
               const info = DONO_QUIZ_DEVOLUTIVAS[dim]
               return (
-                <div key={dim} className="rounded-xl border border-stone-200 bg-white p-5">
+                <div
+                  key={dim}
+                  className="rounded-xl border border-stone-200 bg-white p-5 text-center"
+                >
                   <p className="text-xs font-bold uppercase tracking-[0.2em] text-primary mb-2">
                     {info.label}
                     {result && result.normalizado[dim] !== undefined && (
@@ -319,7 +322,7 @@ export default function DonodependenciaQuiz() {
         )}
 
         {stage === 'contato' && (
-          <section className="animate-in fade-in duration-300 space-y-6">
+          <section className="animate-in fade-in duration-300 space-y-6 text-center">
             <h1 className="text-2xl sm:text-3xl font-serif font-bold text-stone-900 tracking-tight leading-snug">
               {DONO_QUIZ_CONTACT_TITLE}
             </h1>
@@ -333,7 +336,6 @@ export default function DonodependenciaQuiz() {
               <p className="text-[15px] font-semibold text-stone-900">
                 {DONO_QUIZ_CONTACT_QUESTION}
               </p>
-
               {/* WhatsApp / celular — meio de contato da equipe */}
               <div className="space-y-1.5">
                 <Label htmlFor="dono-whatsapp" className="text-sm font-medium text-stone-800">
@@ -372,7 +374,7 @@ export default function DonodependenciaQuiz() {
                   onCheckedChange={(v) => setConsentiu(v === true)}
                   className="mt-0.5"
                 />
-                <span className="text-xs leading-relaxed text-stone-600">
+                <span className="text-xs leading-relaxed text-stone-600 text-center">
                   Autorizo a metanoia a entrar em contato por este meio para falar sobre a
                   Donodependência e o diagnóstico, e concordo em receber comunicações da metanoia
                   conforme a{' '}
