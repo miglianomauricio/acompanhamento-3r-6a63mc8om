@@ -165,14 +165,20 @@ routerAdd(
       transcriptLines.push(`${author}${detail}: ${text}`)
     }
 
-    // Cobertura interna atual (6 portas)
-    let coverage = sessionRec.get('coverage_internal') || {}
-    if (typeof coverage === 'string') {
-      try {
-        coverage = JSON.parse(coverage)
-      } catch (_) {
-        coverage = {}
+    // Cobertura interna atual (6 portas).
+    // ATENÇÃO: campos json NÃO podem ser lidos com record.get() — ele devolve os
+    // bytes crus armazenados (array de números), não o objeto parseado. Ler como
+    // string e parsear, senão a cobertura acumulada se perde a cada turno.
+    let coverage = {}
+    try {
+      const rawCoverage = sessionRec.getString('coverage_internal')
+      if (rawCoverage && rawCoverage !== 'null') {
+        const parsedCoverage = JSON.parse(rawCoverage)
+        if (parsedCoverage && typeof parsedCoverage === 'object') coverage = parsedCoverage
       }
+    } catch (covErr) {
+      console.error('[anamnesis_interact] coverage_internal ilegível — usando default', covErr)
+      coverage = {}
     }
 
     const defaultCoverage = {

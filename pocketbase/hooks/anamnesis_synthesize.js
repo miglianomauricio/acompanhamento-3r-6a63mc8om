@@ -309,16 +309,22 @@ Gere a síntese das 7 seções com os IDs das fontes.`
       },
     }
 
-    // Carregar histórico de versões de síntese existentes
-    let versions = sessionRec.get('synthesis_versions') || []
-    if (typeof versions === 'string') {
-      try {
-        versions = JSON.parse(versions)
-      } catch (_) {
-        versions = []
+    // Carregar histórico de versões de síntese existentes.
+    // ATENÇÃO: campos json NÃO podem ser lidos com record.get() — ele devolve
+    // os bytes crus armazenados (array de números), o que corrompia o histórico
+    // ao dar push de um objeto dentro de um array de bytes
+    // ("synthesis_versions: Must be a valid json value"). Ler como string e parsear.
+    let versions = []
+    try {
+      const rawVersions = sessionRec.getString('synthesis_versions')
+      if (rawVersions && rawVersions !== 'null') {
+        const parsedVersions = JSON.parse(rawVersions)
+        if (Array.isArray(parsedVersions)) versions = parsedVersions
       }
+    } catch (err) {
+      console.error('[synthesize] synthesis_versions ilegível — recomeçando histórico', err)
+      versions = []
     }
-    if (!Array.isArray(versions)) versions = []
 
     newSynthesisVersion.version_number = versions.length + 1
     versions.push(newSynthesisVersion)

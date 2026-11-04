@@ -149,14 +149,20 @@ routerAdd(
       }
     }
 
-    // Carregar versões de síntese
-    let versions = sessionRec.get('synthesis_versions') || []
-    if (typeof versions === 'string') {
-      try {
-        versions = JSON.parse(versions)
-      } catch (_) {
-        versions = []
+    // Carregar versões de síntese.
+    // ATENÇÃO: campos json NÃO podem ser lidos com record.get() — ele devolve os
+    // bytes crus armazenados (array de números), não o objeto parseado. Ler como
+    // string e parsear.
+    let versions = []
+    try {
+      const rawVersions = sessionRec.getString('synthesis_versions')
+      if (rawVersions && rawVersions !== 'null') {
+        const parsedVersions = JSON.parse(rawVersions)
+        if (Array.isArray(parsedVersions)) versions = parsedVersions
       }
+    } catch (verErr) {
+      console.error('[anamnesis_validate] synthesis_versions ilegível', verErr)
+      versions = []
     }
     if (!Array.isArray(versions) || versions.length === 0) {
       return e.badRequestError('Nenhuma síntese disponível para validação nesta sessão')
