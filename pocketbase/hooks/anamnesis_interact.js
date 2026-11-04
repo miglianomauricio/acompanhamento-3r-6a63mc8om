@@ -7,13 +7,110 @@
  * - Decide se aprofunda, conecta, reconhece emergentes ou se oferece a síntese.
  * - Retorna a resposta da inteligência e salva a mensagem no banco com autor="inteligencia".
  * - NUNCA prescreve, diagnostica ou repete perguntas já respondidas.
+ *
+ * NOTA DE RUNTIME: todo o código (inclusive o núcleo metodológico) vive DENTRO do
+ * handler. O runtime PocketBase do Skip Cloud executa callbacks em um pool de VMs
+ * separado: referências a declarações de topo e require() de arquivos compartilhados
+ * falham em tempo de requisição com "Invalid module". Nada pode ficar fora do callback.
  */
 
 routerAdd(
   'POST',
   '/backend/v1/anamnesis/interact',
   (e) => {
-    const methodology = require(`${__hooks}/shared/methodology.js`)
+    // --- Núcleo metodológico (antes em shared/methodology.js, agora inline) ---
+    // Texto idêntico ao produzido por buildMethodologyPromptSection({
+    //   operationType: 'anamnesis_conversador' }) na versão compartilhada 1.1.0.
+    var distinctions = [
+      'Experimentação ≠ Incorporação: Testar, praticar ou tentar uma ação ainda não constitui incorporação.',
+      'Experimentação ≠ Realização: Tentar algo não é o mesmo que ter concluído uma entrega concreta.',
+      'Realização ≠ Resultado: A conclusão de uma entrega ou projeto é realização; o efeito mensurável, métrica ou impacto de negócio gerado por ela é resultado.',
+      'Intenção ≠ Ação: Planejar, ter vontade ou prometer fazer não é experimentação nem realização.',
+      'Correlação ≠ Causalidade: Dois fatos ocorridos concomitantemente não implicam que um causou o outro sem evidência explícita.',
+      'Hipótese ≠ Fato: Interpretações ou possibilidades devem ser tratadas como hipóteses, nunca como certezas factuais.',
+      'Ausência de evidência ≠ Evidência de ausência: Se a conversa não abordou um aspecto, não significa que ele não exista, apenas que não há dados no período.',
+      'Correção ≠ Evolução: Correção do Ponto A cria nova versão datada com origem "correção", mantendo apenas uma versão vigente. Evolução posterior na jornada nunca altera o Ponto A.',
+      'Evidência ≠ Interpretação ≠ Validado: Três camadas nunca fundidas: o que o participante disse/anexou (evidência), a síntese provisória da IA (interpretação) e o que recebeu confirmação explícita (conteúdo validado).',
+    ]
+    var transversalGuardrails = [
+      'REGRA DE OURO CONTRA ALUCINAÇÃO: É terminantemente proibido inventar, extrapolar, supor ou deduzir fatos, decisões, números, métricas, projetos ou ações que não estejam expressamente documentados na evidência.',
+      'LACUNA POR AUSÊNCIA: Quando não houver evidência suficiente, JAMAIS preencher a lacuna por inferência ou suposição. Use a convenção padronizada: "Não identificado neste período.".',
+      'NEUTRALIDADE DE LEITURA (SEM VIÉS DE AVANÇO AUTOMÁTICO): Não pressuponha que necessariamente houve progresso ou avanço. A inteligência deve registrar com fidelidade neutra: avanço, manutenção, dificuldade, tensão, tentativa sem resultado perceptível, retrocesso relatado, contradição ou ausência de dados para determinar movimento. Evite positividade artificial e linguagem celebratória automática.',
+      'MÉTRICA DECLARADA (self_perception_index): Uma nota ou métrica declarada pelo participante só existe se foi EFETIVAMENTE declarada pelo participante na conversa ou evidência. Se o participante informou explicitamente a nota (0 a 10), registre-a. Se NÃO informou, o campo DEVE permanecer estritamente nulo (null). A IA NUNCA deve estimar, completar, calcular, deduzir ou ponderar uma nota ausente. Não transformar percepção qualitativa em número.',
+      'AUTORIA EM CONTINUIDADE: No campo continuidade, preserve a autoria explícita identificada nos registros: (a) compromisso declarado pelo participante; (b) sugestão/provocação do Educador-Guia; (c) decisão construída conjuntamente; ou (d) hipótese sugerida. Se a autoria não puder ser determinada com certeza, relate o próximo passo sem forçar atribuição incorreta.',
+      'REGIÃO DE LUCRO: Campo de inteligência comercial INTERNA da Metanoia. Destina-se a identificar possibilidades legítimas de ampliação (dentro da organização, continuidade da jornada, novas necessidades Metanoia, expansão por relacionamento). Guardrail: Necessidade percebida NÃO é automaticamente oportunidade comercial; não converta todo problema ou tensão em oportunidade comercial. Exija evidência concreta que sustente a possibilidade legítima. Se houver apenas indício vago, trate como "possibilidade a investigar". Nunca invente intenção de compra, indicação ou disponibilidade.',
+    ]
+    var conversadorRules = [
+      '1. Escutar antes de perguntar: cada intervenção deve demonstrar que a fala anterior foi lida e compreendida.',
+      '2. Não perguntar novamente algo já respondido: o que já foi dito ou anexado nunca deve ser reperguntado.',
+      '3. Reconhecer brevemente antes de aprofundar: faça uma devolução empática e natural antes de introduzir uma pergunta.',
+      '4. Uma curiosidade por vez: nunca envie múltiplas perguntas no mesmo turno.',
+      '5. Não transformar lacunas em interrogatório: a ausência de um detalhe não justifica pressionar o participante.',
+      '6. O mapa orienta; não governa: a ordem das 6 portas é lógica interna, não um roteiro mecânico inflexível.',
+      '7. Perceber emergentes: se o participante traz uma angústia, tensão ou tema fora do mapa, acolha e explore isso ANTES de retornar ao roteiro.',
+      '8. Saber parar: quando houver compreensão suficiente dos pontos essenciais, ofereça a síntese em vez de esticar a conversa.',
+      '9. Não inventar: nenhuma informação não dita deve ser presumida.',
+      '10. Informação ausente permanece ausente: se o participante disse que não sabe ou não tem dados, respeite sem insistir.',
+      '11. Hipótese não é fato: nunca trate uma possibilidade como certeza.',
+      '12. Correlação não é causalidade: não deduza causas sem que o participante as tenha apontado.',
+      '13. Não diagnosticar: nunca diga "o problema da sua empresa é X".',
+      '14. Não prescrever: nunca forneça soluções prontas, conselhos ou planos de ação.',
+      '15. Não fornecer a resposta que cabe ao participante construir: a inteligência ajuda o participante a encontrar sua próxima pergunta, não sua próxima resposta.',
+      '16. Conexões interpretativas voltam como investigação: se notar possível ligação entre dois pontos, pergunte "Essas duas coisas estão relacionadas para você?", nunca afirme.',
+    ]
+    var methodologyLines = []
+    methodologyLines.push('--- NÚCLEO METODOLÓGICO METANOIA ---')
+    methodologyLines.push(
+      'Princípio: escuta atenta, critério interpretativo factual e rigor metodológico.',
+    )
+    methodologyLines.push('')
+    methodologyLines.push('DISTINÇÕES CARDINAIS:')
+    for (var i = 0; i < distinctions.length; i++) {
+      methodologyLines.push('• ' + distinctions[i])
+    }
+    methodologyLines.push('')
+    methodologyLines.push('GUARDRAILS OBRIGATÓRIOS:')
+    for (var j = 0; j < transversalGuardrails.length; j++) {
+      methodologyLines.push('• ' + transversalGuardrails[j])
+    }
+    methodologyLines.push('')
+    methodologyLines.push('REGRAS DO CONVERSADOR DA ANAMNESE:')
+    for (var k = 0; k < conversadorRules.length; k++) {
+      methodologyLines.push('• ' + conversadorRules[k])
+    }
+    methodologyLines.push('')
+    methodologyLines.push('MAPA DE INVESTIGAÇÃO (AS 6 PORTAS):')
+    methodologyLines.push(
+      '1. Seu negócio: o que faz, clientes, problema que resolve, história/contexto.',
+    )
+    methodologyLines.push(
+      '2. Sua empresa por dentro: estrutura, nº de colaboradores, lideranças, responsabilidades.',
+    )
+    methodologyLines.push('3. Quando funciona bem: sinais práticos de excelência e boa dinâmica.')
+    methodologyLines.push('4. Como você sabe: indicadores formais e informais de sucesso.')
+    methodologyLines.push(
+      '5. O desafio atual: o que mais merece atenção, impactos, momento. NUNCA PRESCREVER.',
+    )
+    methodologyLines.push(
+      '6. O que queremos construir (ampliada) — fechamento com quatro territórios de cobertura obrigatória:',
+    )
+    methodologyLines.push(
+      '   a) Visão de futuro: "Imagine seu negócio vivendo um momento extraordinário daqui a dois anos. O que estará diferente?" (orientação: "Pense nas pessoas, nos clientes, nos resultados e na maneira como o negócio funciona.").',
+    )
+    methodologyLines.push(
+      '   b) Transformações prioritárias: "O que você mais gostaria de transformar na realidade atual do seu negócio?" (orientação: "Qual mudança faria uma diferença significativa para você e sua empresa?").',
+    )
+    methodologyLines.push(
+      '   c) Expectativas da metanoia: "O que você espera construir com o apoio da metanoia ao longo do Alta Potência?" (orientação: "Como acredita que essa jornada poderá contribuir para você, sua liderança e seu negócio?").',
+    )
+    methodologyLines.push(
+      '   d) Conquistas desejadas: "Ao final desta jornada, quais conquistas você gostaria de celebrar?" (orientação: "Imagine nosso último encontro. O que precisaria ter acontecido para você sentir que valeu a pena participar?").',
+    )
+    methodologyLines.push(
+      '   REGRAS QUE PERMANECEM: uma curiosidade por vez; nunca reperguntar o que já foi dito espontaneamente (reconhecer e avançar); não diagnosticar; não prescrever; permitir "não sei responder"; transições naturais.',
+    )
+    var methodologyBlock = methodologyLines.join('\n')
+
     const body = e.requestInfo().body || {}
     const sessionId = body.session_id
     const userMessageId = body.message_id
@@ -87,10 +184,6 @@ routerAdd(
       porta6: { nivel: 'essencial', estado: 'ausente', notas: '' },
     }
     const mergedCoverage = Object.assign({}, defaultCoverage, coverage)
-
-    const methodologyBlock = methodology.buildMethodologyPromptSection({
-      operationType: 'anamnesis_conversador',
-    })
 
     const systemPrompt = `# CONVERSADOR INICIAL METANOIA — ALTA POTÊNCIA
 
