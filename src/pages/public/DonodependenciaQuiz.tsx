@@ -129,7 +129,11 @@ export default function DonodependenciaQuiz() {
   const handleContact = async () => {
     setContactError('')
     const emailLimpo = email.trim()
-    if (emailLimpo && !isEmail(emailLimpo)) {
+    if (!emailLimpo) {
+      setContactError('Informe seu e-mail para receber a conclusão do seu Índice')
+      return
+    }
+    if (!isEmail(emailLimpo)) {
       setContactError('E-mail inválido')
       return
     }
@@ -424,9 +428,7 @@ export default function DonodependenciaQuiz() {
               <Button
                 className="w-full h-11 bg-primary hover:bg-primary/90"
                 onClick={handleContact}
-                disabled={
-                  submitting || !nome.trim() || !consentiu || (!whatsapp.trim() && !email.trim())
-                }
+                disabled={submitting || !nome.trim() || !email.trim() || !consentiu}
               >
                 {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
                 Enviar
