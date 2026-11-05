@@ -487,8 +487,21 @@ export function RaioXTab({ participant, data }: { participant: any; data: RaioXD
                           </p>
                         )}
                         {msg.transcription_status === 'falha' && (
-                          <p className="text-[11px] text-red-400">
-                            {msg.transcription_error || 'Falha na transcrição do áudio.'}
+                          <div className="p-2 rounded bg-stone-800/60 border border-stone-700 text-[11px] text-stone-300 space-y-1">
+                            <p className="text-amber-300 font-medium">
+                              Áudio original preservado com segurança.
+                            </p>
+                            <p className="text-[10px] text-stone-400">
+                              {msg.transcription_error?.includes('OPENAI_API_KEY')
+                                ? 'Transcrição automática indisponível no momento (serviço STT não configurado). O áudio permanece salvo para consulta.'
+                                : msg.transcription_error ||
+                                  'Falha na transcrição automática. Áudio preservado.'}
+                            </p>
+                          </div>
+                        )}
+                        {msg.transcription_status === 'nao_aplica' && (
+                          <p className="text-[10px] text-stone-400 italic">
+                            Áudio original gravado e preservado.
                           </p>
                         )}
                         {msg.transcription_status === 'concluida' && msg.transcription_raw && (

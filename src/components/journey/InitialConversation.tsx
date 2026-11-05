@@ -210,7 +210,10 @@ export function InitialConversation({
     }
   }, [session.id, isGuidedMode])
 
-  // Setup Web Speech API para Ditado
+  // Setup Web Speech API para Ditado com deduplicação de transcrição contínua
+  const baseTextBeforeDictationRef = useRef<string>('')
+  const lastFinalTranscriptRef = useRef<string>('')
+
   useEffect(() => {
     const SpeechRecognition =
       (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
@@ -221,11 +224,35 @@ export function InitialConversation({
       recognition.lang = 'pt-BR'
 
       recognition.onresult = (event: any) => {
-        let transcript = ''
-        for (let i = event.resultIndex; i < event.results.length; i++) {
-          transcript += event.results[i][0].transcript
+        let accumulatedFinal = ''
+        let currentInterim = ''
+
+        // Reconstitui o resultado cumulativo da sessão de reconhecimento atual
+        for (let i = 0; i < event.results.length; i++) {
+          const res = event.results[i]
+          const piece = res[0] && res[0].transcript ? res[0].transcript.trim() : ''
+          if (!piece) continue
+
+          if (res.isFinal) {
+            accumulatedFinal = accumulatedFinal ? `${accumulatedFinal} ${piece}` : piece
+          } else {
+            currentInterim = currentInterim ? `${currentInterim} ${piece}` : piece
+          }
         }
-        setTextInput((prev) => (prev ? `${prev} ${transcript}` : transcript))
+
+        lastFinalTranscriptRef.current = accumulatedFinal
+
+        // Combina o texto prévio com o que foi reconhecido nesta sessão de ditado
+        const base = baseTextBeforeDictationRef.current.trim()
+        const fullDictated = [accumulatedFinal, currentInterim].filter(Boolean).join(' ').trim()
+
+        if (base && fullDictated) {
+          setTextInput(`${base} ${fullDictated}`)
+        } else if (fullDictated) {
+          setTextInput(fullDictated)
+        } else {
+          setTextInput(base)
+        }
       }
 
       recognition.onerror = (err: any) => {
@@ -255,6 +282,9 @@ export function InitialConversation({
       setIsDictating(false)
     } else {
       try {
+        // Fixa a base anterior ao início da fala para nunca duplicar na reconexão
+        baseTextBeforeDictationRef.current = textInput.trim()
+        lastFinalTranscriptRef.current = ''
         speechRecognitionRef.current.start()
         setIsDictating(true)
       } catch (err) {
@@ -365,6 +395,18 @@ export function InitialConversation({
     const hasFiles = selectedFiles.length > 0
 
     if (!trimmedText && !hasAudio && !hasFiles) return
+
+    // Se o ditado estiver ativo ao enviar, parar o reconhecimento de voz
+    if (isDictating && speechRecognitionRef.current) {
+      try {
+        speechRecognitionRef.current.stop()
+      } catch {
+        /* intentionally ignored */
+      }
+      setIsDictating(false)
+    }
+    baseTextBeforeDictationRef.current = ''
+    lastFinalTranscriptRef.current = ''
 
     setIsSending(true)
 
@@ -688,16 +730,25 @@ export function InitialConversation({
                       </div>
                     )}
                     {msg.transcription_status === 'falha' && (
-                      <div className="p-2 mt-1 rounded bg-red-950/40 border border-red-800 text-[11px] text-red-300 space-y-1">
-                        <p>{msg.transcription_error || 'Falha temporária ao transcrever.'}</p>
-                        <Button
-                          variant="link"
-                          size="sm"
-                          onClick={() => transcribeAudioMessage(msg.id)}
-                          className="h-auto p-0 text-red-200 underline text-[11px]"
-                        >
-                          Tentar novamente
-                        </Button>
+                      <div className="p-2 mt-1 rounded bg-stone-800/80 border border-stone-700 text-[11px] text-stone-300 space-y-1">
+                        <p className="text-amber-300 font-medium">
+                          Áudio gravado e preservado com sucesso.
+                        </p>
+                        <p className="text-[10px] text-stone-400">
+                          {msg.transcription_error?.includes('OPENAI_API_KEY')
+                            ? 'Transcrição automática indisponível no momento. Sua gravação foi arquivada.'
+                            : msg.transcription_error || 'Transcrição automática indisponível.'}
+                        </p>
+                        {!msg.transcription_error?.includes('OPENAI_API_KEY') && (
+                          <Button
+                            variant="link"
+                            size="sm"
+                            onClick={() => transcribeAudioMessage(msg.id)}
+                            className="h-auto p-0 text-metanoia-orange-300 underline text-[11px]"
+                          >
+                            Tentar novamente
+                          </Button>
+                        )}
                       </div>
                     )}
                   </div>
