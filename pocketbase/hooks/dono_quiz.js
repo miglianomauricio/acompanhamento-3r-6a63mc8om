@@ -197,13 +197,35 @@ routerAdd('POST', '/backend/v1/dono-quiz/contact', function (e) {
   }
 
   // Envio transacional da conclusão do Índice ao e-mail informado.
-  // Textos espelham DONO_QUIZ_INDICE_FAIXAS de src/services/dono-quiz.ts
-  // (manter sincronizados). Lança erro em caso de falha — quem chama registra em log.
+  // Textos e BOTÕES espelham DONO_QUIZ_INDICE_FAIXAS / DONO_QUIZ_WHATSAPP_CTA
+  // de src/services/dono-quiz.ts (manter sincronizados). Lança erro em caso
+  // de falha — quem chama registra em log.
   // Decisão de produto: o e-mail mostra APENAS o Índice de Donodependência e o
   // texto da faixa — nunca nomes nem pontuações das dimensões (sabotadores).
+  //
+  // Remetente: por padrão usa o remetente configurado no painel
+  // (Settings > Mail settings > senderAddress), que é o endereço verificado
+  // pela plataforma de envio. O endereço fixo anterior, escrito no código,
+  // fazia o provedor recusar/rejeitar a mensagem ("não recebemos") mesmo
+  // com o envio registrado como "sent". Override opcional via variável de
+  // ambiente DONO_QUIZ_SENDER_EMAIL.
+  function resolveSender() {
+    try {
+      var settings = $app.settings()
+      var meta = settings.meta || {}
+      if (meta.senderAddress) return meta.senderAddress
+    } catch (sErr) {
+      console.log('[dono-quiz] remetente: nao foi possivel ler settings: ' + sErr)
+    }
+    var viaEnv = $os.getenv('DONO_QUIZ_SENDER_EMAIL')
+    if (viaEnv) return viaEnv
+    return 'metanoia@metanoia.com.br'
+  }
+
   function enviarConclusaoPorEmail(rec, destino) {
     // Faixas e textos EXATOS aprovados pelo usuário — usar VERBATIM
     // (espelham DONO_QUIZ_INDICE_FAIXAS de src/services/dono-quiz.ts).
+    var WHATS_LINK = 'https://wa.me/551138731953'
     var FAIXAS = [
       {
         min: 0,
@@ -211,26 +233,29 @@ routerAdd('POST', '/backend/v1/dono-quiz/contact', function (e) {
         paragrafos: [
           'Suas respostas revelam um negócio que respira com autonomia — decisões que fluem, operações que sustentam o dia a dia sem depender da presença constante do dono.',
           'Autonomia, porém, não é estado permanente: se cultiva todos os dias. E o próximo degrau é transformá-la em alta potência.',
-          'A metanoia segue à disposição para caminhar junto nessa etapa.',
+          'Você se sente realmente livre? A metanoia pode ajudá-lo a conquistar a liberdade verdadeira na vida e nos negócios.',
         ],
+        cta: 'conquiste a liberdade',
       },
       {
         min: 34,
         max: 66,
         paragrafos: [
-          'Suas respostas revelam um negócio que ainda carrega dependência — e isso tem um custo que aparece no dia a dia: decisões que esperam autorização, crescimento que espera o momento.',
-          'A dependência, porém, não é destino: nasce de comportamentos — e comportamentos se transformam.',
-          'O próximo passo é o desenvolvimento da autonomia do time. Nossos educadores podem apresentar caminhos para uma liderança de alta potência.',
+          'Suas respostas revelam um negócio que ainda carrega dependência — e isso tem um custo que aparece no dia a dia: decisões que esperam autorização, crescimento que não acontece.',
+          'A dependência é um estado, precisa continuar assim?',
+          'Se você deseja alcançar uma liberdade verdadeira na vida e nos negócios a metanoia tem um caminho consistente para essa transformação.',
         ],
+        cta: 'caminho para liberdade',
       },
       {
         min: 67,
         max: 100,
         paragrafos: [
-          'Suas respostas revelam um negócio que depende do dono para quase tudo — e isso cobra um preço alto: liberdade, descanso e crescimento que avança apenas com a presença constante de quem lidera.',
-          'Reconhecer esse quadro já é o primeiro passo da transformação. Ninguém sai dessa condição trabalhando mais — sai mudando a forma de liderar.',
-          'Que tal aprofundar essa descoberta? Nossos educadores podem apresentar caminhos concretos para uma liderança de alta potência.',
+          'Suas respostas revelam um negócio que depende do dono para quase tudo — e isso cobra um preço alto: liberdade, descanso e crescimento que avança apenas com a presença constante de quem lidera. Mas, não precisa continuar assim.',
+          'Reconhecer esse quadro já é o primeiro passo da transformação.',
+          'Para conquistar a liberdade na vida e nos negócios a metanoia propõe um caminho concreto de transformação.',
         ],
+        cta: 'sua liberdade',
       },
     ]
     var TITULO = 'Sua conclusão do Índice de Donodependência'
@@ -291,6 +316,14 @@ routerAdd('POST', '/backend/v1/dono-quiz/contact', function (e) {
       '<div style="border:1px solid #e7e5e4;border-radius:12px;padding:18px;margin-top:14px;text-align:left;">' +
       blocosFaixa +
       '</div>' +
+      // Botão por faixa — abre o WhatsApp da metanoia (mesma CTA da tela final)
+      '<div style="margin:22px 0 0;text-align:center;">' +
+      '<a href="' +
+      WHATS_LINK +
+      '" style="display:inline-block;background:#7c3aed;color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;padding:12px 28px;border-radius:8px;">' +
+      faixa.cta +
+      '</a>' +
+      '</div>' +
       '<p style="margin:20px 0 0;font-size:13px;font-style:italic;line-height:1.6;color:#78716c;">' +
       DISCLAIMER +
       '</p>' +
@@ -308,13 +341,17 @@ routerAdd('POST', '/backend/v1/dono-quiz/contact', function (e) {
       DISCLAIMER +
       '\n\nmetanoia · Jornadas de Desenvolvimento'
 
+    var remetente = resolveSender()
     var message = new MailerMessage({
-      from: { address: 'metanoia@metanoia.com.br', name: 'metanoia' },
+      from: { address: remetente, name: 'metanoia' },
       to: [{ address: destino }],
       subject: 'Sua conclusão do Índice de Donodependência',
       html: html,
       text: texto,
     })
+    // Log ANTES do envio: se o provedor recusar o remetente o erro vem abaixo
+    // deste registro, apontando exatamente qual endereço foi tentado.
+    console.log('[dono-quiz] envio de conclusão: de=' + remetente + ' para=' + destino)
     $app.newMailClient().send(message)
     return 'enviado'
   }
@@ -369,18 +406,28 @@ routerAdd('POST', '/backend/v1/dono-quiz/contact', function (e) {
     rec.set('data_consentimento', new Date().toISOString())
     $app.save(rec)
 
-    // Devolutiva por e-mail: falha NÃO quebra o fluxo do participante (lead já gravado).
-    // Resultado registrado em log (aba "hooks"/"emails" do painel).
+    // Devolutiva por e-mail — o participante que autorizou o contato também
+    // recebe a conclusão por e-mail. Idempotente: nunca reenvia para quem já
+    // recebeu (nem reenvia o que falhou — painel decide reenvio manual, e o
+    // participante pode reenviar preenchendo o contato de novo).
+    var emails = rec.getStringSlice('emails_enviados') || []
     var envioEmail = 'nao_solicitado'
-    if (email) {
+    if (email && emails.indexOf('enviado') === -1) {
+      var jaTentou = emails.indexOf('falhou') !== -1
       try {
         envioEmail = enviarConclusaoPorEmail(rec, email)
+        emails.push(envioEmail)
+        rec.set('emails_enviados', emails)
+        $app.save(rec)
         console.log('[dono-quiz] envio de conclusão ' + envioEmail + ' participacao=' + rec.id)
       } catch (mailErr) {
         envioEmail = 'falhou'
+        rec.set('emails_enviados', emails.concat(['falhou']))
+        $app.save(rec)
         console.error(
           '[dono-quiz] falha no envio de conclusão por e-mail participacao=' +
             rec.id +
+            (jaTentou ? ' (reenvio apos falha anterior)' : '') +
             ': ' +
             (mailErr && mailErr.message ? mailErr.message : String(mailErr)),
         )

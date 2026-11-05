@@ -14,6 +14,7 @@ import {
   DONO_QUIZ_RESULT_INTRO,
   DONO_QUIZ_RESULT_DISCLAIMER,
   DONO_QUIZ_INDICE_LABEL,
+  DONO_QUIZ_WHATSAPP_URL,
   getDonoQuizIndiceFaixa,
   DONO_QUIZ_CONTACT_TITLE,
   DONO_QUIZ_CONTACT_INTRO_PARAGRAPHS,
@@ -150,7 +151,8 @@ export default function DonodependenciaQuiz() {
   // dimensões, 0–100) + o texto da faixa correspondente — por decisão de
   // produto, os nomes das dimensões/sabotadores NUNCA aparecem ao participante.
   const indice = result?.indice ?? null
-  const faixaTexto = indice !== null ? getDonoQuizIndiceFaixa(indice).texto : []
+  const faixa = indice !== null ? getDonoQuizIndiceFaixa(indice) : null
+  const faixaTexto = faixa ? faixa.texto : []
 
   return (
     <div className="min-h-screen bg-stone-50 flex flex-col">
@@ -304,6 +306,17 @@ export default function DonodependenciaQuiz() {
                 <p key={paragrafo}>{paragrafo}</p>
               ))}
             </div>
+
+            {/* Botão WhatsApp por faixa — abre a conversa com a metanoia */}
+            {faixa && (
+              <Button
+                size="lg"
+                className="w-full h-12 text-base bg-primary hover:bg-primary/90"
+                onClick={() => window.open(DONO_QUIZ_WHATSAPP_URL, '_blank', 'noopener,noreferrer')}
+              >
+                {faixa.cta}
+              </Button>
+            )}
 
             <p className="text-xs text-stone-500 italic flex items-start gap-2">
               <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5 text-stone-400" />

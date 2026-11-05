@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-05T11:22:57.168Z",
+  "generatedAt": "2026-11-05T12:50:18.604Z",
   "collections": [
     {
       "name": "users",
@@ -1941,6 +1941,13 @@
           "type": "number",
           "required": false,
           "system": false
+        },
+        {
+          "name": "emails_enviados",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["nao_solicitado", "enviado", "falhou"]
         }
       ],
       "indexes": [

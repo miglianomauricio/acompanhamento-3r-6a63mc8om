@@ -130,7 +130,14 @@ export interface DonoQuizIndiceFaixa {
   min: number
   max: number
   texto: string[]
+  /** Rótulo do botão WhatsApp da faixa (abre https://wa.me/551138731953). */
+  cta: string
 }
+
+// Textos EXATOS aprovados pelo usuário — usar VERBATIM. Cada faixa tem o
+// rótulo do próprio botão WhatsApp; o número é o mesmo para as três.
+export const DONO_QUIZ_WHATSAPP_NUMBER = '551138731953'
+export const DONO_QUIZ_WHATSAPP_URL = 'https://wa.me/551138731953'
 
 export const DONO_QUIZ_INDICE_FAIXAS: DonoQuizIndiceFaixa[] = [
   {
@@ -139,26 +146,29 @@ export const DONO_QUIZ_INDICE_FAIXAS: DonoQuizIndiceFaixa[] = [
     texto: [
       'Suas respostas revelam um negócio que respira com autonomia — decisões que fluem, operações que sustentam o dia a dia sem depender da presença constante do dono.',
       'Autonomia, porém, não é estado permanente: se cultiva todos os dias. E o próximo degrau é transformá-la em alta potência.',
-      'A metanoia segue à disposição para caminhar junto nessa etapa.',
+      'Você se sente realmente livre? A metanoia pode ajudá-lo a conquistar a liberdade verdadeira na vida e nos negócios.',
     ],
+    cta: 'conquiste a liberdade',
   },
   {
     min: 34,
     max: 66,
     texto: [
-      'Suas respostas revelam um negócio que ainda carrega dependência — e isso tem um custo que aparece no dia a dia: decisões que esperam autorização, crescimento que espera o momento.',
-      'A dependência, porém, não é destino: nasce de comportamentos — e comportamentos se transformam.',
-      'O próximo passo é o desenvolvimento da autonomia do time. Nossos educadores podem apresentar caminhos para uma liderança de alta potência.',
+      'Suas respostas revelam um negócio que ainda carrega dependência — e isso tem um custo que aparece no dia a dia: decisões que esperam autorização, crescimento que não acontece.',
+      'A dependência é um estado, precisa continuar assim?',
+      'Se você deseja alcançar uma liberdade verdadeira na vida e nos negócios a metanoia tem um caminho consistente para essa transformação.',
     ],
+    cta: 'caminho para liberdade',
   },
   {
     min: 67,
     max: 100,
     texto: [
-      'Suas respostas revelam um negócio que depende do dono para quase tudo — e isso cobra um preço alto: liberdade, descanso e crescimento que avança apenas com a presença constante de quem lidera.',
-      'Reconhecer esse quadro já é o primeiro passo da transformação. Ninguém sai dessa condição trabalhando mais — sai mudando a forma de liderar.',
-      'Que tal aprofundar essa descoberta? Nossos educadores podem apresentar caminhos concretos para uma liderança de alta potência.',
+      'Suas respostas revelam um negócio que depende do dono para quase tudo — e isso cobra um preço alto: liberdade, descanso e crescimento que avança apenas com a presença constante de quem lidera. Mas, não precisa continuar assim.',
+      'Reconhecer esse quadro já é o primeiro passo da transformação.',
+      'Para conquistar a liberdade na vida e nos negócios a metanoia propõe um caminho concreto de transformação.',
     ],
+    cta: 'sua liberdade',
   },
 ]
 
