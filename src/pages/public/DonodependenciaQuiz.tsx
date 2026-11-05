@@ -20,6 +20,7 @@ import {
   DONO_QUIZ_CONTACT_INTRO_PARAGRAPHS,
   DONO_QUIZ_CONTACT_QUESTION,
   DONO_QUIZ_EMAIL_LABEL,
+  DONO_QUIZ_NOME_LABEL,
   DONO_QUIZ_WHATSAPP_HINT,
   DONO_QUIZ_PRIVACY_URL,
   captureDonoQuizUtm,
@@ -66,6 +67,7 @@ export default function DonodependenciaQuiz() {
     Array(DONO_QUIZ_ITEMS.length).fill(null),
   )
   const [result, setResult] = useState<DonoQuizFinishResult | null>(null)
+  const [nome, setNome] = useState('')
   const [whatsapp, setWhatsapp] = useState('')
   const [email, setEmail] = useState('')
   const [consentiu, setConsentiu] = useState(false)
@@ -133,7 +135,7 @@ export default function DonodependenciaQuiz() {
     }
     setSubmitting(true)
     try {
-      await submitDonoQuizContact(sessionToken, whatsapp.trim(), emailLimpo)
+      await submitDonoQuizContact(sessionToken, whatsapp.trim(), emailLimpo, nome.trim())
       setStage('confirmado')
     } catch (err: any) {
       setContactError(
@@ -307,11 +309,11 @@ export default function DonodependenciaQuiz() {
               ))}
             </div>
 
-            {/* Botão WhatsApp por faixa — abre a conversa com a metanoia */}
+            {/* Botão VERDE com o texto da faixa — abre a conversa no WhatsApp */}
             {faixa && (
               <Button
                 size="lg"
-                className="w-full h-12 text-base bg-primary hover:bg-primary/90"
+                className="w-full h-12 text-base bg-green-600 hover:bg-green-700 text-white"
                 onClick={() => window.open(DONO_QUIZ_WHATSAPP_URL, '_blank', 'noopener,noreferrer')}
               >
                 {faixa.cta}
@@ -349,6 +351,20 @@ export default function DonodependenciaQuiz() {
               <p className="text-[15px] font-semibold text-stone-900">
                 {DONO_QUIZ_CONTACT_QUESTION}
               </p>
+              {/* Nome do participante — exigido para concluir */}
+              <div className="space-y-1.5">
+                <Label htmlFor="dono-nome" className="text-sm font-medium text-stone-800">
+                  {DONO_QUIZ_NOME_LABEL}
+                </Label>
+                <Input
+                  id="dono-nome"
+                  value={nome}
+                  onChange={(e) => setNome(e.target.value)}
+                  placeholder="Seu nome"
+                  className="h-11"
+                />
+              </div>
+
               {/* WhatsApp / celular — meio de contato da equipe */}
               <div className="space-y-1.5">
                 <Label htmlFor="dono-whatsapp" className="text-sm font-medium text-stone-800">
@@ -408,7 +424,9 @@ export default function DonodependenciaQuiz() {
               <Button
                 className="w-full h-11 bg-primary hover:bg-primary/90"
                 onClick={handleContact}
-                disabled={submitting || !whatsapp.trim() || !consentiu}
+                disabled={
+                  submitting || !nome.trim() || !consentiu || (!whatsapp.trim() && !email.trim())
+                }
               >
                 {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
                 Enviar

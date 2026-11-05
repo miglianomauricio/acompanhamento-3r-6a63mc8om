@@ -196,6 +196,9 @@ export const DONO_QUIZ_EMAIL_LABEL =
 export const DONO_QUIZ_WHATSAPP_HINT =
   'Caso queira que nossa equipe entre em contato com você para aprofundar essa conversa.'
 
+// Texto EXATO definido pelo usuário para a solicitação do nome (tela de contato)
+export const DONO_QUIZ_NOME_LABEL = 'Seu nome'
+
 export const DONO_QUIZ_PRIVACY_URL = '/politica-de-privacidade'
 
 export interface DonoQuizStartResult {
