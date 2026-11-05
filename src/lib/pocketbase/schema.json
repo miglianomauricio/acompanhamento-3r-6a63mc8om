@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-05T12:50:18.604Z",
+  "generatedAt": "2026-11-05T15:14:57.654Z",
   "collections": [
     {
       "name": "users",
@@ -1859,7 +1859,7 @@
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": ["whatsapp"]
+          "selectValues": ["whatsapp", "email"]
         },
         {
           "name": "contato",
@@ -1948,6 +1948,12 @@
           "required": false,
           "system": false,
           "selectValues": ["nao_solicitado", "enviado", "falhou"]
+        },
+        {
+          "name": "nome",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [

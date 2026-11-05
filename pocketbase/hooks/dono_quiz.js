@@ -203,22 +203,11 @@ routerAdd('POST', '/backend/v1/dono-quiz/contact', function (e) {
   // Decisão de produto: o e-mail mostra APENAS o Índice de Donodependência e o
   // texto da faixa — nunca nomes nem pontuações das dimensões (sabotadores).
   //
-  // Remetente: por padrão usa o remetente configurado no painel
-  // (Settings > Mail settings > senderAddress), que é o endereço verificado
-  // pela plataforma de envio. O endereço fixo anterior, escrito no código,
-  // fazia o provedor recusar/rejeitar a mensagem ("não recebemos") mesmo
-  // com o envio registrado como "sent". Override opcional via variável de
-  // ambiente DONO_QUIZ_SENDER_EMAIL.
+  // Remetente: fixado como metanoia@metanoia.com.br por decisão explícita do usuário.
+  // Permite override opcional via variável de ambiente DONO_QUIZ_SENDER_EMAIL.
   function resolveSender() {
-    try {
-      var settings = $app.settings()
-      var meta = settings.meta || {}
-      if (meta.senderAddress) return meta.senderAddress
-    } catch (sErr) {
-      console.log('[dono-quiz] remetente: nao foi possivel ler settings: ' + sErr)
-    }
     var viaEnv = $os.getenv('DONO_QUIZ_SENDER_EMAIL')
-    if (viaEnv) return viaEnv
+    if (viaEnv && typeof viaEnv === 'string' && viaEnv.trim()) return viaEnv.trim()
     return 'metanoia@metanoia.com.br'
   }
 
@@ -258,7 +247,8 @@ routerAdd('POST', '/backend/v1/dono-quiz/contact', function (e) {
         cta: 'sua liberdade',
       },
     ]
-    var TITULO = 'Sua conclusão do Índice de Donodependência'
+    var CABECALHO = 'Índice de donodependência'
+    var TITULO = 'O Índice de Donodependência é:'
     var DISCLAIMER =
       'Esta é uma experiência inicial de autopercepção, não um diagnóstico conclusivo.'
 
@@ -297,30 +287,40 @@ routerAdd('POST', '/backend/v1/dono-quiz/contact', function (e) {
       textoFaixa += faixa.paragrafos[p] + '\n\n'
     }
 
+    var nomeParticipante = rec.getString('nome') || ''
+    var saudacao = nomeParticipante
+      ? '<p style="margin:0 0 16px;font-size:16px;color:#1c1917;">Olá, <strong>' +
+        nomeParticipante +
+        '</strong>,</p>'
+      : ''
+
     var html =
       '<!DOCTYPE html><html><body style="margin:0;padding:0;background:#fafaf9;font-family:Arial,Helvetica,sans-serif;">' +
       '<div style="max-width:560px;margin:0 auto;padding:24px 16px;text-align:center;">' +
-      '<p style="margin:0 0 6px;font-size:12px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;color:#7c3aed;">Índice de Donodependência</p>' +
-      '<h1 style="margin:0 0 8px;font-size:24px;line-height:1.3;color:#1c1917;">' +
-      TITULO +
+      '<p style="margin:0 0 6px;font-size:12px;font-weight:bold;letter-spacing:2px;text-transform:uppercase;color:#7c3aed;">metanoia · Quiz Donodependência</p>' +
+      '<h1 style="margin:0 0 12px;font-size:24px;line-height:1.3;color:#1c1917;font-weight:bold;">' +
+      CABECALHO +
       '</h1>' +
-      '<div style="margin:24px 0 6px;">' +
-      '<span style="display:inline-block;border:2px solid #7c3aed;border-radius:14px;padding:14px 30px;background:#ffffff;">' +
-      '<span style="font-size:44px;font-weight:bold;color:#1c1917;">' +
+      saudacao +
+      '<div style="margin:20px 0 10px;">' +
+      '<p style="margin:0 0 10px;font-size:15px;font-weight:600;color:#57534e;">' +
+      TITULO +
+      '</p>' +
+      '<span style="display:inline-block;border:2px solid #16a34a;border-radius:14px;padding:16px 34px;background:#ffffff;box-shadow:0 2px 8px rgba(0,0,0,0.04);">' +
+      '<span style="font-size:48px;font-weight:bold;color:#1c1917;line-height:1;">' +
       indice +
       '</span>' +
       '<span style="font-size:16px;color:#78716c;">&nbsp;/ 100</span>' +
       '</span>' +
-      '<p style="margin:10px 0 0;font-size:13px;font-weight:bold;letter-spacing:1px;text-transform:uppercase;color:#7c3aed;">Índice de Donodependência</p>' +
       '</div>' +
-      '<div style="border:1px solid #e7e5e4;border-radius:12px;padding:18px;margin-top:14px;text-align:left;">' +
+      '<div style="border:1px solid #e7e5e4;border-radius:12px;padding:20px;margin-top:16px;text-align:left;background:#ffffff;">' +
       blocosFaixa +
       '</div>' +
-      // Botão por faixa — abre o WhatsApp da metanoia (mesma CTA da tela final)
-      '<div style="margin:22px 0 0;text-align:center;">' +
+      // Botão verde por faixa — abre o WhatsApp da metanoia (551138731953)
+      '<div style="margin:24px 0 0;text-align:center;">' +
       '<a href="' +
       WHATS_LINK +
-      '" style="display:inline-block;background:#7c3aed;color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;padding:12px 28px;border-radius:8px;">' +
+      '" style="display:inline-block;background:#16a34a;color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;padding:14px 30px;border-radius:8px;box-shadow:0 2px 6px rgba(22,163,74,0.3);">' +
       faixa.cta +
       '</a>' +
       '</div>' +
@@ -331,13 +331,19 @@ routerAdd('POST', '/backend/v1/dono-quiz/contact', function (e) {
       '</div></body></html>'
 
     var texto =
-      TITULO +
+      CABECALHO +
       '\n\n' +
-      'Índice de Donodependência: ' +
+      (nomeParticipante ? 'Olá, ' + nomeParticipante + ',\n\n' : '') +
+      TITULO +
+      ' ' +
       indice +
       '/100\n\n' +
       textoFaixa +
-      '\n' +
+      '\nWhatsApp (55 11 3873-1953): ' +
+      WHATS_LINK +
+      ' (' +
+      faixa.cta +
+      ')\n\n' +
       DISCLAIMER +
       '\n\nmetanoia · Jornadas de Desenvolvimento'
 
@@ -345,20 +351,35 @@ routerAdd('POST', '/backend/v1/dono-quiz/contact', function (e) {
     var message = new MailerMessage({
       from: { address: remetente, name: 'metanoia' },
       to: [{ address: destino }],
-      subject: 'Sua conclusão do Índice de Donodependência',
+      subject: CABECALHO,
       html: html,
       text: texto,
     })
-    // Log ANTES do envio: se o provedor recusar o remetente o erro vem abaixo
-    // deste registro, apontando exatamente qual endereço foi tentado.
-    console.log('[dono-quiz] envio de conclusão: de=' + remetente + ' para=' + destino)
+    // Log ANTES do envio: registra remetente e destino
+    console.log(
+      '[dono-quiz] envio de conclusão: de=' +
+        remetente +
+        ' para=' +
+        destino +
+        ' participacao=' +
+        rec.id,
+    )
     $app.newMailClient().send(message)
+    console.log(
+      '[dono-quiz] envio de conclusão entregue ao mailer: de=' +
+        remetente +
+        ' para=' +
+        destino +
+        ' participacao=' +
+        rec.id,
+    )
     return 'enviado'
   }
 
   const body = e.requestInfo().body || {}
   const sessionToken = typeof body.session_token === 'string' ? body.session_token.trim() : ''
-  const canal = body.canal
+  const canal = body.canal || 'whatsapp'
+  const nome = typeof body.nome === 'string' ? body.nome.trim() : ''
   const contato = typeof body.contato === 'string' ? body.contato.trim() : ''
   const email = typeof body.email === 'string' ? body.email.trim() : ''
   const consentiu = body.consentimento === true
@@ -366,18 +387,20 @@ routerAdd('POST', '/backend/v1/dono-quiz/contact', function (e) {
   if (!sessionToken || sessionToken.length < 8 || sessionToken.length > 64) {
     return e.badRequestError('session_token inválido')
   }
-  if (canal !== 'whatsapp') {
+  if (canal !== 'whatsapp' && canal !== 'email') {
     return e.badRequestError('Canal de contato inválido')
   }
-  if (!contato) {
-    return e.badRequestError('Informe o contato')
+  if (!email && !contato) {
+    return e.badRequestError('Informe seu e-mail ou WhatsApp')
   }
   if (email && !isEmail(email)) {
     return e.badRequestError('E-mail inválido')
   }
 
-  var digits = normalizeWhatsapp(contato)
-  if (!digits) return e.badRequestError('Número de WhatsApp inválido')
+  var digits = contato ? normalizeWhatsapp(contato) : ''
+  if (canal === 'whatsapp' && contato && !digits) {
+    return e.badRequestError('Número de WhatsApp inválido')
+  }
 
   if (!consentiu) {
     return e.badRequestError('Consentimento obrigatório para registrar o contato')
@@ -394,14 +417,10 @@ routerAdd('POST', '/backend/v1/dono-quiz/contact', function (e) {
       return e.notFoundError('Participação não encontrada')
     }
 
-    // Idempotência: já informou contato antes → devolve sucesso sem duplicar
-    if (rec.getBool('consentido') && rec.getString('contato')) {
-      return e.json(200, { ok: true, id: rec.id, ja_enviado: true })
-    }
-
-    rec.set('canal_contato', canal)
-    rec.set('contato', digits)
-    rec.set('email', email)
+    if (nome) rec.set('nome', nome)
+    if (canal) rec.set('canal_contato', canal)
+    if (digits) rec.set('contato', digits)
+    if (email) rec.set('email', email)
     rec.set('consentido', true)
     rec.set('data_consentimento', new Date().toISOString())
     $app.save(rec)
@@ -511,8 +530,8 @@ routerAdd('GET', '/backend/v1/dono-quiz/leads', function (e) {
         if (r.getBool('consentido')) monthMap[mKey].contatos++
       }
 
-      // Camada "Leads": APENAS quem consentiu
-      if (r.getBool('consentido') && r.getString('contato')) {
+      // Camada "Leads": APENAS quem consentiu (seja com WhatsApp ou e-mail)
+      if (r.getBool('consentido') && (r.getString('contato') || r.getString('email'))) {
         var contatoRaw = r.getString('contato')
         var contatoFormatado = contatoRaw
         if (contatoRaw.length >= 10) {
@@ -528,7 +547,8 @@ routerAdd('GET', '/backend/v1/dono-quiz/leads', function (e) {
           id: r.id,
           created: r.getString('created'),
           data_consentimento: r.getString('data_consentimento'),
-          canal_contato: 'whatsapp',
+          canal_contato: r.getString('canal_contato') || (contatoRaw ? 'whatsapp' : 'email'),
+          nome: r.getString('nome') || '',
           contato: contatoFormatado,
           email: r.getString('email') || '',
           status_relacionamento: r.getString('status_relacionamento') || 'novo_contato',
@@ -538,6 +558,7 @@ routerAdd('GET', '/backend/v1/dono-quiz/leads', function (e) {
           desesperanca: r.getInt('desesperanca'),
           dimensoes_destaque: r.getStringSlice('dimensoes_destaque') || [],
           indice: Math.round(r.getFloat('indice')),
+          emails_enviados: r.getStringSlice('emails_enviados') || [],
           utm_source: r.getString('utm_source') || '',
           utm_medium: r.getString('utm_medium') || '',
           utm_campaign: r.getString('utm_campaign') || '',

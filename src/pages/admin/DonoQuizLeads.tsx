@@ -91,7 +91,14 @@ export default function DonoQuizLeads() {
     const q = search.trim().toLowerCase()
     return leads.filter((l) => {
       if (statusFilter !== 'todos' && l.status_relacionamento !== statusFilter) return false
-      if (q && !(l.contato.toLowerCase().includes(q) || (l.email || '').toLowerCase().includes(q)))
+      if (
+        q &&
+        !(
+          (l.nome || '').toLowerCase().includes(q) ||
+          l.contato.toLowerCase().includes(q) ||
+          (l.email || '').toLowerCase().includes(q)
+        )
+      )
         return false
       return true
     })
@@ -318,7 +325,7 @@ export default function DonoQuizLeads() {
             <Input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Buscar contato ou e-mail..."
+              placeholder="Buscar nome, contato ou e-mail..."
               className="sm:max-w-xs"
             />
             <Select value={statusFilter} onValueChange={(v) => setStatusFilter(v as StatusFilter)}>
@@ -355,20 +362,29 @@ export default function DonoQuizLeads() {
                   className="rounded-lg border border-stone-200 p-4 flex flex-col lg:flex-row lg:items-center gap-4"
                 >
                   <div className="flex-1 min-w-0 space-y-1">
+                    {lead.nome && (
+                      <p className="text-sm font-semibold text-stone-900">{lead.nome}</p>
+                    )}
                     <div className="flex items-center gap-2 flex-wrap">
-                      <MessageCircle className="w-4 h-4 text-emerald-600" />
-                      <span className="font-medium text-stone-900 truncate">{lead.contato}</span>
-                      <a
-                        href={whatsappLink(lead.contato)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-xs text-emerald-700 hover:underline"
-                      >
-                        abrir WhatsApp
-                      </a>
+                      {lead.contato ? (
+                        <>
+                          <MessageCircle className="w-4 h-4 text-emerald-600" />
+                          <span className="font-medium text-stone-900 truncate">
+                            {lead.contato}
+                          </span>
+                          <a
+                            href={whatsappLink(lead.contato)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-xs text-emerald-700 hover:underline"
+                          >
+                            abrir WhatsApp
+                          </a>
+                        </>
+                      ) : null}
                       {(lead.email || '') !== '' && (
                         <>
-                          <span className="text-stone-300">·</span>
+                          {lead.contato && <span className="text-stone-300">·</span>}
                           <Mail className="w-4 h-4 text-stone-500" />
                           <span className="text-sm text-stone-700 truncate">{lead.email}</span>
                           <a
@@ -378,6 +394,18 @@ export default function DonoQuizLeads() {
                             enviar e-mail
                           </a>
                         </>
+                      )}
+                      {lead.emails_enviados && lead.emails_enviados.length > 0 && (
+                        <Badge
+                          variant="outline"
+                          className={
+                            lead.emails_enviados.includes('enviado')
+                              ? 'border-emerald-300 text-emerald-800 bg-emerald-50 text-[10px]'
+                              : 'border-amber-300 text-amber-800 bg-amber-50 text-[10px]'
+                          }
+                        >
+                          E-mail: {lead.emails_enviados.join(', ')}
+                        </Badge>
                       )}
                     </div>
                     <p className="text-xs text-stone-500">

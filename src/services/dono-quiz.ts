@@ -113,9 +113,8 @@ export const DONO_QUIZ_DEVOLUTIVAS: Record<
   },
 }
 
-export const DONO_QUIZ_RESULT_TITLE = 'O que pode estar alimentando a Donodependência?'
-export const DONO_QUIZ_RESULT_INTRO =
-  'Suas respostas oferecem algumas pistas sobre comportamentos que podem estar influenciando a autonomia da sua equipe e o desenvolvimento do seu negócio.'
+export const DONO_QUIZ_RESULT_TITLE = 'O Índice de Donodependência é:'
+export const DONO_QUIZ_RESULT_INTRO = ''
 export const DONO_QUIZ_RESULT_DISCLAIMER =
   'Esta é uma experiência inicial de autopercepção, não um diagnóstico conclusivo.'
 
@@ -221,7 +220,8 @@ export interface DonoQuizLead {
   id: string
   created: string
   data_consentimento: string
-  canal_contato: 'whatsapp'
+  canal_contato: 'whatsapp' | 'email' | string
+  nome?: string
   contato: string
   email: string
   status_relacionamento: DonoQuizRelationshipStatus
@@ -231,6 +231,7 @@ export interface DonoQuizLead {
   desesperanca: number
   dimensoes_destaque: DonoQuizDimensao[]
   indice: number
+  emails_enviados?: string[]
   utm_source: string
   utm_medium: string
   utm_campaign: string
@@ -325,14 +326,16 @@ export function submitDonoQuizContact(
   sessionToken: string,
   whatsapp: string,
   email: string,
+  nome?: string,
 ): Promise<DonoQuizContactResult> {
   return pb.send('/backend/v1/dono-quiz/contact', {
     method: 'POST',
     body: JSON.stringify({
       session_token: sessionToken,
-      canal: 'whatsapp',
-      contato: whatsapp,
-      email,
+      canal: whatsapp.trim() ? 'whatsapp' : 'email',
+      nome: nome ? nome.trim() : '',
+      contato: whatsapp.trim(),
+      email: email.trim(),
       consentimento: true,
     }),
     headers: { 'Content-Type': 'application/json' },
