@@ -163,7 +163,7 @@ routerAdd('POST', '/backend/v1/balanco/start', function (e) {
 // ---------------------------------------------------------------------------
 // PÚBLICO/LÍDER: state — cada chamador vê só a própria conversa
 // ---------------------------------------------------------------------------
-routerAdd('POST', '/backend/v1/balanco/state', function (e) {
+function handleBalancoState(e) {
   const body = e.requestInfo().body || {}
   const sessionToken = typeof body.session_token === 'string' ? body.session_token.trim() : ''
   const linkToken = typeof body.token === 'string' ? body.token.trim() : ''
@@ -337,7 +337,10 @@ routerAdd('POST', '/backend/v1/balanco/state', function (e) {
     out.push(item)
   }
   return e.json(200, { balances: out })
-})
+}
+
+routerAdd('POST', '/backend/v1/balanco/state', handleBalancoState)
+routerAdd('GET', '/backend/v1/balanco/list-journey', handleBalancoState)
 
 // ---------------------------------------------------------------------------
 // PÚBLICO/LÍDER: interact — conversa guiada com pergunta central + 1 aprofundamento
