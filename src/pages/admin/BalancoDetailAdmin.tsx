@@ -683,7 +683,7 @@ export default function BalancoDetailAdmin() {
         <CardHeader className="pb-2">
           <CardTitle className="text-base">Participações</CardTitle>
           <CardDescription>
-            {detail.counts.total} no total · {detail.counts.concluidas} concluídas
+            {detail.counts?.total ?? 0} no total · {detail.counts?.concluidas ?? 0} concluídas
           </CardDescription>
         </CardHeader>
         <CardContent>
