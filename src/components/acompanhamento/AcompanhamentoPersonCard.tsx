@@ -23,7 +23,7 @@ interface PersonCardProps {
 
 export function AcompanhamentoPersonCard({ person }: PersonCardProps) {
   const targetUrl = person.participantId
-    ? `/participants/${person.participantId}`
+    ? `/mesa/pessoa/${person.participantId}`
     : `/usuarios/${person.userId}`
 
   return (
@@ -73,7 +73,7 @@ export function AcompanhamentoPersonCard({ person }: PersonCardProps) {
           {person.isParticipant ? 'Cliente ativo' : 'Usuário'}
         </Badge>
         <span className="font-semibold text-amber-900 group-hover:underline flex items-center gap-1">
-          Ver detalhes <ArrowRight className="w-3 h-3" />
+          Mesa do Líder <ArrowRight className="w-3 h-3" />
         </span>
       </div>
     </Link>

@@ -346,13 +346,14 @@ export default function MesaEmpresa() {
                       <div className="flex flex-wrap gap-1">
                         {person.programs.length > 0 ? (
                           person.programs.map((pr) => (
-                            <Badge
+                            <Link
                               key={pr.id}
-                              variant="outline"
-                              className="text-[11px] py-0 px-1.5 font-normal bg-slate-50"
+                              to={`/mesa/programa/${pr.id}`}
+                              className="text-[11px] py-0.5 px-2 font-normal rounded-md bg-slate-100 hover:bg-primary/10 hover:text-primary transition-colors border border-slate-200"
+                              title={`Abrir Mesa do Programa ${pr.name}`}
                             >
                               {pr.name}
-                            </Badge>
+                            </Link>
                           ))
                         ) : (
                           <span className="text-xs text-muted-foreground italic">Sem programa</span>
@@ -367,13 +368,16 @@ export default function MesaEmpresa() {
                       <span title="Descobertas">{person.discoveriesCount} descobertas</span>
                     </div>
 
-                    <Link
-                      to={`/participants/${person.participantId}`}
-                      className="text-metanoia-primary hover:underline font-medium text-xs flex items-center gap-0.5"
-                    >
-                      Acessar
-                      <ChevronRight className="h-3 w-3" />
-                    </Link>
+                    <div className="flex items-center gap-2">
+                      <Link
+                        to={`/mesa/pessoa/${person.participantId}`}
+                        className="text-metanoia-primary hover:underline font-medium text-xs flex items-center gap-0.5"
+                        title="Abrir Mesa do Líder"
+                      >
+                        Mesa do Líder
+                        <ChevronRight className="h-3 w-3" />
+                      </Link>
+                    </div>
                   </div>
                 </div>
               ))}

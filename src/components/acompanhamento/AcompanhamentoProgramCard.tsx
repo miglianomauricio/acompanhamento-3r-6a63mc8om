@@ -12,7 +12,7 @@ export function AcompanhamentoProgramCard({ program, count }: ProgramCardProps) 
   return (
     <Link
       key={program.id}
-      to={`/participants?program=${program.id}`}
+      to={`/mesa/programa/${program.id}`}
       className="group relative flex flex-col justify-between rounded-xl border border-stone-200 bg-white p-5 shadow-sm hover:border-blue-300 hover:shadow-md transition-all"
     >
       <div>
@@ -44,7 +44,7 @@ export function AcompanhamentoProgramCard({ program, count }: ProgramCardProps) 
           {count} {count === 1 ? 'líder vinculado' : 'líderes vinculados'}
         </span>
         <span className="font-semibold text-blue-900 group-hover:underline flex items-center gap-1">
-          Ver participantes <ArrowRight className="w-3 h-3" />
+          Mesa do Programa <ArrowRight className="w-3 h-3" />
         </span>
       </div>
     </Link>

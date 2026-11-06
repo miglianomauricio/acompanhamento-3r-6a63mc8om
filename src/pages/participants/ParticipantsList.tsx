@@ -154,9 +154,18 @@ export default function ParticipantsList() {
                     size="sm"
                   />
                   <div>
-                    <h3 className="font-semibold text-lg group-hover:text-primary transition-colors">
-                      {p.name}
-                    </h3>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h3 className="font-semibold text-lg group-hover:text-primary transition-colors">
+                        {p.name}
+                      </h3>
+                      <Link
+                        to={`/mesa/pessoa/${p.id}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="text-xs font-serif text-primary hover:underline bg-primary/10 border border-primary/20 px-2 py-0.5 rounded-md inline-flex items-center gap-1"
+                      >
+                        Mesa do Líder
+                      </Link>
+                    </div>
                     <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1 flex-wrap">
                       <span>{p.role}</span>
                       <span>•</span>
