@@ -536,7 +536,16 @@ export default function BalancoDetailAdmin() {
                         {labels[cat]}
                       </p>
                       {list.map((p: { id: string; text: string; refs?: string[] }, i: number) => (
-                        <PointWithRefs key={i} point={p} balanceId={id} />
+                        <PointWithRefs
+                          key={i}
+                          point={p}
+                          balanceId={id}
+                          onAproveitar={(txt) => {
+                            setDevolutivaBlocks((b) => [...b, { type: 'texto', text: txt }])
+                            setTab('curadoria')
+                            toast({ title: 'Trecho adicionado à devolutiva' })
+                          }}
+                        />
                       ))}
                     </div>
                   )
@@ -910,9 +919,11 @@ export default function BalancoDetailAdmin() {
 function PointWithRefs({
   point,
   balanceId,
+  onAproveitar,
 }: {
   point: { id: string; text: string; refs?: string[] }
   balanceId: string
+  onAproveitar?: (text: string) => void
 }) {
   const [open, setOpen] = useState(false)
   const [answers, setAnswers] = useState<
@@ -920,7 +931,20 @@ function PointWithRefs({
   >(null)
   return (
     <div className="rounded bg-muted/30 p-2">
-      <p className="text-sm">{point.text}</p>
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-sm flex-1">{point.text}</p>
+        {onAproveitar && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-6 px-2 text-xs text-primary shrink-0"
+            onClick={() => onAproveitar(point.text)}
+            title="Inserir este trecho no editor da devolutiva"
+          >
+            Aproveitar trecho
+          </Button>
+        )}
+      </div>
       {point.refs && point.refs.length > 0 ? (
         <>
           <button

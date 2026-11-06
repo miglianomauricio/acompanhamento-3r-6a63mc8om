@@ -320,7 +320,12 @@ routerAdd('POST', '/backend/v1/balanco/state', function (e) {
           'challenge_devolutivas',
           'balance_id = "' + b.id + '" && status = "publicado"',
         )
-        var devBlocks = JSON.parse(dev.getString('blocks') || '[]')
+        var rawData = JSON.parse(dev.getString('blocks') || '[]')
+        var devBlocks = Array.isArray(rawData)
+          ? rawData
+          : rawData && Array.isArray(rawData.blocks)
+            ? rawData.blocks
+            : []
         // devolutiva publicada pelo educador (inclui textos, imagens e gráficos da devolutiva)
         var safeBlocks = []
         for (var bl = 0; bl < devBlocks.length; bl++) {
@@ -1132,7 +1137,11 @@ routerAdd('POST', '/backend/v1/balanco/save-devolutiva', function (e) {
         'balance_id = "' + sbalanceId + '"',
       )
     } catch (_) {}
-    var blocksJson = JSON.stringify(dev.blocks || [])
+    var payload = {
+      text: typeof dev.text === 'string' ? dev.text : '',
+      blocks: Array.isArray(dev.blocks) ? dev.blocks : [],
+    }
+    var blocksJson = JSON.stringify(payload)
     if (existing) {
       existing.set('blocks', blocksJson)
       $app.save(existing)
