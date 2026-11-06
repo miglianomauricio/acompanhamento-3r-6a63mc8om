@@ -22,7 +22,14 @@ migrate((app) => {
   balance.set('status', 'devolutiva_publicada')
   app.save(balance)
 
-  console.log('[MIG_0198] Etapa 1 OK: Devolutiva ' + draftId + ' publicada no balanço ' + balanceId + ' por ' + adminUser.id)
+  console.log(
+    '[MIG_0198] Etapa 1 OK: Devolutiva ' +
+      draftId +
+      ' publicada no balanço ' +
+      balanceId +
+      ' por ' +
+      adminUser.id,
+  )
 
   // =========================================================================
   // ETAPA 2: Garantir senha do líder para testes de API
@@ -33,7 +40,9 @@ migrate((app) => {
     leaderUser.setPassword('Skip@Pass')
     leaderUser.set('active', true)
     app.save(leaderUser)
-    console.log('[MIG_0198] Líder loc8qpaagxs0e1w ativado com senha Skip@Pass para testes de runtime.')
+    console.log(
+      '[MIG_0198] Líder loc8qpaagxs0e1w ativado com senha Skip@Pass para testes de runtime.',
+    )
   } catch (err) {
     console.log('[MIG_0198] Aviso ao configurar líder:', err)
   }
