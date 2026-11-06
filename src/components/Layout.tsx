@@ -25,6 +25,7 @@ import {
   ClipboardList,
   UserPlus,
   Scale,
+  Briefcase,
 } from 'lucide-react'
 import { isMetanoiaProgram } from '@/lib/program-utils'
 import { ProgramName } from '@/components/ProgramName'
@@ -56,26 +57,34 @@ export default function Layout() {
     navigate('/login')
   }
 
-  const navItems = [
+  const isMasterAdmin = user?.role === 'admin'
+
+  // Menu do Educador (5 itens na ordem exata solicitada):
+  // 1. Início, 2. Nossas Obras, 3. Nossas Pessoas, 4. Compromissos, 5. Acompanhamento
+  const educatorNavItems = [
     { label: 'Início', path: '/', icon: LayoutDashboard },
-    {
-      label: 'Nossas pessoas',
-      path: '/usuarios',
-      icon: Users,
-    },
-    {
-      label: 'Obras',
-      path: '/obras',
-      icon: Building2,
-    },
-    { label: 'Conversas', path: '/conversations', icon: MessageCircle },
+    { label: 'Nossas Obras', path: '/obras', icon: Building2 },
+    { label: 'Nossas Pessoas', path: '/usuarios', icon: Users },
     { label: 'Compromissos', path: '/commitments', icon: CheckSquare },
+    { label: 'Acompanhamento', path: '/acompanhamento', icon: Briefcase },
+  ]
+
+  // Menu do Administrador Master (preserva Leads, Pesquisas, Indicador 3R, conteúdos, etc):
+  const masterNavItems = [
+    { label: 'Início', path: '/', icon: LayoutDashboard },
+    { label: 'Nossas Obras', path: '/obras', icon: Building2 },
+    { label: 'Nossas Pessoas', path: '/usuarios', icon: Users },
+    { label: 'Compromissos', path: '/commitments', icon: CheckSquare },
+    { label: 'Acompanhamento', path: '/acompanhamento', icon: Briefcase },
+    { label: 'Conversas', path: '/conversations', icon: MessageCircle },
     { label: 'Para aprofundar', path: '/admin/conteudos', icon: Sparkles },
     { label: 'Pesquisas', path: '/admin/pesquisas', icon: ClipboardList },
     { label: 'Leads', path: '/admin/leads', icon: UserPlus },
     { label: 'Balanços', path: '/admin/balancos', icon: Scale },
     { label: 'Indicador 3R', path: '/historia', icon: Compass },
   ]
+
+  const navItems = isMasterAdmin ? masterNavItems : educatorNavItems
 
   const activeProgramParam = new URLSearchParams(location.search).get('program')
 

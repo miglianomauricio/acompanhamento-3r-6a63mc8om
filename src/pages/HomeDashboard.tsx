@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import {
   Users,
   FileText,
@@ -9,6 +10,10 @@ import {
   Sprout,
   Mountain,
   ChevronDown,
+  Building2,
+  UserCheck,
+  Compass,
+  ArrowRight,
   type LucideIcon,
 } from 'lucide-react'
 import { HomeJourneyCard, type HomeCardTone } from '@/components/home/HomeJourneyCard'
@@ -268,6 +273,90 @@ export default function HomeDashboard() {
       </div>
 
       <JourneyLandscape />
+
+      {/* Meu espaço de trabalho — Ambiente de Trabalho do Educador */}
+      <section className="space-y-4 pt-4 border-t border-stone-200/80">
+        <div>
+          <h2 className="text-xl font-bold text-emerald-950 font-serif">Meu espaço de trabalho</h2>
+          <p className="text-sm text-stone-600 mt-1">
+            Escolha uma perspectiva para preparar e acompanhar sua atuação educativa.
+          </p>
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-3">
+          {/* Cartão Empresas */}
+          <Link
+            to="/acompanhamento?perspectiva=empresas"
+            className="group relative flex flex-col justify-between rounded-2xl border border-stone-200 bg-white p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-md"
+          >
+            <div className="space-y-3">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-800 transition-colors group-hover:bg-emerald-900 group-hover:text-white">
+                <Building2 className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-emerald-950 group-hover:text-emerald-900">
+                  Empresas
+                </h3>
+                <p className="mt-1 text-xs text-stone-600 leading-relaxed">
+                  Visão sistêmica dos negócios e suas transformações.
+                </p>
+              </div>
+            </div>
+            <div className="mt-4 flex items-center text-xs font-semibold text-emerald-900 group-hover:text-emerald-700">
+              <span>Acessar perspectiva</span>
+              <ArrowRight className="ml-1.5 h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+            </div>
+          </Link>
+
+          {/* Cartão Líderes */}
+          <Link
+            to="/acompanhamento?perspectiva=lideres"
+            className="group relative flex flex-col justify-between rounded-2xl border border-stone-200 bg-white p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-md"
+          >
+            <div className="space-y-3">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-50 text-amber-800 transition-colors group-hover:bg-emerald-900 group-hover:text-white">
+                <UserCheck className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-emerald-950 group-hover:text-emerald-900">
+                  Líderes
+                </h3>
+                <p className="mt-1 text-xs text-stone-600 leading-relaxed">
+                  Jornadas individuais e desenvolvimento das pessoas.
+                </p>
+              </div>
+            </div>
+            <div className="mt-4 flex items-center text-xs font-semibold text-emerald-900 group-hover:text-emerald-700">
+              <span>Acessar perspectiva</span>
+              <ArrowRight className="ml-1.5 h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+            </div>
+          </Link>
+
+          {/* Cartão Programas */}
+          <Link
+            to="/acompanhamento?perspectiva=programas"
+            className="group relative flex flex-col justify-between rounded-2xl border border-stone-200 bg-white p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-md"
+          >
+            <div className="space-y-3">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-blue-800 transition-colors group-hover:bg-emerald-900 group-hover:text-white">
+                <Compass className="h-5 w-5" />
+              </div>
+              <div>
+                <h3 className="text-base font-bold text-emerald-950 group-hover:text-emerald-900">
+                  Programas
+                </h3>
+                <p className="mt-1 text-xs text-stone-600 leading-relaxed">
+                  Planejamento e acompanhamento de experiências coletivas.
+                </p>
+              </div>
+            </div>
+            <div className="mt-4 flex items-center text-xs font-semibold text-emerald-900 group-hover:text-emerald-700">
+              <span>Acessar perspectiva</span>
+              <ArrowRight className="ml-1.5 h-3.5 w-3.5 transition-transform group-hover:translate-x-1" />
+            </div>
+          </Link>
+        </div>
+      </section>
     </div>
   )
 }

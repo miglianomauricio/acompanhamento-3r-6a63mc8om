@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/hooks/use-auth'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -71,6 +71,7 @@ import pb from '@/lib/pocketbase/client'
 export default function Companies() {
   const { user } = useAuth()
   const { toast } = useToast()
+  const [searchParams, setSearchParams] = useSearchParams()
 
   const [companies, setCompanies] = useState<CompanyRecord[]>([])
   const [participantsCountByCompany, setParticipantsCountByCompany] = useState<Map<string, number>>(
@@ -138,8 +139,14 @@ export default function Companies() {
       setCompanies(comps)
       setParticipantsCountByCompany(countMap)
 
-      // Se havia uma selecionada, recarrega seus membros
-      if (selectedCompany) {
+      // Se houver companyId na query string ou se havia uma selecionada
+      const queryCompanyId = searchParams.get('id')
+      if (queryCompanyId) {
+        const fromQuery = comps.find((c) => c.id === queryCompanyId)
+        if (fromQuery) {
+          setSelectedCompany(fromQuery)
+        }
+      } else if (selectedCompany) {
         const stillExists = comps.find((c) => c.id === selectedCompany.id)
         if (stillExists) {
           setSelectedCompany(stillExists)
