@@ -1695,7 +1695,7 @@ routerAdd('POST', '/backend/v1/balanco/consolidate', function (e) {
   var replyText = ''
   try {
     var completion = $ai.chat({
-      model: 'quality',
+      model: 'fast',
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: user },
