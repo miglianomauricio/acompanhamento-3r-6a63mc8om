@@ -10,9 +10,10 @@ interface CompanyCardProps {
 export function AcompanhamentoCompanyCard({ company, count }: CompanyCardProps) {
   return (
     <Link
-      to={`/obras?id=${company.id}`}
-      className="group relative flex flex-col justify-between rounded-xl border border-stone-200 bg-white p-4 shadow-sm hover:border-emerald-300 hover:shadow-md transition-all"
+      to={`/mesa/empresa/${company.id}`}
+      className="group block p-4 rounded-xl border border-border/70 hover:border-metanoia-primary/40 bg-card hover:bg-metanoia-primary/5 transition-colors"
     >
+      {' '}
       <div>
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -37,7 +38,6 @@ export function AcompanhamentoCompanyCard({ company, count }: CompanyCardProps) 
           </p>
         )}
       </div>
-
       <div className="mt-4 pt-3 border-t border-stone-100 flex items-center justify-between text-xs">
         <span className="text-stone-500 flex items-center gap-1.5">
           <Users className="w-3.5 h-3.5 text-stone-400" />

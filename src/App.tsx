@@ -30,6 +30,7 @@ import UsersList from './pages/admin/UsersList'
 import UserDetail from './pages/admin/UserDetail'
 import ContentsAdmin from './pages/admin/ContentsAdmin'
 import Companies from './pages/Companies'
+import MesaEmpresa from './pages/MesaEmpresa'
 import AcompanhamentoHub from './pages/AcompanhamentoHub'
 import JourneyHome from './pages/journey/JourneyHome'
 import JourneyConversations from './pages/journey/JourneyConversations'
@@ -148,6 +149,7 @@ const App = () => (
             <Route path="/obras" element={<Companies />} />
             <Route path="/empresas" element={<Navigate to="/obras" replace />} />
             <Route path="/companies" element={<Navigate to="/obras" replace />} />
+            <Route path="/mesa/empresa/:id" element={<MesaEmpresa />} />
             <Route path="/meu-perfil" element={<Settings />} />
             <Route path="/settings" element={<Navigate to="/meu-perfil" replace />} />
           </Route>

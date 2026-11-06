@@ -48,6 +48,7 @@ import {
   Mail,
   Phone,
   MapPin,
+  ArrowRight,
 } from 'lucide-react'
 import { ParticipantAvatar } from '@/components/ParticipantAvatar'
 import { useToast } from '@/hooks/use-toast'
@@ -622,6 +623,14 @@ export default function Companies() {
                     )}
                   </div>
                   <div className="flex items-center gap-2">
+                    <Link to={`/mesa/empresa/${selectedCompany.id}`}>
+                      <Button
+                        size="sm"
+                        className="bg-emerald-800 hover:bg-emerald-900 text-white font-medium shadow-sm"
+                      >
+                        Mesa de Trabalho <ArrowRight className="w-3.5 h-3.5 ml-1.5" />
+                      </Button>
+                    </Link>
                     <Button
                       variant="outline"
                       size="sm"
