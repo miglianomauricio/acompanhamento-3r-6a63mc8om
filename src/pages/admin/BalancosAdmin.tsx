@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/dialog'
 import { toast } from '@/hooks/use-toast'
 import { Plus, ChevronRight } from 'lucide-react'
+import { getBalancos, getBalancoParticipations, createBalanco } from '@/services/balanco'
 
 const STATUS_LABEL: Record<string, string> = {
   rascunho: 'Rascunho',
@@ -47,9 +48,25 @@ export default function BalancosAdmin() {
 
   const load = async () => {
     try {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const res: any = await pb.send('/api/balanco/admin/list', {})
-      setItems(res?.items || [])
+      const balancos = await getBalancos()
+      const list: BalancoListItem[] = []
+      for (const b of balancos) {
+        const parts = await getBalancoParticipations(b.id)
+        list.push({
+          id: b.id,
+          company_name: b.expand?.company_id?.name || '',
+          challenge_text: b.challenge_text,
+          ciclo: b.ciclo,
+          periodo: '',
+          status: b.status,
+          instrument_version: b.instrument_version,
+          counts: {
+            total: parts.length,
+            concluidas: parts.filter((p) => p.status === 'concluida').length,
+          },
+        })
+      }
+      setItems(list)
     } catch {
       toast({ title: 'Erro ao carregar balanços', variant: 'destructive' })
       setItems([])
@@ -72,10 +89,10 @@ export default function BalancosAdmin() {
     }
     setSaving(true)
     try {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      await pb.send('/api/balanco/admin/create', {
-        method: 'POST',
-        body: JSON.stringify(form) as any,
+      await createBalanco({
+        company_id: form.company_id,
+        challenge_text: form.challenge_text,
+        ciclo: form.ciclo,
       })
       toast({ title: 'Balanço criado (rascunho)' })
       setOpen(false)
