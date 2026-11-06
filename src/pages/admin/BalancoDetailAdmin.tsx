@@ -1,7 +1,14 @@
 import { useEffect, useState } from 'react'
 import { useParams, Link } from 'react-router-dom'
-import { pb } from '@/lib/pocketbase/client'
+import pb from '@/lib/pocketbase/client'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
@@ -22,7 +29,48 @@ import {
   Lock,
   Send,
 } from 'lucide-react'
-import type { BalancoProposal, BalancoDetail } from '@/services/balanco'
+type BalancoProposal = {
+  transformation_pretendida: string
+  dimensions: {
+    name: string
+    leader_question: string
+    collaborator_question: string
+    leader_questions?: { text: string; kind?: string }[]
+    collaborator_questions?: { text: string; kind?: string }[]
+  }[]
+}
+
+type BalancoDetail = {
+  id: string
+  company_name: string
+  challenge_text: string
+  transformation_pretendida?: string
+  ciclo?: string
+  periodo?: string
+  status: string
+  instrument_version: number
+  link_token: string
+  proposal?: BalancoProposal | null
+  notes?: string
+  devolutiva_draft?:
+    | string
+    | { text?: string; blocks?: { type: string; text?: string; url?: string; caption?: string }[] }
+    | null
+  consolidation?: {
+    points?: { id: string; text: string; category: string; refs?: string[] }[]
+    charts?: unknown
+  } | null
+  counts?: { total: number; concluidas: number }
+  participations?: {
+    id: string
+    role: string
+    display_name: string
+    participant_name?: string
+    status: string
+    instrument_version?: number
+    answers: { id: string; question_label: string; answer_text: string }[]
+  }[]
+}
 
 const STATUS_LABEL: Record<string, string> = {
   rascunho: 'Rascunho',
@@ -43,7 +91,7 @@ export default function BalancoDetailAdmin() {
   const [notes, setNotes] = useState('')
   const [devolutivaText, setDevolutivaText] = useState('')
   const [devolutivaBlocks, setDevolutivaBlocks] = useState<
-    { type: string; text?: string; url?: string; caption?: string; id?: string }[]
+    { type: string; text?: string; url?: string; caption?: string; id?: string; key?: string }[]
   >([])
   const [imageDialog, setImageDialog] = useState(false)
   const [imageUrl, setImageUrl] = useState('')
@@ -52,7 +100,7 @@ export default function BalancoDetailAdmin() {
   const load = async () => {
     try {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const res: any = await pb.send(`/api/balanco/admin/detail?id=${encodeURIComponent(id)}`, {})
+      const res: any = await pb.send(`/backend/v1/balanco/detail?id=${encodeURIComponent(id)}`, {})
       setDetail(res)
       setProposal(res.proposal || null)
       setNotes(res.notes || '')
@@ -85,10 +133,10 @@ export default function BalancoDetailAdmin() {
     setWorking(action)
     try {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const res: any = await pb.send(`/api/balanco/admin/${action}`, {
+      const res: any = await pb.send(`/backend/v1/balanco/${action}`, {
         method: 'POST',
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        body: JSON.stringify({ id, ...body }) as any,
+        body: JSON.stringify({ balance_id: id, ...body }) as any,
       })
       await load()
       return res
@@ -757,7 +805,7 @@ function PointWithRefs({
               try {
                 // eslint-disable-next-line @typescript-eslint/no-explicit-any
                 const res: any = await pb.send(
-                  `/api/balanco/admin/refs?balance_id=${encodeURIComponent(balanceId)}&ids=${encodeURIComponent(point.refs.join(','))}`,
+                  `/backend/v1/balanco/refs?balance_id=${encodeURIComponent(balanceId)}&ids=${encodeURIComponent(point.refs.join(','))}`,
                   {},
                 )
                 setAnswers(res?.answers || [])

@@ -10,7 +10,7 @@ import { Loader2, Mic, MicOff, Send, SkipForward, CheckCircle2 } from 'lucide-re
 import {
   balancoInteract,
   balancoStart,
-  balancoFinish,
+  balancoState,
   BalancoProgress,
   BalancoStatus,
 } from '@/services/balanco'

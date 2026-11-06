@@ -1,4 +1,4 @@
-import { pb } from '@/lib/pocketbase/client'
+import pb from '@/lib/pocketbase/client'
 
 // ---------------------------------------------------------------------------
 // Balanço do Desafio — tipos e chamadas (ciclo educativo completo)

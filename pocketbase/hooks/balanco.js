@@ -779,6 +779,570 @@ routerAdd('POST', '/backend/v1/balanco/finish', function (e) {
 })
 
 // ---------------------------------------------------------------------------
+// EDUCADOR: detail — dados completos do balanço para o painel (admin/educador)
+// ---------------------------------------------------------------------------
+routerAdd('GET', '/backend/v1/balanco/detail', function (e) {
+  var auth = e.auth
+  if (!auth) return e.unauthorizedError('Autenticação necessária')
+  var role = auth.getString('role')
+  if (role !== 'admin' && role !== 'educador') return e.forbiddenError('Acesso restrito')
+
+  // PocketBase não expõe query por requestInfo() na JSVM: usa o caminho da rota.
+  // Padrão do projeto (dono_quiz): rota dinâmica quando precisa de parâmetro —
+  // aqui aceita tanto querystring quanto corpo (POST fallback), mas registra GET.
+  var url = e.request && e.request.url ? String(e.request.url) : ''
+  var qs = ''
+  var qIdx = url.indexOf('?')
+  if (qIdx >= 0) qs = url.substring(qIdx + 1)
+  var balanceId = ''
+  var params = qs.split('&')
+  for (var pi = 0; pi < params.length; pi++) {
+    var kv = params[pi].split('=')
+    if (kv[0] === 'id') balanceId = decodeURIComponent(kv[1] || '').trim()
+  }
+  if (!balanceId) {
+    try {
+      var bbody = e.requestInfo().body || {}
+      if (typeof bbody.id === 'string') balanceId = bbody.id.trim()
+      else if (typeof bbody.balance_id === 'string') balanceId = bbody.balance_id.trim()
+    } catch (_) {}
+  }
+  if (!balanceId) return e.badRequestError('id é obrigatório')
+
+  var balance
+  try {
+    balance = $app.findRecordById('challenge_balances', balanceId)
+  } catch (_) {
+    return e.notFoundError('Balanço não encontrado')
+  }
+
+  var company = null
+  try {
+    company = $app.findRecordById('companies', balance.getString('company_id'))
+  } catch (_) {}
+
+  var dims = $app.findRecordsByFilter(
+    'challenge_dimensions',
+    'balance_id = "' + balanceId + '"',
+    'order',
+    0,
+    0,
+  )
+  var questions = $app.findRecordsByFilter(
+    'challenge_questions',
+    'balance_id = "' + balanceId + '"',
+    'order',
+    0,
+    0,
+  )
+  var dimMap = {}
+  var dimList = []
+  for (var d = 0; d < dims.length; d++) {
+    dimMap[dims[d].id] = dims[d].getString('title')
+    dimList.push({
+      id: dims[d].id,
+      title: dims[d].getString('title'),
+      order: dims[d].getInt('order'),
+    })
+  }
+  var qMap = {}
+  for (var q = 0; q < questions.length; q++) {
+    qMap[questions[q].id] = {
+      text: questions[q].getString('text'),
+      kind: questions[q].getString('kind'),
+      audience: questions[q].getString('audience'),
+      dimension_id: questions[q].getString('dimension_id'),
+      order: questions[q].getInt('order'),
+    }
+  }
+
+  var parts = $app.findRecordsByFilter(
+    'challenge_participations',
+    'balance_id = "' + balanceId + '"',
+    'created',
+    0,
+    0,
+  )
+  var concluidas = 0
+  var partList = []
+  for (var p = 0; p < parts.length; p++) {
+    var part = parts[p]
+    if (part.getString('status') === 'concluida') concluidas++
+    var answersOut = []
+    var answers = $app.findRecordsByFilter(
+      'challenge_answers',
+      'participation_id = "' + part.id + '"',
+      'created',
+      0,
+      0,
+    )
+    for (var a = 0; a < answers.length; a++) {
+      var ans = answers[a]
+      var qd = qMap[ans.getString('question_id')] || { text: '', audience: '', kind: '' }
+      var fus = []
+      try {
+        fus = JSON.parse(ans.getString('followups') || '[]')
+      } catch (_) {
+        fus = []
+      }
+      var followTxt = ''
+      for (var f = 0; f < fus.length; f++) {
+        followTxt += (followTxt ? ' | ' : '') + (fus[f] && fus[f].text ? fus[f].text : '')
+      }
+      var texto = ans.getString('text')
+      var skipped = ans.getBool('skipped')
+      answersOut.push({
+        id: ans.id,
+        question_label: qd.text + (followTxt ? ' — aprofundamento: ' + followTxt : ''),
+        answer_text: skipped && !texto ? '' : texto,
+      })
+    }
+    var participantName = ''
+    if (part.getString('leader_participant_id')) {
+      try {
+        var lpart = $app.findRecordById('participants', part.getString('leader_participant_id'))
+        participantName = lpart.getString('name')
+      } catch (_) {}
+    }
+    partList.push({
+      id: part.id,
+      role: part.getString('perspective'),
+      display_name: part.getString('display_name'),
+      participant_name: participantName,
+      status: part.getString('status'),
+      instrument_version: part.getInt('instrument_version'),
+      answers: answersOut,
+    })
+  }
+
+  // proposal — dimensões com perguntas por papel, para edição no painel
+  var proposal = {
+    transformation_pretendida: balance.getString('transformation_pretendida'),
+    dimensions: [],
+  }
+  var dimsOut = []
+  for (var di = 0; di < dimList.length; di++) {
+    var dimItem = dimList[di]
+    var lq = []
+    var cq = []
+    for (var qi = 0; qi < questions.length; qi++) {
+      var qq = questions[qi]
+      if (qq.getString('dimension_id') !== dimItem.id) continue
+      var entry = { text: qq.getString('text'), kind: qq.getString('kind') }
+      if (qq.getString('audience') === 'lider') lq.push(entry)
+      else cq.push(entry)
+    }
+    dimsOut.push({
+      name: dimItem.title,
+      leader_question: lq.length > 0 ? lq[0].text : '',
+      collaborator_question: cq.length > 0 ? cq[0].text : '',
+      leader_questions: lq.length > 0 ? lq : [{ text: '', kind: 'aberta' }],
+      collaborator_questions: cq.length > 0 ? cq : [{ text: '', kind: 'aberta' }],
+    })
+  }
+  proposal.dimensions = dimsOut
+
+  var notes = ''
+  try {
+    var noteRec = $app.findFirstRecordByFilter(
+      'challenge_notes',
+      'balance_id = "' + balanceId + '"',
+    )
+    notes = noteRec.getString('content')
+  } catch (_) {}
+
+  var devolutivaDraft = null
+  try {
+    var devRec = $app.findFirstRecordByFilter(
+      'challenge_devolutivas',
+      'balance_id = "' + balanceId + '"',
+    )
+    devolutivaDraft = devRec.getString('blocks')
+  } catch (_) {}
+
+  var consolidation = null
+  try {
+    var consRec = $app.findFirstRecordByFilter(
+      'challenge_consolidations',
+      'balance_id = "' + balanceId + '"',
+      '-version',
+    )
+    var consData = {}
+    try {
+      consData = JSON.parse(consRec.getString('data') || '{}')
+    } catch (_) {
+      consData = {}
+    }
+    var points = []
+    var secoes = consData.secoes || []
+    for (var si = 0; si < secoes.length; si++) {
+      var pts = secoes[si].pontos || []
+      for (var sp = 0; sp < pts.length; sp++) {
+        points.push({
+          id: secoes[si].id + '-' + sp,
+          text: pts[sp].texto || '',
+          category: pts[sp].tipo || 'interpretacao_sugerida',
+          refs: pts[sp].refs || [],
+        })
+      }
+    }
+    consolidation = {
+      resumo_participantes: consData.resumo_participantes || '',
+      distribuicao: consData.distribuicao || [],
+      points: points,
+      charts: null,
+    }
+  } catch (_) {}
+
+  return e.json(200, {
+    id: balance.id,
+    company_name: company ? company.getString('name') : '',
+    challenge_text: balance.getString('challenge_text'),
+    transformation_pretendida: balance.getString('transformation_pretendida'),
+    ciclo: balance.getString('ciclo'),
+    periodo: '',
+    status: balance.getString('status'),
+    instrument_version: balance.getInt('instrument_version'),
+    link_token: balance.getString('link_token'),
+    proposal: proposal,
+    notes: notes,
+    devolutiva_draft: devolutivaDraft,
+    consolidation: consolidation,
+    counts: { total: partList.length, concluidas: concluidas },
+    participations: partList,
+  })
+})
+
+// ---------------------------------------------------------------------------
+// EDUCADOR: refs — respostas que fundamentam um ponto da consolidação
+// ---------------------------------------------------------------------------
+routerAdd('GET', '/backend/v1/balanco/refs', function (e) {
+  var auth = e.auth
+  if (!auth) return e.unauthorizedError('Autenticação necessária')
+  var role = auth.getString('role')
+  if (role !== 'admin' && role !== 'educador') return e.forbiddenError('Acesso restrito')
+
+  var url = e.request && e.request.url ? String(e.request.url) : ''
+  var qs = ''
+  var qIdx = url.indexOf('?')
+  if (qIdx >= 0) qs = url.substring(qIdx + 1)
+  var balanceId = ''
+  var ids = []
+  var params = qs.split('&')
+  for (var pi = 0; pi < params.length; pi++) {
+    var kv = params[pi].split('=')
+    if (kv[0] === 'balance_id') balanceId = decodeURIComponent(kv[1] || '').trim()
+    else if (kv[0] === 'ids') {
+      var raw = decodeURIComponent(kv[1] || '')
+      var partsIds = raw.split(',')
+      for (var ii = 0; ii < partsIds.length; ii++) {
+        var idv = partsIds[ii].trim()
+        if (idv) ids.push(idv)
+      }
+    }
+  }
+  if (!balanceId || ids.length === 0) return e.badRequestError('balance_id e ids são obrigatórios')
+
+  var balance = null
+  try {
+    balance = $app.findRecordById('challenge_balances', balanceId)
+  } catch (_) {
+    return e.notFoundError('Balanço não encontrado')
+  }
+
+  var questions = $app.findRecordsByFilter(
+    'challenge_questions',
+    'balance_id = "' + balanceId + '"',
+    'order',
+    0,
+    0,
+  )
+  var qMap = {}
+  for (var q = 0; q < questions.length; q++) {
+    qMap[questions[q].id] = questions[q].getString('text')
+  }
+  var parts = $app.findRecordsByFilter(
+    'challenge_participations',
+    'balance_id = "' + balanceId + '"',
+    'created',
+    0,
+    0,
+  )
+  var partMap = {}
+  for (var p = 0; p < parts.length; p++) {
+    var pn = parts[p].getString('display_name')
+    if (parts[p].getString('perspective') === 'lider') {
+      try {
+        var lp = $app.findRecordById('participants', parts[p].getString('leader_participant_id'))
+        pn = lp.getString('name')
+      } catch (_) {}
+    }
+    partMap[parts[p].id] = pn
+  }
+
+  var answersOut = []
+  for (var ai = 0; ai < ids.length; ai++) {
+    var ans = null
+    try {
+      ans = $app.findRecordById('challenge_answers', ids[ai])
+    } catch (_) {
+      continue
+    }
+    var texto = ans.getString('text')
+    var skipped = ans.getBool('skipped')
+    answersOut.push({
+      id: ans.id,
+      question_label: qMap[ans.getString('question_id')] || '',
+      answer_text: skipped && !texto ? '' : texto,
+      display_name: partMap[ans.getString('participation_id')] || 'Anônimo',
+    })
+  }
+  return e.json(200, { answers: answersOut })
+})
+
+// ---------------------------------------------------------------------------
+// EDUCADOR: save-devolutiva — salva rascunho da devolutiva (a IA nunca publica)
+// ---------------------------------------------------------------------------
+routerAdd('POST', '/backend/v1/balanco/save-devolutiva', function (e) {
+  var auth = e.auth
+  if (!auth) return e.unauthorizedError('Autenticação necessária')
+  var role = auth.getString('role')
+  if (role !== 'admin' && role !== 'educador') return e.forbiddenError('Acesso restrito')
+
+  const sbody = e.requestInfo().body || {}
+  const sbalanceId = typeof sbody.balance_id === 'string' ? sbody.balance_id.trim() : ''
+  if (!sbalanceId) return e.badRequestError('balance_id é obrigatório')
+  var dev = sbody.devolutiva || {}
+  if (typeof dev !== 'object' || dev === null) return e.badRequestError('devolutiva inválida')
+
+  try {
+    var existing = null
+    try {
+      existing = $app.findFirstRecordByFilter(
+        'challenge_devolutivas',
+        'balance_id = "' + sbalanceId + '"',
+      )
+    } catch (_) {}
+    var blocksJson = JSON.stringify(dev.blocks || [])
+    if (existing) {
+      existing.set('blocks', blocksJson)
+      $app.save(existing)
+    } else {
+      const dcol = $app.findCollectionByNameOrId('challenge_devolutivas')
+      var drec = new Record(dcol)
+      drec.set('balance_id', sbalanceId)
+      drec.set('blocks', blocksJson)
+      drec.set('status', 'rascunho')
+      $app.save(drec)
+    }
+    return e.json(200, { ok: true })
+  } catch (err) {
+    return e.json(500, {
+      error: 'Falha ao salvar devolutiva: ' + (err && err.message ? err.message : String(err)),
+    })
+  }
+})
+
+// ---------------------------------------------------------------------------
+// EDUCADOR: save-notes — notas privadas do educador (nunca publicadas)
+// ---------------------------------------------------------------------------
+routerAdd('POST', '/backend/v1/balanco/save-notes', function (e) {
+  var auth = e.auth
+  if (!auth) return e.unauthorizedError('Autenticação necessária')
+  var role = auth.getString('role')
+  if (role !== 'admin' && role !== 'educador') return e.forbiddenError('Acesso restrito')
+
+  const nbody = e.requestInfo().body || {}
+  const nbalanceId = typeof nbody.balance_id === 'string' ? nbody.balance_id.trim() : ''
+  if (!nbalanceId) return e.badRequestError('balance_id é obrigatório')
+  var notesText = typeof nbody.notes === 'string' ? nbody.notes : ''
+
+  try {
+    var existingNote = null
+    try {
+      existingNote = $app.findFirstRecordByFilter(
+        'challenge_notes',
+        'balance_id = "' + nbalanceId + '"',
+      )
+    } catch (_) {}
+    if (existingNote) {
+      existingNote.set('content', notesText)
+      $app.save(existingNote)
+    } else {
+      const ncol = $app.findCollectionByNameOrId('challenge_notes')
+      var nrec = new Record(ncol)
+      nrec.set('balance_id', nbalanceId)
+      nrec.set('content', notesText)
+      $app.save(nrec)
+    }
+    return e.json(200, { ok: true })
+  } catch (err) {
+    return e.json(500, {
+      error: 'Falha ao salvar notas: ' + (err && err.message ? err.message : String(err)),
+    })
+  }
+})
+
+// ---------------------------------------------------------------------------
+// EDUCADOR: save-instrument — salva ajustes da proposta editada no painel
+// ---------------------------------------------------------------------------
+routerAdd('POST', '/backend/v1/balanco/save-instrument', function (e) {
+  var auth = e.auth
+  if (!auth) return e.unauthorizedError('Autenticação necessária')
+  var role = auth.getString('role')
+  if (role !== 'admin' && role !== 'educador') return e.forbiddenError('Acesso restrito')
+
+  const ibody = e.requestInfo().body || {}
+  const ibalanceId = typeof ibody.balance_id === 'string' ? ibody.balance_id.trim() : ''
+  if (!ibalanceId) return e.badRequestError('balance_id é obrigatório')
+  var proposal = ibody.proposal || null
+  if (!proposal || !Array.isArray(proposal.dimensions)) {
+    return e.badRequestError('proposal inválida')
+  }
+
+  try {
+    var balance = $app.findRecordById('challenge_balances', ibalanceId)
+    var status = balance.getString('status')
+    if (status !== 'rascunho') {
+      return e.badRequestError('O instrumento só pode ser ajustado antes do início da coleta')
+    }
+    var oldQ = $app.findRecordsByFilter(
+      'challenge_questions',
+      'balance_id = "' + ibalanceId + '"',
+      '',
+      0,
+      0,
+    )
+    for (var oq = 0; oq < oldQ.length; oq++) $app.delete(oldQ[oq])
+    var oldD = $app.findRecordsByFilter(
+      'challenge_dimensions',
+      'balance_id = "' + ibalanceId + '"',
+      '',
+      0,
+      0,
+    )
+    for (var od = 0; od < oldD.length; od++) $app.delete(oldD[od])
+    var dimsCol = $app.findCollectionByNameOrId('challenge_dimensions')
+    var qCol = $app.findCollectionByNameOrId('challenge_questions')
+    var newDims = proposal.dimensions
+    for (var i = 0; i < newDims.length; i++) {
+      var dim = newDims[i]
+      var dimRec = new Record(dimsCol)
+      dimRec.set('balance_id', ibalanceId)
+      dimRec.set('title', String(dim.name || '').substring(0, 500))
+      dimRec.set('order', i)
+      $app.save(dimRec)
+      var grupos = [
+        { audience: 'lider', main: dim.leader_question, list: dim.leader_questions },
+        {
+          audience: 'colaborador',
+          main: dim.collaborator_question,
+          list: dim.collaborator_questions,
+        },
+      ]
+      for (var g = 0; g < grupos.length; g++) {
+        var lista = Array.isArray(grupos[g].list) ? grupos[g].list : []
+        var principal = String(grupos[g].main || '').trim()
+        if (principal) {
+          lista = [{ text: principal, kind: 'estruturada' }].concat(lista)
+        }
+        for (var pi2 = 0; pi2 < lista.length; pi2++) {
+          var item = lista[pi2]
+          if (!item || !String(item.text || '').trim()) continue
+          var kind = item.kind === 'aberta' ? 'aberta' : 'estruturada'
+          var qRec = new Record(qCol)
+          qRec.set('balance_id', ibalanceId)
+          qRec.set('dimension_id', dimRec.id)
+          qRec.set('audience', grupos[g].audience)
+          qRec.set('kind', kind)
+          qRec.set('text', String(item.text).substring(0, 2000))
+          qRec.set('order', pi2)
+          $app.save(qRec)
+        }
+      }
+    }
+    if (typeof proposal.transformation_pretendida === 'string') {
+      balance.set(
+        'transformation_pretendida',
+        proposal.transformation_pretendida.substring(0, 4000),
+      )
+      $app.save(balance)
+    }
+    return e.json(200, { ok: true })
+  } catch (err) {
+    return e.json(500, {
+      error: 'Falha ao salvar instrumento: ' + (err && err.message ? err.message : String(err)),
+    })
+  }
+})
+
+// ---------------------------------------------------------------------------
+// EDUCADOR: close-collection — encerra a coleta (coleta_em_andamento → coleta_encerrada)
+// ---------------------------------------------------------------------------
+routerAdd('POST', '/backend/v1/balanco/close-collection', function (e) {
+  var auth = e.auth
+  if (!auth) return e.unauthorizedError('Autenticação necessária')
+  var role = auth.getString('role')
+  if (role !== 'admin' && role !== 'educador') return e.forbiddenError('Acesso restrito')
+
+  const cbody = e.requestInfo().body || {}
+  const cbalanceId = typeof cbody.balance_id === 'string' ? cbody.balance_id.trim() : ''
+  if (!cbalanceId) return e.badRequestError('balance_id é obrigatório')
+
+  try {
+    var balance = $app.findRecordById('challenge_balances', cbalanceId)
+    if (balance.getString('status') !== 'coleta_em_andamento') {
+      return e.badRequestError('A coleta não está em andamento')
+    }
+    balance.set('status', 'coleta_encerrada')
+    $app.save(balance)
+    return e.json(200, { ok: true })
+  } catch (err) {
+    return e.json(500, {
+      error: 'Falha ao encerrar coleta: ' + (err && err.message ? err.message : String(err)),
+    })
+  }
+})
+
+// ---------------------------------------------------------------------------
+// EDUCADOR: start-curation — inicia curadoria (consolidacao_disponivel → curadoria_em_andamento)
+// ---------------------------------------------------------------------------
+routerAdd('POST', '/backend/v1/balanco/start-curation', function (e) {
+  var auth = e.auth
+  if (!auth) return e.unauthorizedError('Autenticação necessária')
+  var role = auth.getString('role')
+  if (role !== 'admin' && role !== 'educador') return e.forbiddenError('Acesso restrito')
+
+  const sbody2 = e.requestInfo().body || {}
+  const sbalanceId2 = typeof sbody2.balance_id === 'string' ? sbody2.balance_id.trim() : ''
+  if (!sbalanceId2) return e.badRequestError('balance_id é obrigatório')
+
+  try {
+    var balance = $app.findRecordById('challenge_balances', sbalanceId2)
+    if (balance.getString('status') !== 'consolidacao_disponivel') {
+      return e.badRequestError('A consolidação não está disponível')
+    }
+    balance.set('status', 'curadoria_em_andamento')
+    $app.save(balance)
+    return e.json(200, { ok: true })
+  } catch (err) {
+    return e.json(500, {
+      error: 'Falha ao iniciar curadoria: ' + (err && err.message ? err.message : String(err)),
+    })
+  }
+})
+
+// ---------------------------------------------------------------------------
+// EDUCADOR: propose — alias de draft para o painel
+// ---------------------------------------------------------------------------
+routerAdd('POST', '/backend/v1/balanco/propose', function (e) {
+  var auth = e.auth
+  if (!auth) return e.unauthorizedError('Autenticação necessária')
+  var role = auth.getString('role')
+  if (role !== 'admin' && role !== 'educador') return e.forbiddenError('Acesso restrito')
+  e.next()
+})
+// ---------------------------------------------------------------------------
 // EDUCADOR: draft — IA propõe transformação + dimensões + perguntas
 // ---------------------------------------------------------------------------
 routerAdd('POST', '/backend/v1/balanco/draft', function (e) {
