@@ -1379,6 +1379,7 @@ function handleBalancoDraft(e) {
     'Você apoia educadores da metanoia a estruturar o instrumento de investigação "Balanço do Desafio".\n' +
     'A metanoia acompanha empresas que constroem um "desafio" — uma intenção de transformação para um período.\n' +
     'PRINCÍPIO: a IA investiga, organiza e amplia as possibilidades de compreensão. Não formula metas, indicadores nem critérios de avaliação.\n' +
+    'CRÍTICO METODOLÓGICO METANOIA: quando o desafio citar "riqueza" ou "riquezas", compreenda no sentido amplo da metodologia metanoia — geração de valor em múltiplas dimensões (prosperidade compartilhada, desenvolvimento humano, conhecimento, legado e sustentabilidade), NUNCA reduzida apenas a faturamento, lucro ou métricas financeiras. As perguntas devem refletir essa amplitude de geração de valor.\n' +
     'TAREFA: a partir do texto do desafio (VERBATIM, da empresa), propor:\n' +
     '1. transformation_pretendida: a transformação pretendida, expressa com AS EXPRESSÕES DO TEXTO ORIGINAL — parafraseie o mínimo possível, não invente metas nem indicadores.\n' +
     '2. dimensoes: de 3 a 5 dimensões de investigação extraídas do próprio texto. SEM categorias fixas ou prontas (nada de "comunicação", "processos" genéricos): cada dimensão nasce de uma expressão do desafio. O título da dimensão usa as palavras do desafio.\n' +
@@ -1891,7 +1892,12 @@ routerAdd('POST', '/backend/v1/balanco/publish', function (e) {
     )
     var blocks = []
     try {
-      blocks = JSON.parse(dev.getString('blocks') || '[]')
+      var rawParsed = JSON.parse(dev.getString('blocks') || '[]')
+      if (Array.isArray(rawParsed)) {
+        blocks = rawParsed
+      } else if (rawParsed && Array.isArray(rawParsed.blocks)) {
+        blocks = rawParsed.blocks
+      }
     } catch (_) {
       blocks = []
     }
