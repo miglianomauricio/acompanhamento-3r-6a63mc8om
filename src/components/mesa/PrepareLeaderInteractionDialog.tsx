@@ -10,9 +10,10 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { Loader2 } from 'lucide-react'
+import { Loader2, BookOpen } from 'lucide-react'
 import { saveMesaLeaderInteractionPlan } from '@/services/mesa-lider'
 import { useToast } from '@/hooks/use-toast'
+import { useNavigate } from 'react-router-dom'
 import type { MesaLeaderIdentity } from '@/services/mesa-lider'
 
 interface PrepareLeaderInteractionDialogProps {
@@ -43,20 +44,46 @@ export function PrepareLeaderInteractionDialog({
   )
   const [isSubmitting, setIsSubmitting] = useState(false)
 
+  const navigate = useNavigate()
+
+  const handleOpenCaderno = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault()
+    setIsSubmitting(true)
+    try {
+      const plan = await saveMesaLeaderInteractionPlan({
+        participantId: leader.id,
+        companyId: selectedCompanyId || undefined,
+        primaryProgramId: selectedProgramId || undefined,
+        title: title.trim() || `Planejamento — ${leader.name}`,
+        educationalIntention: educationalIntention.trim() || undefined,
+        freeNotes: freeNotes.trim() || undefined,
+        plannedDate,
+        educatorId: currentEducatorId,
+      })
+
+      onOpenChange(false)
+      toast({
+        title: 'Caderno de Trabalho iniciado',
+        description: `Abrindo ambiente de preparação nos 4 momentos para ${leader.name}.`,
+      })
+      navigate(`/caderno/${plan.id}`)
+    } catch (err: any) {
+      console.error('Erro ao abrir caderno para líder:', err)
+      toast({
+        title: 'Falha ao abrir Caderno',
+        description: err?.message || 'Não foi possível criar o planejamento.',
+        variant: 'destructive',
+      })
+      setIsSubmitting(false)
+    }
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!title.trim()) {
       toast({
         title: 'Título obrigatório',
         description: 'Informe um título ou objetivo para o planejamento da conversa/interação.',
-        variant: 'destructive',
-      })
-      return
-    }
-    if (!educationalIntention.trim()) {
-      toast({
-        title: 'Intenção educativa obrigatória',
-        description: 'Descreva a intenção pedagógica e o que se pretende provocar ou aprofundar.',
         variant: 'destructive',
       })
       return
@@ -69,8 +96,8 @@ export function PrepareLeaderInteractionDialog({
         companyId: selectedCompanyId || undefined,
         primaryProgramId: selectedProgramId || undefined,
         title: title.trim(),
-        educationalIntention: educationalIntention.trim(),
-        freeNotes: freeNotes.trim(),
+        educationalIntention: educationalIntention.trim() || undefined,
+        freeNotes: freeNotes.trim() || undefined,
         plannedDate,
         educatorId: currentEducatorId,
       })
@@ -173,25 +200,38 @@ export function PrepareLeaderInteractionDialog({
             />
           </div>
 
-          <DialogFooter className="pt-2">
+          <DialogFooter className="pt-2 flex flex-col sm:flex-row gap-2 justify-between">
             <Button
               type="button"
               variant="outline"
               onClick={() => onOpenChange(false)}
               disabled={isSubmitting}
+              className="sm:order-1"
             >
               Cancelar
             </Button>
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Salvando...
-                </>
-              ) : (
-                'Salvar Planejamento'
-              )}
-            </Button>
+            <div className="flex items-center gap-2 sm:order-2">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={isSubmitting}
+                onClick={handleOpenCaderno}
+                className="gap-1.5 border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
+              >
+                <BookOpen className="h-4 w-4" />
+                Abrir no Caderno
+              </Button>
+              <Button type="submit" disabled={isSubmitting}>
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    Salvando...
+                  </>
+                ) : (
+                  'Salvar Rápido'
+                )}
+              </Button>
+            </div>
           </DialogFooter>
         </form>
       </DialogContent>

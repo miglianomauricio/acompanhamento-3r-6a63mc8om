@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-06T22:47:14.547Z",
+  "generatedAt": "2026-11-06T22:58:20.225Z",
   "collections": [
     {
       "name": "users",
@@ -535,6 +535,13 @@
           "required": false,
           "system": false,
           "collectionRef": "programs"
+        },
+        {
+          "name": "origin_plan_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "interaction_plans"
         }
       ],
       "indexes": ["CREATE INDEX `idx_commitments_program` ON `commitments` (program_id)"]
@@ -812,6 +819,13 @@
           "required": false,
           "system": false,
           "collectionRef": "programs"
+        },
+        {
+          "name": "origin_plan_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "interaction_plans"
         }
       ],
       "indexes": [
@@ -3092,7 +3106,15 @@
           "type": "select",
           "required": false,
           "system": false,
-          "selectValues": ["planejamento", "realizado", "cancelado"]
+          "selectValues": [
+            "em_preparacao",
+            "planejado",
+            "realizado",
+            "em_acompanhamento",
+            "concluido",
+            "planejamento",
+            "cancelado"
+          ]
         },
         {
           "name": "planned_date",
@@ -3126,6 +3148,66 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "planned_questions",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "planned_experiences",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "resources_materials",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "interaction_reactions",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "interaction_unexpected",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "interaction_changes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "recognitions_learnings",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "recognitions_hypotheses",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cultivate_next_questions",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "revisions",
+          "type": "json",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [

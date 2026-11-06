@@ -28,6 +28,7 @@ import {
   Layers,
   Clock,
   ShieldCheck,
+  BookOpen,
 } from 'lucide-react'
 
 export function MesaLider() {
@@ -356,12 +357,22 @@ export function MesaLider() {
             <div className="pt-1 border-t border-border/50">
               <span className="text-muted-foreground">Último Planejamento:</span>
               {plans.length > 0 ? (
-                <div className="mt-1">
-                  <p className="font-medium text-foreground line-clamp-1">{plans[0].title}</p>
-                  <p className="text-[10px] text-muted-foreground">
-                    {plans[0].planned_date ? plans[0].planned_date.substring(0, 10) : ''} •{' '}
-                    {plans[0].educational_intention}
-                  </p>
+                <div className="mt-1 flex items-start justify-between gap-1">
+                  <div>
+                    <p className="font-medium text-foreground line-clamp-1">{plans[0].title}</p>
+                    <p className="text-[10px] text-muted-foreground">
+                      {plans[0].planned_date ? plans[0].planned_date.substring(0, 10) : ''} •{' '}
+                      {plans[0].educational_intention}
+                    </p>
+                  </div>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-6 px-1.5 text-[10px] text-amber-900 bg-amber-50 hover:bg-amber-100 shrink-0 gap-1"
+                    onClick={() => navigate(`/caderno/${plans[0].id}`)}
+                  >
+                    <BookOpen className="w-3 h-3" /> Caderno
+                  </Button>
                 </div>
               ) : (
                 <p className="text-muted-foreground mt-0.5">Nenhum planejamento registrado</p>
@@ -458,6 +469,19 @@ export function MesaLider() {
                           <p className="text-xs text-foreground/80 line-clamp-3 bg-muted/40 p-2 rounded border border-border/50">
                             {item.contentPreview}
                           </p>
+                        )}
+
+                        {item.kind === 'interacao' && (
+                          <div className="pt-1 flex justify-end">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-6 px-2 text-[11px] text-amber-900 bg-amber-50 hover:bg-amber-100 gap-1"
+                              onClick={() => navigate(`/caderno/${item.id}`)}
+                            >
+                              <BookOpen className="w-3 h-3" /> Abrir no Caderno
+                            </Button>
+                          </div>
                         )}
                       </div>
                     </div>

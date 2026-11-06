@@ -21,6 +21,7 @@ import {
   HelpCircle,
   Loader2,
   ExternalLink,
+  BookOpen,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -677,7 +678,17 @@ export default function MesaEmpresa() {
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="space-y-0.5">
-                          <h4 className="font-semibold text-sm text-slate-900">{plan.title}</h4>
+                          <div className="flex items-center gap-2">
+                            <h4 className="font-semibold text-sm text-slate-900">{plan.title}</h4>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="h-6 px-2 text-[11px] text-amber-900 bg-amber-50 hover:bg-amber-100 gap-1"
+                              onClick={() => navigate(`/caderno/${plan.id}`)}
+                            >
+                              <BookOpen className="h-3 w-3" /> Abrir no Caderno
+                            </Button>
+                          </div>
                           {plan.planned_date && (
                             <p className="text-[11px] text-muted-foreground flex items-center gap-1">
                               <Calendar className="h-3 w-3" />
@@ -689,7 +700,7 @@ export default function MesaEmpresa() {
                           variant="secondary"
                           className="capitalize text-[10px] bg-metanoia-primary/10 text-metanoia-primary font-medium"
                         >
-                          {plan.status}
+                          {plan.status.replace(/_/g, ' ')}
                         </Badge>
                       </div>
 

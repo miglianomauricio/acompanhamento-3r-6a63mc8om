@@ -282,7 +282,14 @@ export async function createArtifactVersion(params: {
 // ============================================================================
 // 5. Interaction Plans (Planejamento Educativo Multivínculos)
 // ============================================================================
-export type InteractionPlanStatus = 'planejamento' | 'realizado' | 'cancelado'
+export type InteractionPlanStatus =
+  | 'planejamento'
+  | 'em_preparacao'
+  | 'planejado'
+  | 'realizado'
+  | 'em_acompanhamento'
+  | 'concluido'
+  | 'cancelado'
 
 export interface InteractionPlanRecord {
   id: string
@@ -300,11 +307,21 @@ export interface InteractionPlanRecord {
   people_involved?: string
   educational_intention?: string
   planned_questions_experiences?: string
+  planned_questions?: string
+  planned_experiences?: string
+  resources_materials?: string
   free_notes?: string
   what_happened?: string
   unexpected_discoveries?: string
+  interaction_reactions?: string
+  interaction_unexpected?: string
+  interaction_changes?: string
+  recognitions_learnings?: string
+  recognitions_hypotheses?: string
+  cultivate_next_questions?: string
   next_movements?: string
   status?: InteractionPlanStatus
+  revisions?: any[]
   planned_date?: string
   conducted_date?: string
   educator_id?: string

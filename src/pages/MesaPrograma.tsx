@@ -607,7 +607,17 @@ export function MesaPrograma() {
                     className="p-3.5 rounded-lg border border-border/80 bg-background space-y-1.5"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-semibold text-foreground text-sm">{pl.title}</span>
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-foreground text-sm">{pl.title}</span>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 px-2 text-[11px] text-amber-900 bg-amber-50 hover:bg-amber-100 gap-1"
+                          onClick={() => navigate(`/caderno/${pl.id}`)}
+                        >
+                          <BookOpen className="w-3 h-3" /> Abrir no Caderno
+                        </Button>
+                      </div>
                       <span className="text-[11px] text-muted-foreground">
                         {pl.planned_date ? pl.planned_date.substring(0, 10) : ''}
                       </span>

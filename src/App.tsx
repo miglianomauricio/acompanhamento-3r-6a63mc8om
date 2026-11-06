@@ -33,6 +33,7 @@ import Companies from './pages/Companies'
 import MesaEmpresa from './pages/MesaEmpresa'
 import MesaLider from './pages/MesaLider'
 import MesaPrograma from './pages/MesaPrograma'
+import { CadernoTrabalho } from './pages/CadernoTrabalho'
 import AcompanhamentoHub from './pages/AcompanhamentoHub'
 import JourneyHome from './pages/journey/JourneyHome'
 import JourneyConversations from './pages/journey/JourneyConversations'
@@ -155,6 +156,7 @@ const App = () => (
             <Route path="/mesa/pessoa/:id" element={<MesaLider />} />
             <Route path="/mesa/lider/:id" element={<Navigate to="/mesa/pessoa/:id" replace />} />
             <Route path="/mesa/programa/:id" element={<MesaPrograma />} />
+            <Route path="/caderno/:id" element={<CadernoTrabalho />} />
             <Route path="/meu-perfil" element={<Settings />} />
             <Route path="/settings" element={<Navigate to="/meu-perfil" replace />} />
           </Route>
