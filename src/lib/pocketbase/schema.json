@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-06T15:01:51.747Z",
+  "generatedAt": "2026-11-06T15:56:28.152Z",
   "collections": [
     {
       "name": "users",
@@ -2051,6 +2051,542 @@
         "CREATE INDEX idx_point_b_part_prog_vigente ON point_b (participant_id, program_id, vigente)",
         "CREATE INDEX idx_point_b_part_versao ON point_b (participant_id, program_id, versao)"
       ]
+    },
+    {
+      "name": "challenge_balances",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "delete": "@request.auth.role = 'admin'"
+      },
+      "fields": [
+        {
+          "name": "company_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "companies"
+        },
+        {
+          "name": "challenge_text",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "transformation_pretendida",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "ciclo",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "period_start",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "period_end",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": [
+            "rascunho",
+            "coleta_em_andamento",
+            "coleta_encerrada",
+            "consolidacao_disponivel",
+            "curadoria_em_andamento",
+            "devolutiva_publicada"
+          ]
+        },
+        {
+          "name": "instrument_version",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "link_token",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "colaborador_identificacao",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["anonimo", "opcional", "obrigatoria"]
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_chal_bal_company ON challenge_balances (company_id)",
+        "CREATE UNIQUE INDEX idx_chal_bal_link_token ON challenge_balances (link_token) WHERE link_token != \"\""
+      ]
+    },
+    {
+      "name": "challenge_dimensions",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "delete": "@request.auth.role = 'admin'"
+      },
+      "fields": [
+        {
+          "name": "balance_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "challenge_balances"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "order",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_chal_dim_balance ON challenge_dimensions (balance_id)"]
+    },
+    {
+      "name": "challenge_questions",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "delete": "@request.auth.role = 'admin'"
+      },
+      "fields": [
+        {
+          "name": "balance_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "challenge_balances"
+        },
+        {
+          "name": "dimension_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "challenge_dimensions"
+        },
+        {
+          "name": "audience",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["lider", "colaborador"]
+        },
+        {
+          "name": "kind",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["estruturada", "aberta"]
+        },
+        {
+          "name": "text",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "order",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_chal_q_balance ON challenge_questions (balance_id)"]
+    },
+    {
+      "name": "challenge_participations",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || leader_participant_id.user_id = @request.auth.id",
+        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || leader_participant_id.user_id = @request.auth.id",
+        "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "delete": "@request.auth.role = 'admin'"
+      },
+      "fields": [
+        {
+          "name": "balance_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "challenge_balances"
+        },
+        {
+          "name": "perspective",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["lider", "colaborador"]
+        },
+        {
+          "name": "leader_participant_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "participants"
+        },
+        {
+          "name": "display_name",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "session_token",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["em_andamento", "concluida"]
+        },
+        {
+          "name": "progress",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "instrument_version",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_chal_part_balance ON challenge_participations (balance_id)",
+        "CREATE INDEX idx_chal_part_token ON challenge_participations (session_token)"
+      ]
+    },
+    {
+      "name": "challenge_answers",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "delete": "@request.auth.role = 'admin'"
+      },
+      "fields": [
+        {
+          "name": "participation_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "challenge_participations"
+        },
+        {
+          "name": "question_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "challenge_questions"
+        },
+        {
+          "name": "text",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "origin",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["digitado", "ditado"]
+        },
+        {
+          "name": "skipped",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "followups",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "classification",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_chal_ans_part ON challenge_answers (participation_id)",
+        "CREATE INDEX idx_chal_ans_question ON challenge_answers (question_id)"
+      ]
+    },
+    {
+      "name": "challenge_consolidations",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "create": null,
+        "update": null,
+        "delete": "@request.auth.role = 'admin'"
+      },
+      "fields": [
+        {
+          "name": "balance_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "challenge_balances"
+        },
+        {
+          "name": "content",
+          "type": "editor",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "data",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "version",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_chal_cons_balance ON challenge_consolidations (balance_id)"]
+    },
+    {
+      "name": "challenge_devolutivas",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "delete": "@request.auth.role = 'admin'"
+      },
+      "fields": [
+        {
+          "name": "balance_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "challenge_balances"
+        },
+        {
+          "name": "blocks",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "images",
+          "type": "file",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["rascunho", "publicado"]
+        },
+        {
+          "name": "published_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_chal_dev_balance ON challenge_devolutivas (balance_id)"]
+    },
+    {
+      "name": "challenge_notes",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "delete": "@request.auth.role = 'admin'"
+      },
+      "fields": [
+        {
+          "name": "balance_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "challenge_balances"
+        },
+        {
+          "name": "educator_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "content",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_chal_notes_balance ON challenge_notes (balance_id)"]
     }
   ]
 }
