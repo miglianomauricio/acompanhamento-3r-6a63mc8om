@@ -271,11 +271,20 @@ routerAdd('POST', '/backend/v1/balanco/state', function (e) {
   var out = []
   for (var i = 0; i < balances.length; i++) {
     var b = balances[i]
-    var total = $app.countRecords('challenge_participations', 'balance_id = "' + b.id + '"')
-    var concluidas = $app.countRecords(
+    var total = $app.findRecordsByFilter(
+      'challenge_participations',
+      'balance_id = "' + b.id + '"',
+      '',
+      0,
+      0,
+    ).length
+    var concluidas = $app.findRecordsByFilter(
       'challenge_participations',
       'balance_id = "' + b.id + '" && status = "concluida"',
-    )
+      '',
+      0,
+      0,
+    ).length
     var item = {
       id: b.id,
       challenge_text: b.getString('challenge_text'),
@@ -312,10 +321,10 @@ routerAdd('POST', '/backend/v1/balanco/state', function (e) {
           'balance_id = "' + b.id + '" && status = "publicado"',
         )
         var devBlocks = JSON.parse(dev.getString('blocks') || '[]')
-        // gráficos não são expostos ao líder (dados internos): mantém só texto/imagem
+        // devolutiva publicada pelo educador (inclui textos, imagens e gráficos da devolutiva)
         var safeBlocks = []
         for (var bl = 0; bl < devBlocks.length; bl++) {
-          if (devBlocks[bl].type !== 'grafico') safeBlocks.push(devBlocks[bl])
+          safeBlocks.push(devBlocks[bl])
         }
         item.devolutiva = { blocks: safeBlocks, published_at: dev.getString('published_at') }
       } catch (_) {}
@@ -1504,10 +1513,13 @@ routerAdd('POST', '/backend/v1/balanco/activate', function (e) {
         0,
       )
       for (var pi = 0; pi < parts.length; pi++) {
-        anyAnswers += $app.countRecords(
+        anyAnswers += $app.findRecordsByFilter(
           'challenge_answers',
           'participation_id = "' + parts[pi].id + '"',
-        )
+          '',
+          0,
+          0,
+        ).length
       }
     } catch (_) {}
     var version = balance.getInt('instrument_version') || 1
@@ -1710,7 +1722,13 @@ routerAdd('POST', '/backend/v1/balanco/consolidate', function (e) {
     return e.badRequestError('A consolidação retornou ilegível. Tente novamente.')
   }
 
-  var prevCount = $app.countRecords('challenge_consolidations', 'balance_id = "' + balanceId + '"')
+  var prevCount = $app.findRecordsByFilter(
+    'challenge_consolidations',
+    'balance_id = "' + balanceId + '"',
+    '',
+    0,
+    0,
+  ).length
   const col = $app.findCollectionByNameOrId('challenge_consolidations')
   var rec = new Record(col)
   rec.set('balance_id', balanceId)

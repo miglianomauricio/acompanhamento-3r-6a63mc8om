@@ -238,6 +238,20 @@ function DevolutivaView({ blocks }: { blocks: DevolutivaBlockLite[] }) {
               ) : null}
             </figure>
           )
+        if (block.type === 'grafico')
+          return (
+            <div
+              key={i}
+              className="rounded-lg border bg-card p-3 my-2 text-card-foreground shadow-sm"
+            >
+              <div className="flex items-center gap-2 mb-1">
+                <span className="text-xs font-semibold uppercase tracking-wider text-primary">
+                  Gráfico da Consolidação
+                </span>
+              </div>
+              <p className="text-sm font-medium">{block.text}</p>
+            </div>
+          )
         return (
           <p key={i} className="text-sm whitespace-pre-line">
             {block.text}

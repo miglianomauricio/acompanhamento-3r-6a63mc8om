@@ -97,6 +97,13 @@ export default function BalancoDetailAdmin() {
   const [imageUrl, setImageUrl] = useState('')
   const [imageCaption, setImageCaption] = useState('')
 
+  // Chat com IA da Curadoria
+  const [chatMessages, setChatMessages] = useState<
+    { role: 'user' | 'assistant'; content: string }[]
+  >([])
+  const [chatInput, setChatInput] = useState('')
+  const [chatLoading, setChatLoading] = useState(false)
+
   const load = async () => {
     try {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -548,25 +555,146 @@ export default function BalancoDetailAdmin() {
 
       {tab === 'curadoria' && (
         <div className="grid gap-4 lg:grid-cols-2">
-          {/* Anotações privadas — isoladas, nunca publicadas */}
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-base flex items-center gap-2">
-                <Lock className="h-4 w-4" /> Anotações privadas
-              </CardTitle>
-              <CardDescription>Somente para você. Nunca aparecem na devolutiva.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Textarea
-                rows={10}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                onBlur={() => call('save-notes', { notes })}
-                placeholder="Suas anotações privadas de curadoria..."
-              />
-            </CardContent>
-          </Card>
-          {/* Editor da devolutiva */}
+          {/* Coluna da esquerda: Anotações privadas e Diálogo investigativo com IA */}
+          <div className="space-y-4">
+            {/* Anotações privadas — isoladas, nunca publicadas */}
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base flex items-center justify-between">
+                  <span className="flex items-center gap-2">
+                    <Lock className="h-4 w-4" /> Anotações privadas
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => call('save-notes', { notes })}
+                    disabled={working === 'save-notes'}
+                  >
+                    Salvar anotações
+                  </Button>
+                </CardTitle>
+                <CardDescription>Somente para você. Nunca aparecem na devolutiva.</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <Textarea
+                  rows={6}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  onBlur={() => call('save-notes', { notes })}
+                  placeholder="Suas anotações privadas de curadoria..."
+                />
+              </CardContent>
+            </Card>
+
+            {/* Chat de Curadoria com IA */}
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-base flex items-center gap-2">
+                  <Sparkles className="h-4 w-4 text-primary" /> Diálogo com a IA
+                </CardTitle>
+                <CardDescription>
+                  Investigue as respostas, aprofunde contradições e explore hipóteses educativas.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3">
+                <div className="max-h-60 overflow-y-auto space-y-2 rounded-md border p-2 text-xs bg-muted/20">
+                  {chatMessages.length === 0 ? (
+                    <p className="text-muted-foreground italic text-center py-4">
+                      Pergunte sobre as respostas dos participantes, divergências ou lacunas.
+                    </p>
+                  ) : (
+                    chatMessages.map((m, idx) => (
+                      <div
+                        key={idx}
+                        className={
+                          m.role === 'user'
+                            ? 'ml-auto w-fit max-w-[85%] rounded-lg bg-primary px-3 py-2 text-primary-foreground'
+                            : 'mr-auto w-fit max-w-[85%] rounded-lg bg-muted px-3 py-2 text-foreground'
+                        }
+                      >
+                        <p className="font-semibold text-[10px] mb-0.5 uppercase tracking-wider opacity-75">
+                          {m.role === 'user' ? 'Você (Educador)' : 'IA da Curadoria'}
+                        </p>
+                        <p className="whitespace-pre-line text-xs">{m.content}</p>
+                      </div>
+                    ))
+                  )}
+                  {chatLoading && (
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground py-1">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      <span>Analisando respostas e fundamentando...</span>
+                    </div>
+                  )}
+                </div>
+                <div className="flex gap-2">
+                  <Input
+                    value={chatInput}
+                    onChange={(e) => setChatInput(e.target.value)}
+                    onKeyDown={async (e) => {
+                      if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault()
+                        if (!chatInput.trim() || chatLoading) return
+                        const userMsg = { role: 'user' as const, content: chatInput.trim() }
+                        const next = [...chatMessages, userMsg]
+                        setChatMessages(next)
+                        setChatInput('')
+                        setChatLoading(true)
+                        try {
+                          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                          const res: any = await pb.send('/backend/v1/balanco/chat', {
+                            method: 'POST',
+                            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                            body: JSON.stringify({ balance_id: id, messages: next }) as any,
+                          })
+                          if (res?.speech) {
+                            setChatMessages([...next, { role: 'assistant', content: res.speech }])
+                          }
+                        } catch {
+                          toast({ title: 'Erro no chat com a IA', variant: 'destructive' })
+                        } finally {
+                          setChatLoading(false)
+                        }
+                      }
+                    }}
+                    placeholder="Faça uma pergunta sobre os resultados..."
+                    disabled={chatLoading}
+                    className="text-xs"
+                  />
+                  <Button
+                    size="sm"
+                    disabled={!chatInput.trim() || chatLoading}
+                    onClick={async () => {
+                      if (!chatInput.trim() || chatLoading) return
+                      const userMsg = { role: 'user' as const, content: chatInput.trim() }
+                      const next = [...chatMessages, userMsg]
+                      setChatMessages(next)
+                      setChatInput('')
+                      setChatLoading(true)
+                      try {
+                        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                        const res: any = await pb.send('/backend/v1/balanco/chat', {
+                          method: 'POST',
+                          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                          body: JSON.stringify({ balance_id: id, messages: next }) as any,
+                        })
+                        if (res?.speech) {
+                          setChatMessages([...next, { role: 'assistant', content: res.speech }])
+                        }
+                      } catch {
+                        toast({ title: 'Erro no chat com a IA', variant: 'destructive' })
+                      } finally {
+                        setChatLoading(false)
+                      }
+                    }}
+                  >
+                    <Send className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Coluna da direita: Editor da devolutiva */}
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-base flex items-center gap-2">
