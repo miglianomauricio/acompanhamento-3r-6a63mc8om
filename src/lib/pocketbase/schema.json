@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-06T19:44:15.655Z",
+  "generatedAt": "2026-11-06T21:45:51.561Z",
   "collections": [
     {
       "name": "users",
@@ -2587,6 +2587,553 @@
         }
       ],
       "indexes": ["CREATE INDEX idx_chal_notes_balance ON challenge_notes (balance_id)"]
+    },
+    {
+      "name": "cohorts",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "delete": "@request.auth.role = 'admin' || @request.auth.role = 'educador'"
+      },
+      "fields": [
+        {
+          "name": "name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "program_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "programs"
+        },
+        {
+          "name": "company_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "companies"
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["ativa", "encerrada", "planejada"]
+        },
+        {
+          "name": "start_date",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "end_date",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_cohorts_program ON cohorts (program_id)",
+        "CREATE INDEX idx_cohorts_status ON cohorts (status)"
+      ]
+    },
+    {
+      "name": "sessions",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "delete": "@request.auth.role = 'admin' || @request.auth.role = 'educador'"
+      },
+      "fields": [
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "theme",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "date",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["planejado", "realizado", "cancelado"]
+        },
+        {
+          "name": "cohort_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "cohorts"
+        },
+        {
+          "name": "program_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "programs"
+        },
+        {
+          "name": "location",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "modality",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["presencial", "online", "hibrido"]
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_sessions_cohort ON sessions (cohort_id)",
+        "CREATE INDEX idx_sessions_program ON sessions (program_id)",
+        "CREATE INDEX idx_sessions_date ON sessions (date)",
+        "CREATE INDEX idx_sessions_status ON sessions (status)"
+      ]
+    },
+    {
+      "name": "session_attendance",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "delete": "@request.auth.role = 'admin' || @request.auth.role = 'educador'"
+      },
+      "fields": [
+        {
+          "name": "session_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "sessions"
+        },
+        {
+          "name": "participant_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "participants"
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["confirmado", "presente", "ausente", "reposicao"]
+        },
+        {
+          "name": "is_reposicao",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "origin_cohort_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "cohorts"
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_attendance_session_part ON session_attendance (session_id, participant_id)",
+        "CREATE INDEX idx_attendance_part ON session_attendance (participant_id)",
+        "CREATE INDEX idx_attendance_status ON session_attendance (status)"
+      ]
+    },
+    {
+      "name": "educational_artifacts",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "delete": "@request.auth.role = 'admin' || @request.auth.role = 'educador'"
+      },
+      "fields": [
+        {
+          "name": "type",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": [
+            "trama",
+            "codigo_nobreza",
+            "sintese_encontro",
+            "acordo_coletivo",
+            "mapa_desafios",
+            "outro"
+          ]
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "content",
+          "type": "editor",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "group_id",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "version",
+          "type": "number",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "is_current",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "author_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "company_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "companies"
+        },
+        {
+          "name": "program_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "programs"
+        },
+        {
+          "name": "cohort_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "cohorts"
+        },
+        {
+          "name": "session_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "sessions"
+        },
+        {
+          "name": "participant_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "participants"
+        },
+        {
+          "name": "changelog",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "metadata",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_artifacts_group_ver ON educational_artifacts (group_id, version)",
+        "CREATE INDEX idx_artifacts_type ON educational_artifacts (type)",
+        "CREATE INDEX idx_artifacts_company ON educational_artifacts (company_id)",
+        "CREATE INDEX idx_artifacts_program ON educational_artifacts (program_id)",
+        "CREATE INDEX idx_artifacts_session ON educational_artifacts (session_id)"
+      ]
+    },
+    {
+      "name": "interaction_plans",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "delete": "@request.auth.role = 'admin' || @request.auth.role = 'educador'"
+      },
+      "fields": [
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "company_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "companies"
+        },
+        {
+          "name": "primary_participant_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "participants"
+        },
+        {
+          "name": "primary_program_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "programs"
+        },
+        {
+          "name": "primary_session_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "sessions"
+        },
+        {
+          "name": "companies_ids",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "companies"
+        },
+        {
+          "name": "participants_ids",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "participants"
+        },
+        {
+          "name": "programs_ids",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "programs"
+        },
+        {
+          "name": "cohorts_ids",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "cohorts"
+        },
+        {
+          "name": "sessions_ids",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "sessions"
+        },
+        {
+          "name": "context",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "people_involved",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "educational_intention",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "planned_questions_experiences",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "free_notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "what_happened",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "unexpected_discoveries",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "next_movements",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["planejamento", "realizado", "cancelado"]
+        },
+        {
+          "name": "planned_date",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "conducted_date",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "educator_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_plans_company ON interaction_plans (company_id)",
+        "CREATE INDEX idx_plans_primary_part ON interaction_plans (primary_participant_id)",
+        "CREATE INDEX idx_plans_primary_prog ON interaction_plans (primary_program_id)",
+        "CREATE INDEX idx_plans_status ON interaction_plans (status)"
+      ]
     }
   ]
 }
