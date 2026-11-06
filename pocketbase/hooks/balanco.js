@@ -1333,19 +1333,9 @@ routerAdd('POST', '/backend/v1/balanco/start-curation', function (e) {
 })
 
 // ---------------------------------------------------------------------------
-// EDUCADOR: propose — alias de draft para o painel
-// ---------------------------------------------------------------------------
-routerAdd('POST', '/backend/v1/balanco/propose', function (e) {
-  var auth = e.auth
-  if (!auth) return e.unauthorizedError('Autenticação necessária')
-  var role = auth.getString('role')
-  if (role !== 'admin' && role !== 'educador') return e.forbiddenError('Acesso restrito')
-  e.next()
-})
-// ---------------------------------------------------------------------------
 // EDUCADOR: draft — IA propõe transformação + dimensões + perguntas
 // ---------------------------------------------------------------------------
-routerAdd('POST', '/backend/v1/balanco/draft', function (e) {
+function handleBalancoDraft(e) {
   var auth = e.auth
   if (!auth) return e.unauthorizedError('Autenticação necessária')
   var role = auth.getString('role')
@@ -1486,7 +1476,10 @@ routerAdd('POST', '/backend/v1/balanco/draft', function (e) {
     $app.save(balance)
   }
   return e.json(200, { ok: true })
-})
+}
+
+routerAdd('POST', '/backend/v1/balanco/draft', handleBalancoDraft)
+routerAdd('POST', '/backend/v1/balanco/propose', handleBalancoDraft)
 
 // ---------------------------------------------------------------------------
 // EDUCADOR: activate — ativa coleta, gera link_token, fixa versão
@@ -1501,10 +1494,22 @@ routerAdd('POST', '/backend/v1/balanco/activate', function (e) {
   const balanceId = typeof body.balance_id === 'string' ? body.balance_id.trim() : ''
   try {
     var balance = $app.findRecordById('challenge_balances', balanceId)
-    var anyAnswers = $app.countRecords(
-      'challenge_answers',
-      'participation_id.balance_id = "' + balanceId + '"',
-    )
+    var anyAnswers = 0
+    try {
+      var parts = $app.findRecordsByFilter(
+        'challenge_participations',
+        'balance_id = "' + balanceId + '"',
+        '',
+        0,
+        0,
+      )
+      for (var pi = 0; pi < parts.length; pi++) {
+        anyAnswers += $app.countRecords(
+          'challenge_answers',
+          'participation_id = "' + parts[pi].id + '"',
+        )
+      }
+    } catch (_) {}
     var version = balance.getInt('instrument_version') || 1
     if (anyAnswers > 0) {
       // alteração relevante NUNCA é retroativa: nova versão para novas participações
