@@ -1671,7 +1671,8 @@ routerAdd('POST', '/backend/v1/balanco/consolidate', function (e) {
     '- NUNCA atribua notas de desempenho, nunca compare pessoas entre si, nunca declare que o desafio foi alcançado (ou não).\n' +
     '- NUNCA identifique indivíduos: fale em "líderes" e "colaboradores".\n' +
     '- Distinga percepções de líderes das de colaboradores; aponte aproximações e divergências entre as perspectivas (com refs).\n' +
-    '- Aceite a ausência: dimensões sem dados viram "informacao_desconhecida".\n\n' +
+    '- Aceite a ausência: dimensões sem dados viram "informacao_desconhecida".\n' +
+    '- LIMITAÇÃO DA AMOSTRA: explicite sempre em "resumo_participantes" a limitação de se tratar de uma amostra inicial reduzida (apenas as participações recebidas), destacando a necessidade de cautela contra generalizações precipitadas e indicando que os achados representam pontos de partida para reflexão educativa com o educador.\n\n' +
     'Retorne EXATAMENTE um objeto JSON:\n' +
     '{"resumo_participantes":"texto curto (quantos lideres, quantos colaboradores)","distribuicao":[{"dimension_id":"id da dimensão","dimension":"título","percepcao_lideres":"...","percepcao_colaboradores":"...","refs":["id"]}],"secoes":[{"id":"avancos","titulo":"Avanços relatados","pontos":[{"texto":"...","tipo":"percepcao_relatada|evidencia_apresentada|interpretacao_sugerida|informacao_desconhecida","refs":["id"]}]},{"id":"dificuldades","titulo":"Dificuldades e tensões","pontos":[...]},{"id":"aproximacoes","titulo":"Aproximações entre líder e colaboradores","pontos":[...]},{"id":"divergencias","titulo":"Divergências de percepção","pontos":[...]},{"id":"questoes_aprofundar","titulo":"Questões a aprofundar","pontos":[...]},{"id":"oportunidades_educativas","titulo":"Oportunidades educativas","pontos":[...]}]}'
 
