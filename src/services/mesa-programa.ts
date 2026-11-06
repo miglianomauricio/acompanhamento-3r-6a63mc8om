@@ -31,7 +31,7 @@ import {
   type EducationalArtifactRecord,
   createCohort,
   createSession,
-  saveSessionAttendance,
+  setParticipantAttendance,
   createInteractionPlan,
   createArtifactVersion,
 } from './educator-workplace'
@@ -383,7 +383,7 @@ export async function recordSessionAttendance(data: {
   originCohortId?: string
   notes?: string
 }): Promise<SessionAttendanceRecord> {
-  return saveSessionAttendance({
+  return setParticipantAttendance({
     session_id: data.sessionId,
     participant_id: data.participantId,
     status: data.status,
@@ -419,7 +419,7 @@ export async function saveMesaSessionInteractionPlan(data: {
     planned_questions_experiences: data.plannedQuestionsExperiences,
     free_notes: data.freeNotes || '',
     planned_date: data.plannedDate || new Date().toISOString().substring(0, 10),
-    educatorId: data.educatorId,
+    educator_id: data.educatorId,
     status: 'planejamento',
   })
 }
