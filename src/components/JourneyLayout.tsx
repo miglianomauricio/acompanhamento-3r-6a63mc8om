@@ -21,6 +21,7 @@ import {
   Milestone,
   MessageCircle,
   ClipboardList,
+  Scale,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
@@ -91,6 +92,7 @@ export default function JourneyLayout() {
         { label: 'Meu percurso', path: '/jornada/meu-percurso', exact: true, icon: Milestone },
         { label: 'Para aprofundar', path: '/jornada/aprofundar', icon: Sparkles },
         { label: 'Pesquisas', path: '/jornada/pesquisas', icon: ClipboardList },
+        { label: 'Balanço do Desafio', path: '/jornada/balanco', icon: Scale },
         ...(whatsappUrl
           ? [
               {

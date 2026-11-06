@@ -1,0 +1,1315 @@
+/**
+ * Balanço do Desafio — rotas do MVP do ciclo educativo completo.
+ *
+ * PÚBLICAS (sem auth — colaborador por link, com session_token no dispositivo):
+ *   POST /backend/v1/balanco/start    → cria/reusa a participação do colaborador (idempotente por session_token)
+ *   POST /backend/v1/balanco/interact → conversa guiada (pergunta central + aprofundamento dinâmico via IA)
+ *   POST /backend/v1/balanco/finish   → encerra a participação do colaborador
+ *   POST /backend/v1/balanco/state    → estado do balanço + SOMENTE a própria conversa do chamador
+ *
+ * AUTENTICADAS:
+ *   Líder (participante da jornada): mesmas rotas acima, resolvidas por e.auth
+ *   (participação perspectiva 'lider', vinculada à pessoa; vê apenas contagens).
+ *
+ * EDUCADOR (admin/educador):
+ *   POST /backend/v1/balanco/draft       → IA propõe transformação + dimensões + perguntas
+ *   POST /backend/v1/balanco/activate    → ativa a coleta, gera link_token, fixa versão do instrumento
+ *   POST /backend/v1/balanco/consolidate → IA gera consolidação com rastreabilidade (refs = ids de respostas)
+ *   POST /backend/v1/balanco/chat        → diálogo do educador com a IA na curadoria
+ *   POST /backend/v1/balanco/publish     → publicação EXPLÍCITA da devolutiva (a IA nunca publica)
+ *
+ * Princípio: "A IA investiga, organiza e amplia as possibilidades de compreensão.
+ * O educador interpreta, atribui sentido e orienta os próximos passos."
+ *
+ * NOTA JSVM: cada callback roda em pool próprio — helpers declarados DENTRO de cada rota.
+ */
+
+// ---------------------------------------------------------------------------
+// PÚBLICO/LÍDER: start
+// ---------------------------------------------------------------------------
+routerAdd('POST', '/backend/v1/balanco/start', function (e) {
+  const body = e.requestInfo().body || {}
+  const sessionToken = typeof body.session_token === 'string' ? body.session_token.trim() : ''
+  const linkToken = typeof body.token === 'string' ? body.token.trim() : ''
+  const displayName =
+    typeof body.display_name === 'string' ? body.display_name.trim().substring(0, 200) : ''
+  const auth = e.auth
+
+  var balance = null
+  var perspective = 'colaborador'
+  var participantId = ''
+  var userId = ''
+
+  if (auth) {
+    // Líder autenticado: participa pelo balance_id informado
+    const balanceId = typeof body.balance_id === 'string' ? body.balance_id.trim() : ''
+    if (!balanceId) return e.badRequestError('balance_id é obrigatório')
+    const role = auth.getString('role')
+    if (role !== 'participante' && role !== 'cliente') {
+      return e.forbiddenError('Somente participantes respondem pelo líder')
+    }
+    try {
+      balance = $app.findRecordById('challenge_balances', balanceId)
+    } catch (_) {
+      return e.notFoundError('Balanço não encontrado')
+    }
+    if (balance.getString('status') !== 'coleta_em_andamento') {
+      return e.badRequestError('A coleta deste balanço não está aberta')
+    }
+    perspective = 'lider'
+    // participante vinculado ao usuário (por user_id, depois e-mail)
+    var part = null
+    try {
+      part = $app.findFirstRecordByFilter('participants', 'user_id = "' + auth.id + '"')
+    } catch (_) {
+      try {
+        part = $app.findFirstRecordByFilter(
+          'participants',
+          'email = "' + auth.getString('email') + '"',
+        )
+      } catch (_2) {}
+    }
+    if (!part) return e.badRequestError('Nenhum participante vinculado ao seu usuário')
+    participantId = part.id
+    userId = auth.id
+    if (balance.getString('company_id') && part.getString('company_id')) {
+      if (part.getString('company_id') !== balance.getString('company_id')) {
+        return e.forbiddenError('Este balanço pertence a outra empresa')
+      }
+    }
+  } else {
+    // Colaborador anônimo por link público
+    if (!linkToken) return e.badRequestError('Link inválido')
+    if (!sessionToken || sessionToken.length < 8 || sessionToken.length > 64) {
+      return e.badRequestError('session_token inválido')
+    }
+    try {
+      balance = $app.findFirstRecordByFilter(
+        'challenge_balances',
+        'link_token = "' + linkToken + '"',
+      )
+    } catch (_) {
+      return e.notFoundError('Balanço não encontrado para este link')
+    }
+    if (balance.getString('status') !== 'coleta_em_andamento') {
+      return e.json(200, { closed: true, company_name: '', challenge_text: '' })
+    }
+  }
+
+  const balanceId = balance.id
+  const instrumentVersion = balance.getInt('instrument_version') || 1
+
+  // Idempotência: reusa a participação existente da mesma sessão/pessoa
+  var existingFilter = ''
+  if (perspective === 'colaborador') {
+    existingFilter = 'balance_id = "' + balanceId + '" && session_token = "' + sessionToken + '"'
+  } else {
+    existingFilter =
+      'balance_id = "' +
+      balanceId +
+      '" && perspective = "lider" && leader_participant_id = "' +
+      participantId +
+      '"'
+  }
+  try {
+    var existing = $app.findFirstRecordByFilter('challenge_participations', existingFilter)
+    return e.json(200, {
+      id: existing.id,
+      status: existing.getString('status'),
+      instrument_version: existing.getInt('instrument_version'),
+      progress: JSON.parse(existing.getString('progress') || 'null'),
+    })
+  } catch (_) {
+    // não existe ainda — cria abaixo
+  }
+
+  try {
+    const col = $app.findCollectionByNameOrId('challenge_participations')
+    const rec = new Record(col)
+    rec.set('balance_id', balanceId)
+    rec.set('perspective', perspective)
+    rec.set('session_token', perspective === 'colaborador' ? sessionToken : '')
+    rec.set('display_name', displayName)
+    rec.set('status', 'em_andamento')
+    rec.set('instrument_version', instrumentVersion)
+    if (perspective === 'lider') {
+      rec.set('leader_participant_id', participantId)
+      rec.set('display_name', '')
+    }
+    $app.save(rec)
+    return e.json(200, {
+      id: rec.id,
+      status: rec.getString('status'),
+      instrument_version: rec.getInt('instrument_version'),
+      progress: null,
+    })
+  } catch (err) {
+    // corrida com o mesmo token: devolve o existente
+    try {
+      var dup = $app.findFirstRecordByFilter('challenge_participations', existingFilter)
+      return e.json(200, {
+        id: dup.id,
+        status: dup.getString('status'),
+        instrument_version: dup.getInt('instrument_version'),
+      })
+    } catch (_2) {
+      return e.json(500, {
+        error: 'Falha ao iniciar: ' + (err && err.message ? err.message : String(err)),
+      })
+    }
+  }
+})
+
+// ---------------------------------------------------------------------------
+// PÚBLICO/LÍDER: state — cada chamador vê só a própria conversa
+// ---------------------------------------------------------------------------
+routerAdd('POST', '/backend/v1/balanco/state', function (e) {
+  const body = e.requestInfo().body || {}
+  const sessionToken = typeof body.session_token === 'string' ? body.session_token.trim() : ''
+  const linkToken = typeof body.token === 'string' ? body.token.trim() : ''
+  const auth = e.auth
+
+  function ownAnswers(participationId) {
+    var out = []
+    var answers = $app.findRecordsByFilter(
+      'challenge_answers',
+      'participation_id = "' + participationId + '"',
+      'created',
+      0,
+      0,
+    )
+    for (var i = 0; i < answers.length; i++) {
+      var a = answers[i]
+      var qText = ''
+      var qDim = ''
+      try {
+        var q = $app.findRecordById('challenge_questions', a.getString('question_id'))
+        qText = q.getString('text')
+        try {
+          var d = $app.findRecordById('challenge_dimensions', q.getString('dimension_id'))
+          qDim = d.getString('title')
+        } catch (_) {}
+      } catch (_) {}
+      out.push({
+        id: a.id,
+        question_id: a.getString('question_id'),
+        question_text: qText,
+        dimension: qDim,
+        text: a.getString('text'),
+        origin: a.getString('origin'),
+        skipped: a.getBool('skipped'),
+        followups: JSON.parse(a.getString('followups') || '[]'),
+      })
+    }
+    return out
+  }
+
+  // ---- Colaborador por link ----
+  if (!auth) {
+    if (!linkToken || !sessionToken) return e.badRequestError('Link inválido')
+    var bal = null
+    try {
+      bal = $app.findFirstRecordByFilter('challenge_balances', 'link_token = "' + linkToken + '"')
+    } catch (_) {
+      return e.notFoundError('Balanço não encontrado')
+    }
+    var company = null
+    try {
+      company = $app.findRecordById('companies', bal.getString('company_id'))
+    } catch (_) {}
+    var resp = {
+      company_name: company ? company.getString('name') : '',
+      challenge_text: bal.getString('challenge_text'),
+      balance_status: bal.getString('status'),
+      colaborador_identificacao: bal.getString('colaborador_identificacao') || 'anonimo',
+      participacao: null,
+    }
+    try {
+      var p = $app.findFirstRecordByFilter(
+        'challenge_participations',
+        'balance_id = "' + bal.id + '" && session_token = "' + sessionToken + '"',
+      )
+      resp.participacao = {
+        id: p.id,
+        status: p.getString('status'),
+        progress: JSON.parse(p.getString('progress') || 'null'),
+        instrument_version: p.getInt('instrument_version'),
+        answers: ownAnswers(p.id),
+      }
+    } catch (_) {}
+    return e.json(200, resp)
+  }
+
+  // ---- Líder autenticado ----
+  const role = auth.getString('role')
+  if (role !== 'participante' && role !== 'cliente') {
+    return e.forbiddenError('Somente participantes acessam o balanço pela jornada')
+  }
+  var participant = null
+  try {
+    participant = $app.findFirstRecordByFilter('participants', 'user_id = "' + auth.id + '"')
+  } catch (_) {
+    try {
+      participant = $app.findFirstRecordByFilter(
+        'participants',
+        'email = "' + auth.getString('email') + '"',
+      )
+    } catch (_2) {}
+  }
+  if (!participant) return e.badRequestError('Nenhum participante vinculado ao seu usuário')
+
+  const companyId = participant.getString('company_id')
+  if (!companyId) return e.json(200, { balances: [] })
+
+  var balances = $app.findRecordsByFilter(
+    'challenge_balances',
+    'company_id = "' + companyId + '"',
+    '-created',
+    0,
+    0,
+  )
+  var out = []
+  for (var i = 0; i < balances.length; i++) {
+    var b = balances[i]
+    var total = $app.countRecords('challenge_participations', 'balance_id = "' + b.id + '"')
+    var concluidas = $app.countRecords(
+      'challenge_participations',
+      'balance_id = "' + b.id + '" && status = "concluida"',
+    )
+    var item = {
+      id: b.id,
+      challenge_text: b.getString('challenge_text'),
+      transformation_pretendida: b.getString('transformation_pretendida'),
+      ciclo: b.getString('ciclo'),
+      status: b.getString('status'),
+      instrument_version: b.getInt('instrument_version'),
+      link_token: b.getString('link_token'), // para o líder convidar colaboradores
+      counts: { total: total, concluidas: concluidas }, // CONTAGEM APENAS
+      minha_participacao: null,
+      devolutiva: null,
+    }
+    try {
+      var mine = $app.findFirstRecordByFilter(
+        'challenge_participations',
+        'balance_id = "' +
+          b.id +
+          '" && perspective = "lider" && leader_participant_id = "' +
+          participant.id +
+          '"',
+      )
+      item.minha_participacao = {
+        id: mine.id,
+        status: mine.getString('status'),
+        progress: JSON.parse(mine.getString('progress') || 'null'),
+        instrument_version: mine.getInt('instrument_version'),
+        answers: ownAnswers(mine.id),
+      }
+    } catch (_) {}
+    if (b.getString('status') === 'devolutiva_publicada') {
+      try {
+        var dev = $app.findFirstRecordByFilter(
+          'challenge_devolutivas',
+          'balance_id = "' + b.id + '" && status = "publicado"',
+        )
+        var devBlocks = JSON.parse(dev.getString('blocks') || '[]')
+        // gráficos não são expostos ao líder (dados internos): mantém só texto/imagem
+        var safeBlocks = []
+        for (var bl = 0; bl < devBlocks.length; bl++) {
+          if (devBlocks[bl].type !== 'grafico') safeBlocks.push(devBlocks[bl])
+        }
+        item.devolutiva = { blocks: safeBlocks, published_at: dev.getString('published_at') }
+      } catch (_) {}
+    }
+    out.push(item)
+  }
+  return e.json(200, { balances: out })
+})
+
+// ---------------------------------------------------------------------------
+// PÚBLICO/LÍDER: interact — conversa guiada com pergunta central + 1 aprofundamento
+// ---------------------------------------------------------------------------
+routerAdd('POST', '/backend/v1/balanco/interact', function (e) {
+  const body = e.requestInfo().body || {}
+  const sessionToken = typeof body.session_token === 'string' ? body.session_token.trim() : ''
+  const linkToken = typeof body.token === 'string' ? body.token.trim() : ''
+  const questionIdArg = typeof body.question_id === 'string' ? body.question_id.trim() : ''
+  const text = typeof body.text === 'string' ? body.text.trim().substring(0, 20000) : ''
+  const isSkip = Boolean(body.skip)
+  const origin = body.origin === 'ditado' ? 'ditado' : 'digitado'
+  const auth = e.auth
+
+  // localizar participação
+  var participation = null
+  var balance = null
+  var perspective = ''
+
+  if (auth) {
+    const role = auth.getString('role')
+    if (role !== 'participante' && role !== 'cliente') {
+      return e.forbiddenError('Somente participantes respondem pelo líder')
+    }
+    const balanceId = typeof body.balance_id === 'string' ? body.balance_id.trim() : ''
+    if (!balanceId) return e.badRequestError('balance_id é obrigatório')
+    try {
+      balance = $app.findRecordById('challenge_balances', balanceId)
+    } catch (_) {
+      return e.notFoundError('Balanço não encontrado')
+    }
+    var participant = null
+    try {
+      participant = $app.findFirstRecordByFilter('participants', 'user_id = "' + auth.id + '"')
+    } catch (_) {
+      try {
+        participant = $app.findFirstRecordByFilter(
+          'participants',
+          'email = "' + auth.getString('email') + '"',
+        )
+      } catch (_2) {}
+    }
+    if (!participant) return e.badRequestError('Nenhum participante vinculado ao seu usuário')
+    try {
+      participation = $app.findFirstRecordByFilter(
+        'challenge_participations',
+        'balance_id = "' +
+          balanceId +
+          '" && perspective = "lider" && leader_participant_id = "' +
+          participant.id +
+          '"',
+      )
+    } catch (_) {
+      return e.notFoundError('Participação não iniciada')
+    }
+    perspective = 'lider'
+  } else {
+    if (!linkToken || !sessionToken) return e.badRequestError('Link inválido')
+    try {
+      balance = $app.findFirstRecordByFilter(
+        'challenge_balances',
+        'link_token = "' + linkToken + '"',
+      )
+    } catch (_) {
+      return e.notFoundError('Balanço não encontrado')
+    }
+    try {
+      participation = $app.findFirstRecordByFilter(
+        'challenge_participations',
+        'balance_id = "' + balance.id + '" && session_token = "' + sessionToken + '"',
+      )
+    } catch (_) {
+      return e.notFoundError('Participação não iniciada')
+    }
+    perspective = 'colaborador'
+  }
+
+  if (balance.getString('status') !== 'coleta_em_andamento') {
+    return e.badRequestError('A coleta deste balanço não está aberta')
+  }
+
+  var audience = perspective === 'lider' ? 'lider' : 'colaborador'
+
+  // instrumento: dimensões ordenadas + perguntas do público
+  var dims = $app.findRecordsByFilter(
+    'challenge_dimensions',
+    'balance_id = "' + balance.id + '"',
+    'order',
+    0,
+    0,
+  )
+  var dimOrder = {}
+  var dimTitle = {}
+  for (var d = 0; d < dims.length; d++) {
+    dimOrder[dims[d].id] = dims[d].getInt('order')
+    dimTitle[dims[d].id] = dims[d].getString('title')
+  }
+  var allQ = $app.findRecordsByFilter(
+    'challenge_questions',
+    'balance_id = "' + balance.id + '"',
+    'order',
+    0,
+    0,
+  )
+  var qs = []
+  for (var q = 0; q < allQ.length; q++) {
+    if (allQ[q].getString('audience') !== audience) continue
+    qs.push({
+      id: allQ[q].id,
+      dimension_id: allQ[q].getString('dimension_id'),
+      kind: allQ[q].getString('kind'),
+      text: allQ[q].getString('text'),
+      order: allQ[q].getInt('order'),
+      dimOrder: dimOrder[allQ[q].getString('dimension_id')] || 0,
+    })
+  }
+  qs.sort(function (a, b) {
+    return a.dimOrder === b.dimOrder ? a.order - b.order : a.dimOrder - b.dimOrder
+  })
+  if (qs.length === 0) return e.badRequestError('Instrumento sem perguntas')
+
+  // progresso (json lido com getString + JSON.parse)
+  var progress = null
+  try {
+    progress = JSON.parse(participation.getString('progress') || 'null')
+  } catch (_) {
+    progress = null
+  }
+  var initNeeded =
+    !progress || !Array.isArray(progress.items) || progress.items.length !== qs.length
+  if (initNeeded) {
+    var items = []
+    for (var iq = 0; iq < qs.length; iq++) {
+      items.push({
+        question_id: qs[iq].id,
+        status: 'nao_iniciada',
+        awaiting_followup: false,
+        followups: 0,
+      })
+    }
+    progress = { items: items, done: false }
+  }
+
+  function activeIndex() {
+    for (var i = 0; i < progress.items.length; i++) {
+      if (progress.items[i].status === 'em_followup') return i
+    }
+    for (var j = 0; j < progress.items.length; j++) {
+      if (progress.items[j].status === 'nao_iniciada') return j
+    }
+    return -1
+  }
+
+  function nextOpenIndex(from) {
+    for (var i = from; i < progress.items.length; i++) {
+      if (progress.items[i].status === 'nao_iniciada') return i
+    }
+    return -1
+  }
+
+  function closingSpeech() {
+    return (
+      'Obrigado por compartilhar suas percepções!\n' +
+      'Sua contribuição foi registrada e será tratada com cuidado pela metanoia.\n' +
+      'Ela ajuda a compreender como essa transformação está sendo vivida e percebida.'
+    )
+  }
+
+  function saveAnswer(idx, answerText, answerOrigin, isFollowup) {
+    var qid = progress.items[idx].question_id
+    var existing = null
+    try {
+      existing = $app.findFirstRecordByFilter(
+        'challenge_answers',
+        'participation_id = "' + participation.id + '" && question_id = "' + qid + '"',
+      )
+    } catch (_) {}
+    if (!existing) {
+      const col = $app.findCollectionByNameOrId('challenge_answers')
+      existing = new Record(col)
+      existing.set('participation_id', participation.id)
+      existing.set('question_id', qid)
+      existing.set('origin', answerOrigin)
+      existing.set('text', answerText)
+      existing.set('followups', [])
+      $app.save(existing)
+      return existing
+    }
+    if (isFollowup) {
+      var fus = []
+      try {
+        fus = JSON.parse(existing.getString('followups') || '[]')
+      } catch (_) {
+        fus = []
+      }
+      if (!Array.isArray(fus)) fus = []
+      fus.push({ text: answerText, origin: answerOrigin, created: new Date().toISOString() })
+      existing.set('followups', fus)
+    } else {
+      existing.set('text', answerText)
+      existing.set('origin', answerOrigin)
+    }
+    existing.set('skipped', false)
+    $app.save(existing)
+    return existing
+  }
+
+  function skipAnswer(idx) {
+    var qid = progress.items[idx].question_id
+    var existing = null
+    try {
+      existing = $app.findFirstRecordByFilter(
+        'challenge_answers',
+        'participation_id = "' + participation.id + '" && question_id = "' + qid + '"',
+      )
+    } catch (_) {}
+    if (!existing) {
+      const col = $app.findCollectionByNameOrId('challenge_answers')
+      existing = new Record(col)
+      existing.set('participation_id', participation.id)
+      existing.set('question_id', qid)
+      existing.set('skipped', true)
+      existing.set('followups', [])
+      $app.save(existing)
+    } else {
+      existing.set('skipped', true)
+      $app.save(existing)
+    }
+  }
+
+  var DEFERRED_ACK = 'Sem problema! Podemos deixar essa para depois.'
+
+  var SKIP_REGEX =
+    /(não sei avaliar|nao sei avaliar|não sei|nao sei|prefiro não|prefiro nao|prefiro pular|pular essa|deixa pra depois|deixa para depois|sem resposta)/i
+  function isSkipPhrase(t) {
+    var s = (t || '').trim()
+    return s.length > 0 && s.length <= 120 && SKIP_REGEX.test(s)
+  }
+
+  // ---- fala da IA: reconhecimento + (opcional) UM aprofundamento ----
+  function aiSpeech(dimTitleText, questionText, answerText, followupCount) {
+    var papel = perspective === 'lider' ? 'líder da empresa' : 'colaborador'
+    var system =
+      'Você é o conversador do Balanço do Desafio da metanoia.\n' +
+      'Contexto: uma empresa está construindo um desafio de transformação. A IA investiga, organiza e amplia as possibilidades de compreensão; o educador interpreta, atribui sentido e orienta. NUNCA prescreva, aconselhe, elogie desempenho, atribua nota ou declare que o desafio foi alcançado.\n' +
+      'Você conversa com o ' +
+      papel +
+      ' sobre UMA dimensão do desafio.\n' +
+      'Dimensão: ' +
+      dimTitleText +
+      '\n' +
+      'Pergunta central já feita: "' +
+      questionText +
+      '"\n' +
+      'Resposta dada agora: "' +
+      answerText +
+      '"\n' +
+      'Aprofundamentos já feitos nesta pergunta: ' +
+      followupCount +
+      '\n\n' +
+      'REGRAS:\n' +
+      '- Decida se vale UM aprofundamento. Regra geral: NÃO aprofunde quando a resposta já traz situação concreta, quando é simples e direta, quando a pessoa diz que não sabe, ou quando já houve um aprofundamento.\n' +
+      '- Se a resposta relata um avanço SEM situação concreta: convide uma única vez a citar uma situação recente que evidencie isso.\n' +
+      '- Se a resposta relata uma dificuldade SEM contexto: investigue uma única vez em quais situações ela aparece.\n' +
+      '- Nunca presuma resposta positiva nem conduza à confirmação de evolução.\n' +
+      '- Aceite respostas simples; não julgue; não exija justificativa; permita "não sei avaliar"; não insista.\n' +
+      '- Uma pergunta por vez; texto breve (1 a 3 frases); nunca repita as palavras exatas da resposta; nunca pergunte algo já respondido.\n' +
+      '- Se for apenas reconhecer (sem aprofundar), faça um reconhecimento breve e respeitoso SEM pergunta.\n' +
+      'Retorne EXATAMENTE um objeto JSON: {"speech": "...", "followup": true|false}'
+    var user = 'Gere a próxima fala do conversador.'
+    try {
+      var completion = $ai.chat({
+        model: 'fast',
+        messages: [
+          { role: 'system', content: system },
+          { role: 'user', content: user },
+        ],
+      })
+      var raw = (completion.choices[0].message.content || '').trim()
+      var clean = raw
+      if (clean.indexOf('```json') === 0) clean = clean.substring(7, clean.length - 3).trim()
+      else if (clean.indexOf('```') === 0) clean = clean.substring(3, clean.length - 3).trim()
+      var m = clean.match(/\{[\s\S]*\}/)
+      if (m) clean = m[0]
+      var parsed = JSON.parse(clean)
+      return { speech: String(parsed.speech || ''), followup: Boolean(parsed.followup) }
+    } catch (err) {
+      console.error('[balanco interact AI error]', err)
+      return { speech: 'Obrigado por compartilhar.', followup: false }
+    }
+  }
+
+  var idx = activeIndex()
+  var speech = ''
+  var nowDone = false
+
+  if (idx === -1) {
+    // tudo percorrido
+    speech = closingSpeech()
+    nowDone = true
+  } else if (!text && !isSkip) {
+    // abrir a pergunta corrente (sem IA)
+    var openQ =
+      qs.filter(function (x) {
+        return x.id === progress.items[idx].question_id
+      })[0] || qs[idx]
+    speech = dimTitle[openQ.dimension_id]
+      ? dimTitle[openQ.dimension_id] + '\n\n' + openQ.text
+      : openQ.text
+  } else if (isSkip || (text && isSkipPhrase(text))) {
+    skipAnswer(idx)
+    progress.items[idx].status = 'pulada'
+    progress.items[idx].awaiting_followup = false
+    var nextSkip = nextOpenIndex(idx + 1)
+    if (nextSkip === -1) {
+      speech = DEFERRED_ACK + '\n\n' + closingSpeech()
+      nowDone = true
+    } else {
+      var nqS =
+        qs.filter(function (x) {
+          return x.id === progress.items[nextSkip].question_id
+        })[0] || qs[nextSkip]
+      speech =
+        DEFERRED_ACK +
+        '\n\n' +
+        (dimTitle[nqS.dimension_id] ? dimTitle[nqS.dimension_id] + '\n\n' : '') +
+        nqS.text
+    }
+  } else {
+    // resposta normal
+    var isFollowup = progress.items[idx].status === 'em_followup'
+    saveAnswer(idx, text, origin, isFollowup)
+    var curQ =
+      qs.filter(function (x) {
+        return x.id === progress.items[idx].question_id
+      })[0] || qs[idx]
+    var ai = aiSpeech(
+      dimTitle[curQ.dimension_id] || '',
+      curQ.text,
+      text,
+      progress.items[idx].followups || 0,
+    )
+
+    if (ai.followup && !isFollowup) {
+      // no máximo UM aprofundamento por pergunta
+      progress.items[idx].status = 'em_followup'
+      progress.items[idx].followups = (progress.items[idx].followups || 0) + 1
+      speech = ai.speech
+    } else {
+      progress.items[idx].status = 'respondida'
+      progress.items[idx].awaiting_followup = false
+      var nextIdx = nextOpenIndex(idx + 1)
+      if (nextIdx === -1) {
+        speech = ai.speech + '\n\n' + closingSpeech()
+        nowDone = true
+      } else {
+        var nq =
+          qs.filter(function (x) {
+            return x.id === progress.items[nextIdx].question_id
+          })[0] || qs[nextIdx]
+        speech =
+          ai.speech +
+          '\n\n' +
+          (dimTitle[nq.dimension_id] ? dimTitle[nq.dimension_id] + '\n\n' : '') +
+          nq.text
+      }
+    }
+  }
+
+  participation.set('progress', progress)
+  if (nowDone) participation.set('status', 'concluida')
+  $app.save(participation)
+
+  return e.json(200, {
+    speech: speech,
+    progress: progress,
+    done: nowDone,
+    status: participation.getString('status'),
+  })
+})
+
+// ---------------------------------------------------------------------------
+// PÚBLICO/LÍDER: finish
+// ---------------------------------------------------------------------------
+routerAdd('POST', '/backend/v1/balanco/finish', function (e) {
+  const body = e.requestInfo().body || {}
+  const sessionToken = typeof body.session_token === 'string' ? body.session_token.trim() : ''
+  const linkToken = typeof body.token === 'string' ? body.token.trim() : ''
+  const auth = e.auth
+
+  var participation = null
+  if (auth) {
+    const role = auth.getString('role')
+    if (role !== 'participante' && role !== 'cliente') {
+      return e.forbiddenError('Somente participantes encerram pelo líder')
+    }
+    const balanceId = typeof body.balance_id === 'string' ? body.balance_id.trim() : ''
+    var participant = null
+    try {
+      participant = $app.findFirstRecordByFilter('participants', 'user_id = "' + auth.id + '"')
+    } catch (_) {
+      try {
+        participant = $app.findFirstRecordByFilter(
+          'participants',
+          'email = "' + auth.getString('email') + '"',
+        )
+      } catch (_2) {}
+    }
+    if (!participant) return e.badRequestError('Nenhum participante vinculado ao seu usuário')
+    try {
+      participation = $app.findFirstRecordByFilter(
+        'challenge_participations',
+        'balance_id = "' +
+          balanceId +
+          '" && perspective = "lider" && leader_participant_id = "' +
+          participant.id +
+          '"',
+      )
+    } catch (_) {
+      return e.notFoundError('Participação não iniciada')
+    }
+  } else {
+    if (!linkToken || !sessionToken) return e.badRequestError('Link inválido')
+    try {
+      var balance = $app.findFirstRecordByFilter(
+        'challenge_balances',
+        'link_token = "' + linkToken + '"',
+      )
+      participation = $app.findFirstRecordByFilter(
+        'challenge_participations',
+        'balance_id = "' + balance.id + '" && session_token = "' + sessionToken + '"',
+      )
+    } catch (_) {
+      return e.notFoundError('Participação não encontrada')
+    }
+  }
+
+  participation.set('status', 'concluida')
+  try {
+    var prog = JSON.parse(participation.getString('progress') || 'null')
+    if (prog && Array.isArray(prog.items)) {
+      for (var i = 0; i < prog.items.length; i++) {
+        if (prog.items[i].status === 'nao_iniciada' || prog.items[i].status === 'em_followup') {
+          prog.items[i].status = 'pulada'
+        }
+      }
+      prog.done = true
+      participation.set('progress', prog)
+    }
+  } catch (_) {}
+  $app.save(participation)
+  return e.json(200, { ok: true, id: participation.id, status: 'concluida' })
+})
+
+// ---------------------------------------------------------------------------
+// EDUCADOR: draft — IA propõe transformação + dimensões + perguntas
+// ---------------------------------------------------------------------------
+routerAdd('POST', '/backend/v1/balanco/draft', function (e) {
+  var auth = e.auth
+  if (!auth) return e.unauthorizedError('Autenticação necessária')
+  var role = auth.getString('role')
+  if (role !== 'admin' && role !== 'educador') return e.forbiddenError('Acesso restrito')
+
+  const body = e.requestInfo().body || {}
+  const balanceId = typeof body.balance_id === 'string' ? body.balance_id.trim() : ''
+  if (!balanceId) return e.badRequestError('balance_id é obrigatório')
+
+  var balance
+  try {
+    balance = $app.findRecordById('challenge_balances', balanceId)
+  } catch (_) {
+    return e.notFoundError('Balanço não encontrado')
+  }
+  var challengeText = balance.getString('challenge_text')
+  var company = null
+  try {
+    company = $app.findRecordById('companies', balance.getString('company_id'))
+  } catch (_) {}
+
+  var system =
+    'Você apoia educadores da metanoia a estruturar o instrumento de investigação "Balanço do Desafio".\n' +
+    'A metanoia acompanha empresas que constroem um "desafio" — uma intenção de transformação para um período.\n' +
+    'PRINCÍPIO: a IA investiga, organiza e amplia as possibilidades de compreensão. Não formula metas, indicadores nem critérios de avaliação.\n' +
+    'TAREFA: a partir do texto do desafio (VERBATIM, da empresa), propor:\n' +
+    '1. transformation_pretendida: a transformação pretendida, expressa com AS EXPRESSÕES DO TEXTO ORIGINAL — parafraseie o mínimo possível, não invente metas nem indicadores.\n' +
+    '2. dimensoes: de 3 a 5 dimensões de investigação extraídas do próprio texto. SEM categorias fixas ou prontas (nada de "comunicação", "processos" genéricos): cada dimensão nasce de uma expressão do desafio. O título da dimensão usa as palavras do desafio.\n' +
+    '3. Para cada dimensão, perguntas para dois públicos — perguntas CENTRAIS FIXAS COMPARÁVEIS (mesma dimensão, perspectiva diferente):\n' +
+    '   - lider: como o líder percebe essa dimensão no ciclo (ex.: "Como você percebe a evolução de X neste ciclo?").\n' +
+    '   - colaborador: como o colaborador percebe a mesma dimensão na própria vivência (ex.: "Que mudanças você percebe em X para realizar o trabalho e tomar decisões?").\n' +
+    '   - para cada público: 1 pergunta estruturada (essa central) + 1 pergunta aberta de abertura maior.\n' +
+    '   - As perguntas centrais precisam ser comparáveis entre líder e colaborador (mesma dimensão, ângulo compatível).\n' +
+    'Retorne EXATAMENTE um objeto JSON:\n' +
+    '{"transformation_pretendida":"...","dimensoes":[{"titulo":"...","lider":[{"kind":"estruturada","text":"..."},{"kind":"aberta","text":"..."}],"colaborador":[{"kind":"estruturada","text":"..."},{"kind":"aberta","text":"..."}]}]}'
+
+  var user =
+    'Empresa: ' +
+    (company ? company.getString('name') : '') +
+    '\n' +
+    'Texto do desafio (verbatim): "' +
+    challengeText +
+    '"\n' +
+    'Gere a proposta.'
+
+  var replyText = ''
+  try {
+    var completion = $ai.chat({
+      model: 'fast',
+      messages: [
+        { role: 'system', content: system },
+        { role: 'user', content: user },
+      ],
+    })
+    replyText = completion.choices[0].message.content || ''
+  } catch (err) {
+    console.error('[balanco draft AI error]', err)
+    return e.badRequestError(
+      'Erro ao comunicar com a inteligência: ' + (err && err.message ? err.message : String(err)),
+    )
+  }
+
+  var parsed = null
+  try {
+    var clean = replyText.trim()
+    if (clean.indexOf('```json') === 0) clean = clean.substring(7, clean.length - 3).trim()
+    else if (clean.indexOf('```') === 0) clean = clean.substring(3, clean.length - 3).trim()
+    var m = clean.match(/\{[\s\S]*\}/)
+    if (m) clean = m[0]
+    parsed = JSON.parse(clean)
+  } catch (pErr) {
+    console.error('[balanco draft parse error]', replyText)
+    return e.badRequestError('A inteligência retornou uma proposta ilegível. Tente novamente.')
+  }
+  if (!parsed || !Array.isArray(parsed.dimensoes) || parsed.dimensoes.length === 0) {
+    return e.badRequestError('A proposta da inteligência veio sem dimensões. Tente novamente.')
+  }
+
+  // persistir proposta: substitui dimensões/perguntas existentes (apenas em rascunho/antes da coleta)
+  var status = balance.getString('status')
+  if (status !== 'rascunho') {
+    return e.badRequestError('O instrumento só pode ser refeito antes do início da coleta')
+  }
+  try {
+    var oldQ = $app.findRecordsByFilter(
+      'challenge_questions',
+      'balance_id = "' + balanceId + '"',
+      '',
+      0,
+      0,
+    )
+    for (var oq = 0; oq < oldQ.length; oq++) $app.delete(oldQ[oq])
+    var oldD = $app.findRecordsByFilter(
+      'challenge_dimensions',
+      'balance_id = "' + balanceId + '"',
+      '',
+      0,
+      0,
+    )
+    for (var od = 0; od < oldD.length; od++) $app.delete(oldD[od])
+  } catch (cleanupErr) {
+    console.error('[balanco draft cleanup error]', cleanupErr)
+  }
+
+  var dimsCol = $app.findCollectionByNameOrId('challenge_dimensions')
+  var qCol = $app.findCollectionByNameOrId('challenge_questions')
+  for (var i = 0; i < parsed.dimensoes.length; i++) {
+    var dim = parsed.dimensoes[i]
+    var dimRec = new Record(dimsCol)
+    dimRec.set('balance_id', balanceId)
+    dimRec.set('title', String(dim.titulo || '').substring(0, 500))
+    dimRec.set('order', i)
+    $app.save(dimRec)
+    var grupos = [
+      { audience: 'lider', list: dim.lider },
+      { audience: 'colaborador', list: dim.colaborador },
+    ]
+    for (var g = 0; g < grupos.length; g++) {
+      var list = Array.isArray(grupos[g].list) ? grupos[g].list : []
+      for (var p = 0; p < list.length; p++) {
+        var kind = list[p].kind === 'aberta' ? 'aberta' : 'estruturada'
+        var qRec = new Record(qCol)
+        qRec.set('balance_id', balanceId)
+        qRec.set('dimension_id', dimRec.id)
+        qRec.set('audience', grupos[g].audience)
+        qRec.set('kind', kind)
+        qRec.set('text', String(list[p].text || '').substring(0, 2000))
+        qRec.set('order', p)
+        $app.save(qRec)
+      }
+    }
+  }
+  if (parsed.transformation_pretendida) {
+    balance.set(
+      'transformation_pretendida',
+      String(parsed.transformation_pretendida).substring(0, 4000),
+    )
+    $app.save(balance)
+  }
+  return e.json(200, { ok: true })
+})
+
+// ---------------------------------------------------------------------------
+// EDUCADOR: activate — ativa coleta, gera link_token, fixa versão
+// ---------------------------------------------------------------------------
+routerAdd('POST', '/backend/v1/balanco/activate', function (e) {
+  var auth = e.auth
+  if (!auth) return e.unauthorizedError('Autenticação necessária')
+  var role = auth.getString('role')
+  if (role !== 'admin' && role !== 'educador') return e.forbiddenError('Acesso restrito')
+
+  const body = e.requestInfo().body || {}
+  const balanceId = typeof body.balance_id === 'string' ? body.balance_id.trim() : ''
+  try {
+    var balance = $app.findRecordById('challenge_balances', balanceId)
+    var anyAnswers = $app.countRecords(
+      'challenge_answers',
+      'participation_id.balance_id = "' + balanceId + '"',
+    )
+    var version = balance.getInt('instrument_version') || 1
+    if (anyAnswers > 0) {
+      // alteração relevante NUNCA é retroativa: nova versão para novas participações
+      version = version + 1
+    }
+    var token = balance.getString('link_token')
+    if (!token) {
+      token =
+        'blc-' +
+        Math.random().toString(36).substring(2, 10) +
+        Math.random().toString(36).substring(2, 10)
+    }
+    balance.set('link_token', token)
+    balance.set('instrument_version', version)
+    balance.set('status', 'coleta_em_andamento')
+    $app.save(balance)
+    return e.json(200, { ok: true, link_token: token, instrument_version: version })
+  } catch (err) {
+    return e.json(500, {
+      error: 'Falha ao ativar: ' + (err && err.message ? err.message : String(err)),
+    })
+  }
+})
+
+// ---------------------------------------------------------------------------
+// EDUCADOR: consolidate — IA gera consolidação com rastreabilidade
+// ---------------------------------------------------------------------------
+routerAdd('POST', '/backend/v1/balanco/consolidate', function (e) {
+  var auth = e.auth
+  if (!auth) return e.unauthorizedError('Autenticação necessária')
+  var role = auth.getString('role')
+  if (role !== 'admin' && role !== 'educador') return e.forbiddenError('Acesso restrito')
+
+  const body = e.requestInfo().body || {}
+  const balanceId = typeof body.balance_id === 'string' ? body.balance_id.trim() : ''
+  var balance
+  try {
+    balance = $app.findRecordById('challenge_balances', balanceId)
+  } catch (_) {
+    return e.notFoundError('Balanço não encontrado')
+  }
+
+  // montar dossiê de respostas (com ids — rastreabilidade)
+  var dims = $app.findRecordsByFilter(
+    'challenge_dimensions',
+    'balance_id = "' + balanceId + '"',
+    'order',
+    0,
+    0,
+  )
+  var dimMap = {}
+  for (var d = 0; d < dims.length; d++) dimMap[dims[d].id] = dims[d].getString('title')
+  var questions = $app.findRecordsByFilter(
+    'challenge_questions',
+    'balance_id = "' + balanceId + '"',
+    'order',
+    0,
+    0,
+  )
+  var qMap = {}
+  for (var q = 0; q < questions.length; q++) {
+    qMap[questions[q].id] = {
+      text: questions[q].getString('text'),
+      audience: questions[q].getString('audience'),
+      dimension: dimMap[questions[q].getString('dimension_id')] || '',
+    }
+  }
+  var parts = $app.findRecordsByFilter(
+    'challenge_participations',
+    'balance_id = "' + balanceId + '"',
+    'created',
+    0,
+    0,
+  )
+  if (parts.length === 0) return e.badRequestError('Nenhuma participação registrada neste balanço')
+
+  var linhas = []
+  var lideres = 0
+  var colaboradores = 0
+  for (var p = 0; p < parts.length; p++) {
+    var part = parts[p]
+    var persp = part.getString('perspective')
+    if (persp === 'lider') lideres++
+    else colaboradores++
+    var ident = part.getString('display_name')
+      ? part.getString('display_name')
+      : persp === 'lider'
+        ? 'líder'
+        : 'colaborador anônimo'
+    linhas.push(
+      '--- PARTICIPANTE ' +
+        (p + 1) +
+        ' | perspectiva: ' +
+        persp +
+        ' | identificação: ' +
+        ident +
+        ' | participação_id: ' +
+        part.id,
+    )
+    var answers = $app.findRecordsByFilter(
+      'challenge_answers',
+      'participation_id = "' + part.id + '"',
+      'created',
+      0,
+      0,
+    )
+    for (var a = 0; a < answers.length; a++) {
+      var ans = answers[a]
+      var qd = qMap[ans.getString('question_id')] || { text: '', audience: '', dimension: '' }
+      var fus = []
+      try {
+        fus = JSON.parse(ans.getString('followups') || '[]')
+      } catch (_) {
+        fus = []
+      }
+      var followTxt = ''
+      for (var f = 0; f < fus.length; f++) {
+        followTxt += ' | aprofundamento: ' + (fus[f] && fus[f].text ? fus[f].text : '')
+      }
+      var texto = ans.getString('text')
+      var skipped = ans.getBool('skipped')
+      linhas.push(
+        '[resposta_id: ' +
+          ans.id +
+          '] dimensão: ' +
+          qd.dimension +
+          ' | público: ' +
+          qd.audience +
+          ' | pergunta: ' +
+          qd.text +
+          (skipped && !texto
+            ? ' | (pulado — sem resposta)'
+            : ' | resposta: "' + texto + '"' + followTxt),
+      )
+    }
+  }
+
+  var system =
+    'Você é a inteligência de investigação do Balanço do Desafio da metanoia.\n' +
+    'PRINCÍPIO: a IA investiga, organiza e amplia as possibilidades de compreensão. O educador interpreta, atribui sentido e orienta os próximos passos.\n' +
+    'Você recebe as respostas de uma investigação com líderes e colaboradores de uma empresa sobre o desafio de transformação do ciclo.\n' +
+    'TAREFA: produzir a CONSOLIDAÇÃO DA INVESTIGAÇÃO para o educador.\n\n' +
+    'GUARDRAILS OBRIGATÓRIOS:\n' +
+    '- Distinga SEMPRE quatro camadas e rotule cada ponto: "percepcao_relatada" (o que a pessoa disse perceber), "evidencia_apresentada" (situação concreta citada pela pessoa), "interpretacao_sugerida" (hipótese sua, claramente marcada como possibilidade) e "informacao_desconhecida" (ausência de dados — use "Não identificado neste período.").\n' +
+    '- RASTREABILIDADE: cada ponto lista em "refs" os ids das respostas que o fundamentam (campo resposta_id). Se um ponto não se fundamenta em respostas específicas, refs fica vazio e o tipo é interpretacao_sugerida.\n' +
+    '- REGRA DE OURO CONTRA ALUCINAÇÃO: é proibido inventar fatos, números, situações ou declarações que não estejam nas respostas.\n' +
+    '- NUNCA atribua notas de desempenho, nunca compare pessoas entre si, nunca declare que o desafio foi alcançado (ou não).\n' +
+    '- NUNCA identifique indivíduos: fale em "líderes" e "colaboradores".\n' +
+    '- Distinga percepções de líderes das de colaboradores; aponte aproximações e divergências entre as perspectivas (com refs).\n' +
+    '- Aceite a ausência: dimensões sem dados viram "informacao_desconhecida".\n\n' +
+    'Retorne EXATAMENTE um objeto JSON:\n' +
+    '{"resumo_participantes":"texto curto (quantos lideres, quantos colaboradores)","distribuicao":[{"dimension_id":"id da dimensão","dimension":"título","percepcao_lideres":"...","percepcao_colaboradores":"...","refs":["id"]}],"secoes":[{"id":"avancos","titulo":"Avanços relatados","pontos":[{"texto":"...","tipo":"percepcao_relatada|evidencia_apresentada|interpretacao_sugerida|informacao_desconhecida","refs":["id"]}]},{"id":"dificuldades","titulo":"Dificuldades e tensões","pontos":[...]},{"id":"aproximacoes","titulo":"Aproximações entre líder e colaboradores","pontos":[...]},{"id":"divergencias","titulo":"Divergências de percepção","pontos":[...]},{"id":"questoes_aprofundar","titulo":"Questões a aprofundar","pontos":[...]},{"id":"oportunidades_educativas","titulo":"Oportunidades educativas","pontos":[...]}]}'
+
+  var user =
+    'DESAFIO DA EMPRESA (verbatim): "' +
+    balance.getString('challenge_text') +
+    '"\n\n' +
+    'TRANSFORMAÇÃO PRETENDIDA: "' +
+    balance.getString('transformation_pretendida') +
+    '"\n\n' +
+    'RESPOSTAS DA INVESTIGAÇÃO:\n' +
+    linhas.join('\n') +
+    '\n\n' +
+    'Totais: ' +
+    lideres +
+    ' líder(es), ' +
+    colaboradores +
+    ' colaborador(es).\n' +
+    'Gere a consolidação.'
+
+  var replyText = ''
+  try {
+    var completion = $ai.chat({
+      model: 'quality',
+      messages: [
+        { role: 'system', content: system },
+        { role: 'user', content: user },
+      ],
+    })
+    replyText = completion.choices[0].message.content || ''
+  } catch (err) {
+    console.error('[balanco consolidate AI error]', err)
+    return e.badRequestError(
+      'Erro ao comunicar com a inteligência: ' + (err && err.message ? err.message : String(err)),
+    )
+  }
+
+  var parsed = null
+  try {
+    var clean = replyText.trim()
+    if (clean.indexOf('```json') === 0) clean = clean.substring(7, clean.length - 3).trim()
+    else if (clean.indexOf('```') === 0) clean = clean.substring(3, clean.length - 3).trim()
+    var m = clean.match(/\{[\s\S]*\}/)
+    if (m) clean = m[0]
+    parsed = JSON.parse(clean)
+  } catch (pErr) {
+    console.error('[balanco consolidate parse error]', replyText)
+    return e.badRequestError('A consolidação retornou ilegível. Tente novamente.')
+  }
+
+  var prevCount = $app.countRecords('challenge_consolidations', 'balance_id = "' + balanceId + '"')
+  const col = $app.findCollectionByNameOrId('challenge_consolidations')
+  var rec = new Record(col)
+  rec.set('balance_id', balanceId)
+  rec.set('data', JSON.stringify(parsed))
+  rec.set('content', '')
+  rec.set('version', prevCount + 1)
+  $app.save(rec)
+
+  balance.set('status', 'consolidacao_disponivel')
+  $app.save(balance)
+
+  return e.json(200, { ok: true, consolidation_id: rec.id, version: prevCount + 1 })
+})
+
+// ---------------------------------------------------------------------------
+// EDUCADOR: chat — diálogo da curadoria fundamentado nas respostas
+// ---------------------------------------------------------------------------
+routerAdd('POST', '/backend/v1/balanco/chat', function (e) {
+  var auth = e.auth
+  if (!auth) return e.unauthorizedError('Autenticação necessária')
+  var role = auth.getString('role')
+  if (role !== 'admin' && role !== 'educador') return e.forbiddenError('Acesso restrito')
+
+  const body = e.requestInfo().body || {}
+  const balanceId = typeof body.balance_id === 'string' ? body.balance_id.trim() : ''
+  var history = Array.isArray(body.messages) ? body.messages : []
+  if (!balanceId) return e.badRequestError('balance_id é obrigatório')
+  if (history.length === 0) return e.badRequestError('mensagem obrigatória')
+
+  var balance
+  try {
+    balance = $app.findRecordById('challenge_balances', balanceId)
+  } catch (_) {
+    return e.notFoundError('Balanço não encontrado')
+  }
+
+  // dossiê compacto das respostas (mesma montagem da consolidação)
+  var dims = $app.findRecordsByFilter(
+    'challenge_dimensions',
+    'balance_id = "' + balanceId + '"',
+    'order',
+    0,
+    0,
+  )
+  var dimMap = {}
+  for (var d = 0; d < dims.length; d++) dimMap[dims[d].id] = dims[d].getString('title')
+  var questions = $app.findRecordsByFilter(
+    'challenge_questions',
+    'balance_id = "' + balanceId + '"',
+    'order',
+    0,
+    0,
+  )
+  var qMap = {}
+  for (var q = 0; q < questions.length; q++) {
+    qMap[questions[q].id] = {
+      text: questions[q].getString('text'),
+      audience: questions[q].getString('audience'),
+      dimension: dimMap[questions[q].getString('dimension_id')] || '',
+    }
+  }
+  var parts = $app.findRecordsByFilter(
+    'challenge_participations',
+    'balance_id = "' + balanceId + '"',
+    'created',
+    0,
+    0,
+  )
+  var linhas = []
+  for (var p = 0; p < parts.length; p++) {
+    var part = parts[p]
+    linhas.push('--- participante | perspectiva: ' + part.getString('perspective'))
+    var answers = $app.findRecordsByFilter(
+      'challenge_answers',
+      'participation_id = "' + part.id + '"',
+      'created',
+      0,
+      0,
+    )
+    for (var a = 0; a < answers.length; a++) {
+      var ans = answers[a]
+      var qd = qMap[ans.getString('question_id')] || { text: '', audience: '', dimension: '' }
+      linhas.push(
+        '[resposta_id: ' +
+          ans.id +
+          '] ' +
+          qd.dimension +
+          ' (' +
+          qd.audience +
+          '): ' +
+          qd.text +
+          ' → "' +
+          (ans.getBool('skipped') && !ans.getString('text') ? '(pulada)' : ans.getString('text')) +
+          '"',
+      )
+    }
+  }
+
+  var system =
+    'Você é a inteligência de apoio à Curadoria Educativa do Balanço do Desafio da metanoia.\n' +
+    'Você dialoga com o EDUCADOR (não com participantes). O educador interpreta, atribui sentido e orienta os próximos passos — você investiga, organiza e amplia possibilidades de compreensão.\n' +
+    'PRINCÍPIOS:\n' +
+    '- Fundamente tudo nas respostas reais apresentadas abaixo (cite os resposta_id quando apoiar um ponto em dados).\n' +
+    '- Reconheça lacunas: quando a investigação não trouxe dados, diga claramente que a informação é desconhecida ("Não identificado neste período.") — nunca preencha por inferência.\n' +
+    '- Distingua percepção relatada, evidência apresentada, interpretação sugerida e informação desconhecida.\n' +
+    '- Não atribua notas de desempenho; não declare o desafio alcançado; não prescreva soluções prontas — ofereça possibilidades de compreensão e perguntas para o educador pensar.\n' +
+    '- Respostas breves e diretas (até 3 parágrafos), em português.\n\n' +
+    'DESAFIO DA EMPRESA: "' +
+    balance.getString('challenge_text') +
+    '"\n\nRESPOSTAS:\n' +
+    linhas.join('\n')
+
+  var msgs = [{ role: 'system', content: system }]
+  for (var i = 0; i < history.length; i++) {
+    var h = history[i]
+    if (!h || typeof h.content !== 'string' || !h.content.trim()) continue
+    msgs.push({
+      role: h.role === 'assistant' ? 'assistant' : 'user',
+      content: h.content.substring(0, 8000),
+    })
+  }
+
+  try {
+    var completion = $ai.chat({ model: 'fast', messages: msgs })
+    var speech = (completion.choices[0].message.content || '').trim()
+    return e.json(200, { speech: speech })
+  } catch (err) {
+    console.error('[balanco chat AI error]', err)
+    return e.badRequestError(
+      'Erro ao comunicar com a inteligência: ' + (err && err.message ? err.message : String(err)),
+    )
+  }
+})
+
+// ---------------------------------------------------------------------------
+// EDUCADOR: publish — publicação EXPLÍCITA da devolutiva (a IA nunca publica)
+// ---------------------------------------------------------------------------
+routerAdd('POST', '/backend/v1/balanco/publish', function (e) {
+  var auth = e.auth
+  if (!auth) return e.unauthorizedError('Autenticação necessária')
+  var role = auth.getString('role')
+  if (role !== 'admin' && role !== 'educador') return e.forbiddenError('Acesso restrito')
+
+  const body = e.requestInfo().body || {}
+  const balanceId = typeof body.balance_id === 'string' ? body.balance_id.trim() : ''
+  try {
+    var dev = $app.findFirstRecordByFilter(
+      'challenge_devolutivas',
+      'balance_id = "' + balanceId + '"',
+    )
+    var blocks = []
+    try {
+      blocks = JSON.parse(dev.getString('blocks') || '[]')
+    } catch (_) {
+      blocks = []
+    }
+    if (!Array.isArray(blocks) || blocks.length === 0) {
+      return e.badRequestError('A devolutiva está vazia — construa o conteúdo antes de publicar')
+    }
+    dev.set('status', 'publicado')
+    dev.set('published_at', new Date().toISOString())
+    $app.save(dev)
+
+    var balance = $app.findRecordById('challenge_balances', balanceId)
+    balance.set('status', 'devolutiva_publicada')
+    $app.save(balance)
+    return e.json(200, { ok: true })
+  } catch (_) {
+    return e.badRequestError('Crie a devolutiva antes de publicar')
+  }
+})

@@ -39,6 +39,10 @@ import JourneySurveys from './pages/journey/JourneySurveys'
 import JourneySurveyDetail from './pages/journey/JourneySurveyDetail'
 import SurveysAdmin from './pages/admin/SurveysAdmin'
 import SurveyDetailAdmin from './pages/admin/SurveyDetailAdmin'
+import BalancosAdmin from './pages/admin/BalancosAdmin'
+import BalancoDetailAdmin from './pages/admin/BalancoDetailAdmin'
+import JourneyBalanco from './pages/journey/JourneyBalanco'
+import BalancoColaborador from './pages/public/BalancoColaborador'
 import NotFound from './pages/NotFound'
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
@@ -67,6 +71,9 @@ const App = () => (
           <Route path="/login" element={<Login />} />
           {/* Quiz público Donodependência — fora do guarda de autenticação (sem login) */}
           <Route path="/donodependencia" element={<DonodependenciaQuiz />} />
+          {/* Balanço do Desafio — página pública do colaborador (sem login, token no link) */}
+          <Route path="/balanco/:token" element={<BalancoColaborador />} />
+          <Route path="/balanco-lider-link/:id" element={<BalancoColaborador />} />
           <Route path="/esqueci-minha-senha" element={<Login initialForgotPassword={true} />} />
           <Route path="/recuperar-senha" element={<Login initialForgotPassword={true} />} />
           <Route path="/reset-password" element={<ResetPassword />} />
@@ -87,6 +94,7 @@ const App = () => (
             <Route path="aprofundar" element={<JourneyDeepen />} />
             <Route path="pesquisas" element={<JourneySurveys />} />
             <Route path="pesquisas/:slug" element={<JourneySurveyDetail />} />
+            <Route path="balanco" element={<JourneyBalanco />} />
             <Route path="realizacoes" element={<JourneyRealizations />} />
             <Route path="historia" element={<History />} />
           </Route>
@@ -117,6 +125,9 @@ const App = () => (
             <Route path="/conversations" element={<Conversations />} />
             <Route path="/admin/pesquisas" element={<SurveysAdmin />} />
             <Route path="/admin/pesquisas/:id" element={<SurveyDetailAdmin />} />
+            <Route path="/admin/balancos" element={<BalancosAdmin />} />
+            <Route path="/admin/balancos/:id" element={<BalancoDetailAdmin />} />
+            <Route path="/balancos" element={<Navigate to="/admin/balancos" replace />} />
             <Route path="/pesquisas" element={<Navigate to="/admin/pesquisas" replace />} />
             <Route path="/admin/conteudos" element={<ContentsAdmin />} />
             <Route path="/admin/leads" element={<DonoQuizLeads />} />

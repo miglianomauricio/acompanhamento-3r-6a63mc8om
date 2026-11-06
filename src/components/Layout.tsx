@@ -24,6 +24,7 @@ import {
   Building2,
   ClipboardList,
   UserPlus,
+  Scale,
 } from 'lucide-react'
 import { isMetanoiaProgram } from '@/lib/program-utils'
 import { ProgramName } from '@/components/ProgramName'
@@ -72,6 +73,7 @@ export default function Layout() {
     { label: 'Para aprofundar', path: '/admin/conteudos', icon: Sparkles },
     { label: 'Pesquisas', path: '/admin/pesquisas', icon: ClipboardList },
     { label: 'Leads', path: '/admin/leads', icon: UserPlus },
+    { label: 'Balanços', path: '/admin/balancos', icon: Scale },
     { label: 'Indicador 3R', path: '/historia', icon: Compass },
   ]
 
