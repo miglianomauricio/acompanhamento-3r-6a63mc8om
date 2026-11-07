@@ -123,14 +123,14 @@ export function CreateCohortDialog({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="cohort-company">Empresa Exclusiva (opcional)</Label>
+              <Label htmlFor="cohort-company">Obra Exclusiva (opcional)</Label>
               <select
                 id="cohort-company"
                 className="w-full h-10 px-3 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-2 focus:ring-ring"
                 value={companyId}
                 onChange={(e) => setCompanyId(e.target.value)}
               >
-                <option value="">(Turma aberta / Múltiplas empresas)</option>
+                <option value="">(Turma aberta / Múltiplas obras)</option>
                 {companies
                   .filter((c) => c.id)
                   .map((c) => (

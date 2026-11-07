@@ -73,7 +73,7 @@ export function ManageCompanyChallengeDialog({
         setCiclo(new Date().getFullYear().toString())
         setStatus('validado')
         setSelectedBalancoId('none')
-        setChangelog('Registro inicial do desafio oficial da empresa')
+        setChangelog('Registro inicial do desafio oficial da obra')
       }
     }
   }, [open, existingArtifact])
@@ -95,7 +95,7 @@ export function ManageCompanyChallengeDialog({
     if (!text.trim()) {
       toast({
         title: 'Texto obrigatório',
-        description: 'Descreva o desafio oficial da empresa.',
+        description: 'Descreva o desafio oficial da obra.',
         variant: 'destructive',
       })
       return
@@ -144,9 +144,7 @@ export function ManageCompanyChallengeDialog({
             </span>
           </div>
           <DialogTitle className="text-xl font-serif">
-            {isEditing
-              ? 'Revisar / Validar Desafio da Empresa'
-              : 'Registrar Desafio Oficial da Empresa'}
+            {isEditing ? 'Revisar / Validar Desafio da Obra' : 'Registrar Desafio Oficial da Obra'}
           </DialogTitle>
           <DialogDescription className="text-xs">
             {companyName} • Desafio institucional pactuado e validado pelo educador. Descobertas
@@ -158,7 +156,7 @@ export function ManageCompanyChallengeDialog({
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
               <Label htmlFor="challenge-text" className="text-xs font-medium">
-                Texto do Desafio da Empresa *
+                Texto do Desafio da Obra *
               </Label>
               <VoiceInputButton
                 currentValue={text}
@@ -167,7 +165,7 @@ export function ManageCompanyChallengeDialog({
                   const base = text.trim()
                   setText(base ? `${base} ${transcript}` : transcript)
                 }}
-                title="Ditar desafio da empresa (pt-BR)"
+                title="Ditar desafio da obra (pt-BR)"
               />
             </div>
             <Textarea

@@ -431,7 +431,7 @@ export function CadernoTrabalho() {
             {contextData.company && (
               <Badge variant="outline" className="gap-1 bg-white text-slate-700 py-1">
                 <Building2 className="h-3 w-3 text-slate-500" />
-                Empresa: <strong>{contextData.company.name}</strong>
+                Obra: <strong>{contextData.company.name}</strong>
               </Badge>
             )}
 

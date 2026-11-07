@@ -222,7 +222,7 @@ export function MesaPrograma() {
             <p className="text-xl font-bold text-foreground mt-0.5">{program.totalParticipants}</p>
           </div>
           <div className="p-3 rounded-lg bg-background/80 border border-border/60">
-            <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Empresas</p>
+            <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Obras</p>
             <p className="text-xl font-bold text-foreground mt-0.5">{program.totalCompanies}</p>
           </div>
         </div>
@@ -243,7 +243,7 @@ export function MesaPrograma() {
                 Líderes Inscritos ({participants.length})
               </TabsTrigger>
               <TabsTrigger value="empresas" className="text-xs">
-                Empresas ({companies.length})
+                Obras ({companies.length})
               </TabsTrigger>
               <TabsTrigger value="planejamentos" className="text-xs">
                 Planejamentos ({plans.length})
@@ -611,7 +611,7 @@ export function MesaPrograma() {
           <TabsContent value="empresas" className="pt-4 space-y-3">
             {companies.length === 0 ? (
               <div className="py-10 text-center text-sm text-muted-foreground border border-dashed rounded-lg">
-                Nenhuma empresa representada neste programa.
+                Nenhuma obra representada neste programa.
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -627,6 +627,7 @@ export function MesaPrograma() {
                           <Link
                             to={`/mesa/empresa/${comp.id}`}
                             className="font-bold text-foreground text-sm hover:underline hover:text-primary transition-colors"
+                            title="Abrir Mesa da Obra"
                           >
                             {comp.name}
                           </Link>

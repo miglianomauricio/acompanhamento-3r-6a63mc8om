@@ -27,20 +27,20 @@ export function CadernoContextSidebar({ data }: CadernoContextSidebarProps) {
 
   return (
     <div className="space-y-4">
-      {/* Contexto da Empresa */}
+      {/* Contexto da Obra */}
       {companyDetails && (
         <Card className="border-slate-200 shadow-2xs">
           <CardHeader className="p-3 pb-2 bg-slate-50/70 border-b border-slate-100">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
                 <Building2 className="h-3.5 w-3.5 text-slate-600" />
-                Empresa: {companyDetails.name}
+                Obra: {companyDetails.name}
               </div>
               <Button asChild variant="ghost" size="sm" className="h-6 w-6 p-0 text-slate-500">
                 <Link
                   to={`/mesa/empresa/${companyDetails.id}`}
                   target="_blank"
-                  title="Abrir Mesa da Empresa em nova aba"
+                  title="Abrir Mesa da Obra em nova aba"
                 >
                   <ExternalLink className="h-3 w-3" />
                 </Link>
@@ -51,7 +51,7 @@ export function CadernoContextSidebar({ data }: CadernoContextSidebarProps) {
             {companyDetails.desafioAtual ? (
               <div className="rounded bg-amber-50/60 p-2 border border-amber-100">
                 <span className="font-semibold text-amber-900 block mb-0.5">
-                  Desafio Atual da Empresa:
+                  Desafio Atual da Obra:
                 </span>
                 <p className="text-slate-700 text-[11px] leading-relaxed line-clamp-3">
                   {companyDetails.desafioAtual}
@@ -94,7 +94,7 @@ export function CadernoContextSidebar({ data }: CadernoContextSidebarProps) {
               )}
             </div>
 
-            {/* Contadores da Empresa */}
+            {/* Contadores da Obra */}
             <div className="grid grid-cols-2 gap-1.5 pt-1 text-[11px]">
               <div className="rounded bg-slate-50 p-1.5 text-center">
                 <span className="text-slate-500 block text-[10px]">Conversas</span>

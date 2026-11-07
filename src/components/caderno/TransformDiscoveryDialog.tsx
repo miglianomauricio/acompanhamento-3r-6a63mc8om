@@ -165,9 +165,9 @@ export function TransformDiscoveryDialog({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="ambos">Pessoal &amp; Desafio da Empresa</SelectItem>
+                <SelectItem value="ambos">Pessoal &amp; Desafio da Obra</SelectItem>
                 <SelectItem value="pessoal">Desafio / Hipótese Pessoal</SelectItem>
-                <SelectItem value="empresa">Desafio / Hipótese da Empresa</SelectItem>
+                <SelectItem value="empresa">Desafio / Hipótese da Obra</SelectItem>
               </SelectContent>
             </Select>
           </div>

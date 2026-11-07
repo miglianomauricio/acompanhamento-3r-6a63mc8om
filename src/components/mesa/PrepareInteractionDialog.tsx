@@ -102,7 +102,7 @@ export function PrepareInteractionDialog({
 
       toast({
         title: 'Interação planejada',
-        description: 'O planejamento foi salvo no histórico da empresa.',
+        description: 'O planejamento foi salvo no histórico da obra.',
       })
       onOpenChange(false)
       setTitle('')
@@ -164,7 +164,7 @@ export function PrepareInteractionDialog({
                 value={primaryParticipantId}
                 onChange={(e) => setPrimaryParticipantId(e.target.value)}
               >
-                <option value="">(Toda a empresa / Sem líder específico)</option>
+                <option value="">(Toda a obra / Sem líder específico)</option>
                 {people.map((p) => (
                   <option key={p.participantId} value={p.participantId}>
                     {p.name} {p.role ? `(${p.role})` : ''}

@@ -132,7 +132,7 @@ export function CreateArtifactDialog({
                 <option value="acordo_coletivo">Acordo Coletivo</option>
                 <option value="sintese_encontro">Síntese de Encontro</option>
                 <option value="mapa_desafios">Mapa de Desafios</option>
-                <option value="desafio_empresa">Desafio Oficial da Empresa</option>
+                <option value="desafio_empresa">Desafio Oficial da Obra</option>
                 <option value="outro">Outra Construção</option>
               </select>
             </div>

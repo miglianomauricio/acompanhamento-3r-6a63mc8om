@@ -175,7 +175,7 @@ export function MesaLider() {
               </div>
             </div>
 
-            {/* Vínculos Institucionais: Empresa e Educador */}
+            {/* Vínculos Institucionais: Obra e Educador */}
             <div className="flex flex-wrap items-center gap-3 text-xs pt-1">
               {leader.companies.map((c, idx) => (
                 <div
@@ -183,7 +183,7 @@ export function MesaLider() {
                   className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-muted/60 border border-border"
                 >
                   <Building2 className="w-3.5 h-3.5 text-muted-foreground" />
-                  <span className="text-muted-foreground">Empresa:</span>
+                  <span className="text-muted-foreground">Obra:</span>
                   {c.id ? (
                     <Link
                       to={`/mesa/empresa/${c.id}`}
@@ -573,14 +573,14 @@ export function MesaLider() {
 
                     {d.company_challenge && (
                       <div className="text-xs">
-                        <span className="font-medium text-foreground">Desafio da Empresa:</span>{' '}
+                        <span className="font-medium text-foreground">Desafio da Obra:</span>{' '}
                         <span className="text-muted-foreground">{d.company_challenge}</span>
                       </div>
                     )}
 
                     {d.company_business && (
                       <div className="text-xs">
-                        <span className="font-medium text-foreground">Negócio da Empresa:</span>{' '}
+                        <span className="font-medium text-foreground">Negócio da Obra:</span>{' '}
                         <span className="text-muted-foreground">{d.company_business}</span>
                       </div>
                     )}

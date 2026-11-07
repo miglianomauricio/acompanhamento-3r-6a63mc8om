@@ -70,8 +70,8 @@ export default function MesaEmpresa() {
       const res = await getMesaCompanyData(id)
       setData(res)
     } catch (err: any) {
-      console.error('Erro ao carregar Mesa da Empresa:', err)
-      setError(err?.message || 'Não foi possível carregar os dados desta empresa.')
+      console.error('Erro ao carregar Mesa da Obra:', err)
+      setError(err?.message || 'Não foi possível carregar os dados desta obra.')
     } finally {
       setLoading(false)
     }
@@ -86,7 +86,7 @@ export default function MesaEmpresa() {
       <div className="min-h-[60vh] flex flex-col items-center justify-center p-6 space-y-4">
         <Loader2 className="h-8 w-8 animate-spin text-metanoia-primary" />
         <p className="text-sm text-muted-foreground font-medium">
-          Carregando Mesa de Trabalho da Empresa...
+          Carregando Mesa de Trabalho da Obra...
         </p>
       </div>
     )
@@ -103,7 +103,7 @@ export default function MesaEmpresa() {
           <h2 className="text-lg font-semibold text-destructive">
             Não foi possível carregar a mesa
           </h2>
-          <p className="text-sm text-muted-foreground">{error || 'Empresa não encontrada.'}</p>
+          <p className="text-sm text-muted-foreground">{error || 'Obra não encontrada.'}</p>
           <Button onClick={loadData} variant="outline" className="mt-2">
             Tentar novamente
           </Button>
@@ -133,7 +133,7 @@ export default function MesaEmpresa() {
           </Link>
           <ChevronRight className="h-3.5 w-3.5" />
           <Link to="/obras" className="hover:text-foreground">
-            Empresas
+            Obras
           </Link>
           <ChevronRight className="h-3.5 w-3.5" />
           <span className="font-semibold text-foreground">{company.name}</span>
@@ -174,7 +174,7 @@ export default function MesaEmpresa() {
                     {company.name}
                   </h1>
                   <Badge variant="outline" className="text-xs">
-                    Mesa da Empresa
+                    Mesa da Obra
                   </Badge>
                 </div>
                 {company.razao_social && company.razao_social !== company.name && (
@@ -203,7 +203,7 @@ export default function MesaEmpresa() {
             </div>
           </div>
 
-          {/* Programas da Empresa */}
+          {/* Programas da Obra */}
           <div className="flex flex-wrap md:justify-end gap-1.5 self-start">
             {company.activePrograms.length > 0 ? (
               company.activePrograms.map((prog) => (
@@ -223,7 +223,7 @@ export default function MesaEmpresa() {
           </div>
         </div>
 
-        {/* Bloco de Desafio Oficial da Empresa (Frente A) */}
+        {/* Bloco de Desafio Oficial da Obra (Frente A) */}
         <div className="p-4 rounded-lg bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border border-amber-200/60">
           <div className="flex items-start gap-3">
             <Compass className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
@@ -231,7 +231,7 @@ export default function MesaEmpresa() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span className="text-xs font-semibold text-amber-900 uppercase tracking-wider">
-                    Desafio Oficial da Empresa
+                    Desafio Oficial da Obra
                   </span>
                   {company.currentChallenge ? (
                     <Badge
@@ -284,7 +284,7 @@ export default function MesaEmpresa() {
               ) : (
                 <div className="flex items-center justify-between pt-0.5">
                   <p className="text-xs text-muted-foreground italic">
-                    Desafio da empresa ainda não registrado.
+                    Desafio da obra ainda não registrado.
                   </p>
                 </div>
               )}
@@ -322,7 +322,7 @@ export default function MesaEmpresa() {
                 Líderes e Colaboradores Vinculados
               </h2>
               <p className="text-xs text-muted-foreground">
-                Acompanhe o desenvolvimento individual e em equipe nesta empresa.
+                Acompanhe o desenvolvimento individual e em equipe nesta obra.
               </p>
             </div>
           </div>
@@ -331,7 +331,7 @@ export default function MesaEmpresa() {
             <Card className="p-8 text-center border-dashed">
               <Users className="h-10 w-10 text-muted-foreground/40 mx-auto mb-2" />
               <p className="text-sm font-medium text-slate-700">
-                Nenhuma pessoa vinculada a esta empresa no momento.
+                Nenhuma pessoa vinculada a esta obra no momento.
               </p>
               <p className="text-xs text-muted-foreground mt-1">
                 Cadastre ou vincule participantes através da tela de Nossas Obras.
@@ -465,7 +465,7 @@ export default function MesaEmpresa() {
                 Nenhuma construção educativa registrada para {company.name}.
               </p>
               <p className="text-xs text-muted-foreground mt-1 max-w-md mx-auto">
-                Registre o Código de Nobreza, a Trama da empresa ou acordos coletivos construídos
+                Registre o Código de Nobreza, a Trama da obra ou acordos coletivos construídos
                 durante os encontros.
               </p>
               <Button
@@ -677,7 +677,7 @@ export default function MesaEmpresa() {
             <div>
               <h2 className="text-lg font-serif font-bold text-slate-900">Próximos Movimentos</h2>
               <p className="text-xs text-muted-foreground">
-                Compromissos vigentes e planejamentos educativos preparados para esta empresa.
+                Compromissos vigentes e planejamentos educativos preparados para esta obra.
               </p>
             </div>
 
@@ -779,7 +779,7 @@ export default function MesaEmpresa() {
               {openCommitments.length === 0 ? (
                 <Card className="p-6 text-center border-dashed">
                   <p className="text-xs text-muted-foreground">
-                    Nenhum compromisso pendente para líderes desta empresa.
+                    Nenhum compromisso pendente para líderes desta obra.
                   </p>
                 </Card>
               ) : (
@@ -838,7 +838,7 @@ export default function MesaEmpresa() {
         artifact={historyArtifact}
       />
 
-      {/* Modal: Registrar / Validar Desafio Oficial da Empresa (Frente A) */}
+      {/* Modal: Registrar / Validar Desafio Oficial da Obra (Frente A) */}
       <ManageCompanyChallengeDialog
         open={isChallengeOpen}
         onOpenChange={setIsChallengeOpen}
