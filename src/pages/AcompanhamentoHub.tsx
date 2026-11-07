@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Building2, Users, Compass, Search, Briefcase, Filter, X } from 'lucide-react'
+import { Building2, Users, Compass, Search, Briefcase, Filter, X, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Select,
@@ -18,7 +18,11 @@ import {
 import { getCompanies, type CompanyRecord } from '@/services/companies'
 import { getPrograms, type Program } from '@/services/programs'
 import { isMetanoiaProgram, displayProgramName } from '@/lib/program-utils'
-import { formatCohortName } from '@/lib/educational-naming'
+import {
+  formatCompositeCohortName,
+  formatCompositeSessionName,
+  extractEducationYear,
+} from '@/lib/educational-naming'
 import { AcompanhamentoCompanyCard } from '@/components/acompanhamento/AcompanhamentoCompanyCard'
 import {
   AcompanhamentoPersonCard,
@@ -131,7 +135,22 @@ export default function AcompanhamentoHub() {
         }
         setParticipantCountsByProgram(progCountMap)
 
-        // Unificar Líderes / Pessoas
+        // Mapa de vínculos de participant_programs agrupados por participant_id
+        const ppByParticipant = new Map<string, any[]>()
+        for (const pp of ppRecords) {
+          if (!pp.participant_id) continue
+          const currentList = ppByParticipant.get(pp.participant_id) || []
+          currentList.push(pp)
+          ppByParticipant.set(pp.participant_id, currentList)
+        }
+
+        // Mapa de cohorts para lookup rápido
+        const cohortMap = new Map<string, any>()
+        for (const c of cohortsList) {
+          cohortMap.set(c.id, c)
+        }
+
+        // Unificar Líderes / Pessoas (garantindo que cada pessoa apareça UMA ÚNICA VEZ)
         const peopleList: AcompanhamentoPersonItem[] = []
         const participantUserIds = new Set<string>()
 
@@ -140,6 +159,27 @@ export default function AcompanhamentoHub() {
           const progName = p.expand?.program_id?.name
             ? displayProgramName(p.expand.program_id.name)
             : undefined
+
+          // Coleta todos os programas vinculados (tanto de participants quanto participant_programs)
+          const pLinks = ppByParticipant.get(p.id) || []
+          const programIdSet = new Set<string>()
+          const cohortIdSet = new Set<string>()
+          const yearSet = new Set<string>()
+          const statusSet = new Set<string>()
+
+          if (p.program_id) programIdSet.add(p.program_id)
+          if (p.status) statusSet.add(p.status.toLowerCase())
+
+          for (const link of pLinks) {
+            if (link.program_id) programIdSet.add(link.program_id)
+            if (link.cohort_id) {
+              cohortIdSet.add(link.cohort_id)
+              const cohortObj = link.expand?.cohort_id || cohortMap.get(link.cohort_id)
+              const y = extractEducationYear(cohortObj?.start_date)
+              if (y && y !== 'Ano não informado') yearSet.add(y)
+            }
+            if (link.status) statusSet.add(link.status.toLowerCase())
+          }
 
           peopleList.push({
             id: p.id,
@@ -153,6 +193,11 @@ export default function AcompanhamentoHub() {
             isParticipant: true,
             participantId: p.id,
             userId: p.user_id,
+            programIds: Array.from(programIdSet),
+            cohortIds: Array.from(cohortIdSet),
+            years: Array.from(yearSet),
+            status: p.status || 'ativo',
+            statuses: Array.from(statusSet),
           })
         }
 
@@ -167,6 +212,11 @@ export default function AcompanhamentoHub() {
             company: u.company || '',
             isParticipant: false,
             userId: u.id,
+            programIds: [],
+            cohortIds: [],
+            years: [],
+            status: 'ativo',
+            statuses: ['ativo'],
           })
         }
 
@@ -204,16 +254,114 @@ export default function AcompanhamentoHub() {
     )
   }, [companies, q])
 
+  // Opções de turmas filtradas conforme o programa selecionado
+  const availableCohorts = useMemo(() => {
+    if (filterProgram === 'todos') {
+      return allCohorts
+    }
+    return allCohorts.filter((c) => c.program_id === filterProgram)
+  }, [allCohorts, filterProgram])
+
+  // Anos de educação disponíveis a partir das turmas reais
+  const availableYears = useMemo(() => {
+    const yearsSet = new Set<string>()
+    for (const c of allCohorts) {
+      if (filterProgram !== 'todos' && c.program_id !== filterProgram) continue
+      const y = extractEducationYear(c.start_date)
+      if (y && y !== 'Ano não informado') yearsSet.add(y)
+    }
+    return Array.from(yearsSet).sort().reverse()
+  }, [allCohorts, filterProgram])
+
+  // Atualização dos filtros na URL preservando outros parâmetros
+  const updateLeaderFilter = (key: string, value: string) => {
+    const next = new URLSearchParams(searchParams)
+    if (value === 'todos' || value === 'todas') {
+      next.delete(key)
+    } else {
+      next.set(key, value)
+    }
+    // Se mudou o programa e a turma selecionada não pertence ao novo programa, reseta a turma
+    if (key === 'programa') {
+      next.delete('turma')
+    }
+    setSearchParams(next)
+  }
+
+  const resetLeaderFilters = () => {
+    const next = new URLSearchParams(searchParams)
+    next.delete('programa')
+    next.delete('turma')
+    next.delete('ano')
+    next.delete('situacao')
+    setSearchParams(next)
+    setSearch('')
+  }
+
+  const hasActiveLeaderFilters =
+    filterProgram !== 'todos' ||
+    filterCohort !== 'todas' ||
+    filterYear !== 'todos' ||
+    filterStatus !== 'todos' ||
+    !!q
+
+  // Filtragem combinada da lista de Líderes
   const filteredPeople = useMemo(() => {
-    if (!q) return people
-    return people.filter(
-      (p) =>
-        p.name.toLowerCase().includes(q) ||
-        p.email.toLowerCase().includes(q) ||
-        (p.company && p.company.toLowerCase().includes(q)) ||
-        (p.role && p.role.toLowerCase().includes(q)),
-    )
-  }, [people, q])
+    return people.filter((p) => {
+      // 1. Busca textual (nome, email, empresa, cargo)
+      if (q) {
+        const matchesQ =
+          p.name.toLowerCase().includes(q) ||
+          p.email.toLowerCase().includes(q) ||
+          (p.company && p.company.toLowerCase().includes(q)) ||
+          (p.role && p.role.toLowerCase().includes(q))
+        if (!matchesQ) return false
+      }
+
+      // 2. Filtro de Programa
+      if (filterProgram !== 'todos') {
+        const hasProg =
+          p.program_id === filterProgram || (p.programIds && p.programIds.includes(filterProgram))
+        if (!hasProg) return false
+      }
+
+      // 3. Filtro de Turma
+      if (filterCohort !== 'todas') {
+        const hasCohort = p.cohortIds && p.cohortIds.includes(filterCohort)
+        if (!hasCohort) return false
+      }
+
+      // 4. Filtro de Ano
+      if (filterYear !== 'todos') {
+        if (filterYear === 'sem_ano') {
+          // Exibir pessoas que não possuem ano confiável de ciclo/turma
+          const hasAnyYear = p.years && p.years.length > 0
+          if (hasAnyYear) return false
+        } else {
+          const hasYear = p.years && p.years.includes(filterYear)
+          if (!hasYear) return false
+        }
+      }
+
+      // 5. Filtro de Situação (todos | ativos | concluidos)
+      if (filterStatus !== 'todos') {
+        const allStatuses =
+          p.statuses && p.statuses.length > 0 ? p.statuses : [p.status?.toLowerCase() || 'ativo']
+
+        if (filterStatus === 'ativos') {
+          const isAtivo = allStatuses.some((s) => s === 'ativo')
+          if (!isAtivo) return false
+        } else if (filterStatus === 'concluidos') {
+          const isConcluido = allStatuses.some(
+            (s) => s === 'concluido' || s === 'concluído' || s === 'encerrado',
+          )
+          if (!isConcluido) return false
+        }
+      }
+
+      return true
+    })
+  }, [people, q, filterProgram, filterCohort, filterYear, filterStatus])
 
   const filteredPrograms = useMemo(() => {
     if (!q) return programs
@@ -345,6 +493,123 @@ export default function AcompanhamentoHub() {
             </div>
           </div>
 
+          {/* CONTROLES VISUAIS DOS FILTROS COMBINÁVEIS (Frente C) */}
+          <div className="p-3.5 rounded-xl border border-stone-200 bg-white/90 shadow-xs space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5 text-xs font-semibold text-stone-700">
+                <Filter className="w-3.5 h-3.5 text-amber-800" />
+                <span>Filtros Combinados de Acompanhamento</span>
+              </div>
+              {hasActiveLeaderFilters && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={resetLeaderFilters}
+                  className="h-7 px-2 text-xs text-stone-500 hover:text-stone-900 gap-1"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Limpar filtros</span>
+                </Button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
+              {/* Filtro: Programa */}
+              <div className="space-y-1">
+                <label className="text-[11px] font-medium text-stone-500">Programa</label>
+                <Select
+                  value={filterProgram}
+                  onValueChange={(val) => updateLeaderFilter('programa', val)}
+                >
+                  <SelectTrigger className="h-8 text-xs bg-stone-50/60 border-stone-200">
+                    <SelectValue placeholder="Todos os programas" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="todos">Todos os programas</SelectItem>
+                    {programs.map((prog) => (
+                      <SelectItem key={prog.id} value={prog.id}>
+                        {displayProgramName(prog.name)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Filtro: Turma / Ciclo */}
+              <div className="space-y-1">
+                <label className="text-[11px] font-medium text-stone-500">Turma / Ciclo</label>
+                <Select
+                  value={filterCohort}
+                  onValueChange={(val) => updateLeaderFilter('turma', val)}
+                >
+                  <SelectTrigger className="h-8 text-xs bg-stone-50/60 border-stone-200">
+                    <SelectValue placeholder="Todas as turmas" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="todas">Todas as turmas</SelectItem>
+                    {availableCohorts.map((cohort) => {
+                      const prog = programs.find((pr) => pr.id === cohort.program_id)
+                      const progName = prog ? displayProgramName(prog.name) : undefined
+                      const compName = formatCompositeCohortName(progName, cohort.name)
+                      return (
+                        <SelectItem key={cohort.id} value={cohort.id}>
+                          {compName}
+                        </SelectItem>
+                      )
+                    })}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Filtro: Ano de Participação */}
+              <div className="space-y-1">
+                <label className="text-[11px] font-medium text-stone-500">Ano da Experiência</label>
+                <Select value={filterYear} onValueChange={(val) => updateLeaderFilter('ano', val)}>
+                  <SelectTrigger className="h-8 text-xs bg-stone-50/60 border-stone-200">
+                    <SelectValue placeholder="Todos os anos" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="todos">Todos os anos</SelectItem>
+                    {availableYears.map((yr) => (
+                      <SelectItem key={yr} value={yr}>
+                        {yr}
+                      </SelectItem>
+                    ))}
+                    <SelectItem value="sem_ano">Ano não informado</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Filtro: Situação da Participação */}
+              <div className="space-y-1">
+                <label className="text-[11px] font-medium text-stone-500">Situação</label>
+                <Select
+                  value={filterStatus}
+                  onValueChange={(val) => updateLeaderFilter('situacao', val)}
+                >
+                  <SelectTrigger className="h-8 text-xs bg-stone-50/60 border-stone-200">
+                    <SelectValue placeholder="Todas as situações" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="todos">Todas as situações</SelectItem>
+                    <SelectItem value="ativos">Apenas ativos</SelectItem>
+                    <SelectItem value="concluidos">Concluídos / Encerrados</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            {/* Contador de líderes filtrados */}
+            <div className="flex items-center justify-between text-[11px] text-stone-500 pt-1 border-t border-stone-100">
+              <span>
+                Exibindo <strong>{filteredPeople.length}</strong> de {people.length} líderes
+              </span>
+              {hasActiveLeaderFilters && (
+                <span className="text-amber-800 font-medium">Filtros aplicados via URL</span>
+              )}
+            </div>
+          </div>
+
           {loading ? (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {[...Array(6)].map((_, i) => (
@@ -356,7 +621,20 @@ export default function AcompanhamentoHub() {
               <CardContent className="space-y-2">
                 <Users className="w-8 h-8 text-stone-400 mx-auto" />
                 <p className="font-medium text-stone-700">Nenhum líder encontrado</p>
-                <p className="text-xs text-stone-500">Tente ajustar o termo de busca.</p>
+                <p className="text-xs text-stone-500">
+                  Tente ajustar ou limpar os filtros de busca.
+                </p>
+                {hasActiveLeaderFilters && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={resetLeaderFilters}
+                    className="text-xs mt-2"
+                  >
+                    <RotateCcw className="w-3.5 h-3.5 mr-1" />
+                    Limpar todos os filtros
+                  </Button>
+                )}
               </CardContent>
             </Card>
           ) : (

@@ -20,6 +20,7 @@ export interface AcompanhamentoPersonItem {
   cohortIds?: string[]
   years?: string[]
   status?: string // 'ativo' | 'inativo' | 'concluido' | etc.
+  statuses?: string[]
 }
 
 interface PersonCardProps {

@@ -13,7 +13,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { Loader2 } from 'lucide-react'
 import { saveMesaArtifact } from '@/services/mesa-empresa'
 import { useToast } from '@/hooks/use-toast'
-import type { EducationalArtifactRecord } from '@/services/educator-workplace'
+import type { EducationalArtifactRecord, ArtifactType } from '@/services/educator-workplace'
 
 interface CreateArtifactDialogProps {
   open: boolean
@@ -37,9 +37,7 @@ export function CreateArtifactDialog({
   const { toast } = useToast()
   const isNewVersion = Boolean(existingArtifact)
 
-  const [type, setType] = useState<
-    'codigo_nobreza' | 'trama' | 'sintese_encontro' | 'acordo_coletivo' | 'mapa_desafios' | 'outro'
-  >(existingArtifact?.type || 'codigo_nobreza')
+  const [type, setType] = useState<ArtifactType>(existingArtifact?.type || 'codigo_nobreza')
   const [title, setTitle] = useState(existingArtifact?.title || '')
   const [content, setContent] = useState(existingArtifact?.content || '')
   const [changelog, setChangelog] = useState('')
@@ -133,6 +131,7 @@ export function CreateArtifactDialog({
                 <option value="acordo_coletivo">Acordo Coletivo</option>
                 <option value="sintese_encontro">Síntese de Encontro</option>
                 <option value="mapa_desafios">Mapa de Desafios</option>
+                <option value="desafio_empresa">Desafio Oficial da Empresa</option>
                 <option value="outro">Outra Construção</option>
               </select>
             </div>

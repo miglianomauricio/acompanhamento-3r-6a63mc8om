@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-07T10:40:30.724Z",
+  "generatedAt": "2026-11-07T11:29:45.936Z",
   "collections": [
     {
       "name": "users",
@@ -2863,7 +2863,8 @@
             "sintese_encontro",
             "acordo_coletivo",
             "mapa_desafios",
-            "outro"
+            "outro",
+            "desafio_empresa"
           ]
         },
         {

@@ -8,6 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useAuth } from '@/hooks/use-auth'
 import { useToast } from '@/hooks/use-toast'
 import { getMesaProgramData, type MesaProgramData } from '@/services/mesa-programa'
+import { formatCompositeCohortName, formatCompositeSessionName } from '@/lib/educational-naming'
 import { CreateCohortDialog } from '@/components/mesa/CreateCohortDialog'
 import { CreateSessionDialog } from '@/components/mesa/CreateSessionDialog'
 import { PrepareSessionInteractionDialog } from '@/components/mesa/PrepareSessionInteractionDialog'
@@ -275,7 +276,15 @@ export function MesaPrograma() {
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div>
                         <div className="flex items-center gap-2">
-                          <h3 className="text-sm font-bold text-foreground">{cohort.name}</h3>
+                          <h3 className="text-sm font-bold text-foreground">
+                            {formatCompositeCohortName(data.program.name, cohort.name)}
+                          </h3>
+                          {cohort.name !==
+                            formatCompositeCohortName(data.program.name, cohort.name) && (
+                            <span className="text-[11px] text-muted-foreground font-normal">
+                              ({cohort.name})
+                            </span>
+                          )}
                           <Badge
                             variant={cohort.status === 'ativa' ? 'default' : 'outline'}
                             className="text-[10px] capitalize"
@@ -327,52 +336,69 @@ export function MesaPrograma() {
                         </p>
                       ) : (
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                          {cohort.sessions.map((sess) => (
-                            <div
-                              key={sess.id}
-                              className="p-2.5 rounded-lg border border-border/60 bg-card hover:bg-muted/30 transition-colors flex items-center justify-between gap-2 text-xs"
-                            >
-                              <div className="min-w-0">
-                                <p className="font-medium text-foreground truncate">{sess.title}</p>
-                                <div className="flex items-center gap-2 text-[10px] text-muted-foreground mt-0.5">
-                                  <span>
-                                    {sess.date ? sess.date.substring(0, 10) : 'Data a definir'}
-                                  </span>
-                                  <span>•</span>
-                                  <span className="capitalize">{sess.modality}</span>
-                                  <span>•</span>
-                                  <span className="capitalize">{sess.status}</span>
+                          {cohort.sessions.map((sess, sIdx) => {
+                            const compositeSessName = formatCompositeSessionName({
+                              programName: data.program.name,
+                              cohortName: cohort.name,
+                              sessionIndex: sIdx,
+                              sessionTitle: sess.title,
+                            })
+                            return (
+                              <div
+                                key={sess.id}
+                                className="p-2.5 rounded-lg border border-border/60 bg-card hover:bg-muted/30 transition-colors flex items-center justify-between gap-2 text-xs"
+                              >
+                                <div className="min-w-0">
+                                  <p className="font-medium text-foreground truncate">
+                                    <span className="font-semibold text-primary mr-1.5">
+                                      {compositeSessName}
+                                    </span>
+                                    {sess.title && sess.title !== compositeSessName && (
+                                      <span className="text-muted-foreground font-normal">
+                                        • {sess.title}
+                                      </span>
+                                    )}
+                                  </p>
+                                  <div className="flex items-center gap-2 text-[10px] text-muted-foreground mt-0.5">
+                                    <span>
+                                      {sess.date ? sess.date.substring(0, 10) : 'Data a definir'}
+                                    </span>
+                                    <span>•</span>
+                                    <span className="capitalize">{sess.modality}</span>
+                                    <span>•</span>
+                                    <span className="capitalize">{sess.status}</span>
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center gap-1 shrink-0">
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    className="h-7 px-2 text-[11px]"
+                                    onClick={() => {
+                                      setSelectedSessionForAttendance(sess)
+                                      setAttendanceModalOpen(true)
+                                    }}
+                                  >
+                                    <UserCheck className="w-3 h-3 mr-1 text-emerald-600" />
+                                    Presenças
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    className="h-7 px-2 text-[11px]"
+                                    onClick={() => {
+                                      setSelectedSessionForPlan(sess)
+                                      setPrepareModalOpen(true)
+                                    }}
+                                  >
+                                    <Sparkles className="w-3 h-3 mr-1 text-primary" />
+                                    Planejar
+                                  </Button>
                                 </div>
                               </div>
-
-                              <div className="flex items-center gap-1 shrink-0">
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  className="h-7 px-2 text-[11px]"
-                                  onClick={() => {
-                                    setSelectedSessionForAttendance(sess)
-                                    setAttendanceModalOpen(true)
-                                  }}
-                                >
-                                  <UserCheck className="w-3 h-3 mr-1 text-emerald-600" />
-                                  Presenças
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  className="h-7 px-2 text-[11px]"
-                                  onClick={() => {
-                                    setSelectedSessionForPlan(sess)
-                                    setPrepareModalOpen(true)
-                                  }}
-                                >
-                                  <Sparkles className="w-3 h-3 mr-1 text-primary" />
-                                  Planejar
-                                </Button>
-                              </div>
-                            </div>
-                          ))}
+                            )
+                          })}
                         </div>
                       )}
                     </div>
@@ -404,71 +430,95 @@ export function MesaPrograma() {
               </div>
             ) : (
               <div className="space-y-3">
-                {sessions.map((sess) => (
-                  <div
-                    key={sess.id}
-                    className="p-3.5 rounded-lg border border-border/80 bg-background hover:border-primary/40 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
-                  >
-                    <div className="space-y-1 min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold text-foreground text-sm">{sess.title}</span>
-                        <Badge variant="outline" className="text-[10px] capitalize">
-                          {sess.modality}
-                        </Badge>
-                        <Badge
-                          variant={sess.status === 'realizado' ? 'default' : 'secondary'}
-                          className="text-[10px] capitalize"
+                {sessions.map((sess) => {
+                  const cohortOfSession = cohorts.find((c) => c.id === sess.cohort_id)
+                  const sessionIdxInCohort = cohortOfSession
+                    ? cohortOfSession.sessions.findIndex((s) => s.id === sess.id)
+                    : -1
+                  const compSessName = formatCompositeSessionName({
+                    programName: data.program.name,
+                    cohortName: cohortOfSession?.name,
+                    sessionIndex: sessionIdxInCohort >= 0 ? sessionIdxInCohort : undefined,
+                    sessionTitle: sess.title,
+                  })
+                  return (
+                    <div
+                      key={sess.id}
+                      className="p-3.5 rounded-lg border border-border/80 bg-background hover:border-primary/40 transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                    >
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-semibold text-foreground text-sm">
+                            <span className="text-primary font-bold mr-1.5">{compSessName}</span>
+                            {sess.title && sess.title !== compSessName && (
+                              <span className="text-muted-foreground font-normal">
+                                • {sess.title}
+                              </span>
+                            )}
+                          </span>
+                          {cohortOfSession && (
+                            <Badge variant="secondary" className="text-[10px]">
+                              {formatCompositeCohortName(data.program.name, cohortOfSession.name)}
+                            </Badge>
+                          )}
+                          <Badge variant="outline" className="text-[10px] capitalize">
+                            {sess.modality}
+                          </Badge>
+                          <Badge
+                            variant={sess.status === 'realizado' ? 'default' : 'secondary'}
+                            className="text-[10px] capitalize"
+                          >
+                            {sess.status}
+                          </Badge>
+                        </div>
+
+                        {sess.theme && <p className="text-muted-foreground">Tema: {sess.theme}</p>}
+
+                        <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
+                          {sess.date && (
+                            <span className="flex items-center gap-1">
+                              <Calendar className="w-3 h-3" />
+                              {sess.date.substring(0, 10)}
+                            </span>
+                          )}
+                          {sess.location && (
+                            <span className="flex items-center gap-1">
+                              <MapPin className="w-3 h-3" />
+                              {sess.location}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="text-xs h-8"
+                          onClick={() => {
+                            setSelectedSessionForAttendance(sess)
+                            setAttendanceModalOpen(true)
+                          }}
                         >
-                          {sess.status}
-                        </Badge>
-                      </div>
-
-                      {sess.theme && <p className="text-muted-foreground">Tema: {sess.theme}</p>}
-
-                      <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground">
-                        {sess.date && (
-                          <span className="flex items-center gap-1">
-                            <Calendar className="w-3 h-3" />
-                            {sess.date.substring(0, 10)}
-                          </span>
-                        )}
-                        {sess.location && (
-                          <span className="flex items-center gap-1">
-                            <MapPin className="w-3 h-3" />
-                            {sess.location}
-                          </span>
-                        )}
+                          <UserCheck className="w-3.5 h-3.5 mr-1 text-emerald-600" />
+                          Presença & Reposição
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="text-xs h-8"
+                          onClick={() => {
+                            setSelectedSessionForPlan(sess)
+                            setPrepareModalOpen(true)
+                          }}
+                        >
+                          <Sparkles className="w-3.5 h-3.5 mr-1 text-primary" />
+                          Planejar Encontro
+                        </Button>
                       </div>
                     </div>
-
-                    <div className="flex items-center gap-2 shrink-0">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="text-xs h-8"
-                        onClick={() => {
-                          setSelectedSessionForAttendance(sess)
-                          setAttendanceModalOpen(true)
-                        }}
-                      >
-                        <UserCheck className="w-3.5 h-3.5 mr-1 text-emerald-600" />
-                        Presença & Reposição
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="text-xs h-8"
-                        onClick={() => {
-                          setSelectedSessionForPlan(sess)
-                          setPrepareModalOpen(true)
-                        }}
-                      >
-                        <Sparkles className="w-3.5 h-3.5 mr-1 text-primary" />
-                        Preparar
-                      </Button>
-                    </div>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             )}
           </TabsContent>
