@@ -430,7 +430,7 @@ export default function SurveyDetailAdmin() {
                 <thead className="bg-stone-50 border-b border-stone-200 text-stone-600 uppercase font-semibold">
                   <tr>
                     <th className="py-3 px-4">Participante</th>
-                    <th className="py-3 px-4 hidden md:table-cell">Empresa / Cargo</th>
+                    <th className="py-3 px-4 hidden md:table-cell">Obra / Cargo</th>
                     <th className="py-3 px-4 hidden sm:table-cell">Atribuído em</th>
                     <th className="py-3 px-4">Status Resposta</th>
                     <th className="py-3 px-4 text-right">Ação</th>

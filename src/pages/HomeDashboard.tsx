@@ -284,7 +284,7 @@ export default function HomeDashboard() {
         </div>
 
         <div className="grid gap-4 md:grid-cols-3">
-          {/* Cartão Empresas */}
+          {/* Cartão Obras */}
           <Link
             to="/acompanhamento?perspectiva=empresas"
             className="group relative flex flex-col justify-between rounded-2xl border border-stone-200 bg-white p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-md"
@@ -295,7 +295,7 @@ export default function HomeDashboard() {
               </div>
               <div>
                 <h3 className="text-base font-bold text-emerald-950 group-hover:text-emerald-900">
-                  Empresas
+                  Obras
                 </h3>
                 <p className="mt-1 text-xs text-stone-600 leading-relaxed">
                   Visão sistêmica dos negócios e suas transformações.

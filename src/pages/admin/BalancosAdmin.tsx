@@ -84,7 +84,7 @@ export default function BalancosAdmin() {
 
   const create = async () => {
     if (!form.company_id || !form.challenge_text.trim()) {
-      toast({ title: 'Informe a empresa e o texto do desafio', variant: 'destructive' })
+      toast({ title: 'Informe a obra e o texto do desafio', variant: 'destructive' })
       return
     }
     setSaving(true)
@@ -127,7 +127,7 @@ export default function BalancosAdmin() {
       ) : items.length === 0 ? (
         <Card>
           <CardContent className="py-10 text-center text-sm text-muted-foreground">
-            Nenhum balanço ainda. Crie o primeiro informando a empresa e o desafio do ciclo.
+            Nenhum balanço ainda. Crie o primeiro informando a obra e o desafio do ciclo.
           </CardContent>
         </Card>
       ) : (
@@ -169,7 +169,7 @@ export default function BalancosAdmin() {
           </DialogHeader>
           <div className="space-y-3">
             <div className="space-y-1">
-              <Label>Empresa</Label>
+              <Label>Obra</Label>
               <select
                 className="w-full rounded-md border bg-background px-3 py-2 text-sm"
                 value={form.company_id}

@@ -189,7 +189,7 @@ export default function BalancoColaborador() {
               ) : null}
               <h1 className="text-2xl font-semibold leading-snug">Balanço do Desafio</h1>
               <p className="mt-2 text-sm text-muted-foreground">
-                Sua empresa está construindo uma transformação. Sua percepção sincera ajuda a
+                Sua obra está construindo uma transformação. Sua percepção sincera ajuda a
                 compreender como ela está sendo vivida no dia a dia.
               </p>
             </div>

@@ -87,8 +87,8 @@ export default function JourneyBalanco() {
           <CardTitle>Balanço do Desafio</CardTitle>
           <CardDescription>
             {participantName
-              ? `${participantName}, ainda não há um Balanço do Desafio aberto para a sua empresa.`
-              : 'Ainda não há um Balanço do Desafio aberto para a sua empresa.'}
+              ? `${participantName}, ainda não há um Balanço do Desafio aberto para a sua obra.`
+              : 'Ainda não há um Balanço do Desafio aberto para a sua obra.'}
           </CardDescription>
         </CardHeader>
       </Card>
@@ -125,7 +125,7 @@ export default function JourneyBalanco() {
                     balanceId={b.id}
                     challengeText={b.challenge_text}
                     transformation={b.transformation_pretendida}
-                    company={companyName || 'Sua empresa'}
+                    company={companyName || 'Sua obra'}
                   />
                 ) : (
                   <button
@@ -184,7 +184,7 @@ function InviteCollaboratorsBox({ linkToken }: { linkToken: string }) {
     <div className="rounded-md border bg-muted/40 p-3">
       <p className="text-sm font-medium">Convidar colaboradores</p>
       <p className="mt-1 text-xs text-muted-foreground">
-        Compartilhe o link abaixo com os colaboradores da empresa. Eles respondem sem cadastro, pelo
+        Compartilhe o link abaixo com os colaboradores da obra. Eles respondem sem cadastro, pelo
         celular.
       </p>
       <div className="mt-2 flex items-center gap-2">

@@ -401,7 +401,7 @@ export default function AcompanhamentoHub() {
             className="flex items-center gap-2 data-[state=active]:bg-white data-[state=active]:text-emerald-950 data-[state=active]:shadow-sm rounded-lg py-2"
           >
             <Building2 className="w-4 h-4 text-emerald-800" />
-            <span className="font-medium text-sm">Empresas</span>
+            <span className="font-medium text-sm">Obras</span>
           </TabsTrigger>
           <TabsTrigger
             value="lideres"
@@ -427,9 +427,9 @@ export default function AcompanhamentoHub() {
             onChange={(e) => setSearch(e.target.value)}
             placeholder={
               activeTab === 'empresas'
-                ? 'Buscar empresa por nome ou contato...'
+                ? 'Buscar obra por nome ou contato...'
                 : activeTab === 'lideres'
-                  ? 'Buscar líder por nome, e-mail ou empresa...'
+                  ? 'Buscar líder por nome, e-mail ou obra...'
                   : 'Buscar programa Metanoia...'
             }
             className="pl-10 bg-white border-stone-200 focus-visible:ring-emerald-700"
@@ -445,7 +445,7 @@ export default function AcompanhamentoHub() {
                 Mesa 1: Visão sistêmica dos negócios e suas transformações
               </p>
               <p className="text-emerald-800/80 mt-0.5">
-                Selecione uma empresa para acessar a visão da obra, membros ativos, indicadores e
+                Selecione uma obra para acessar sua visão sistêmica, membros ativos, indicadores e
                 contratos.
               </p>
             </div>
@@ -461,7 +461,7 @@ export default function AcompanhamentoHub() {
             <Card className="text-center py-12 border-dashed">
               <CardContent className="space-y-2">
                 <Building2 className="w-8 h-8 text-stone-400 mx-auto" />
-                <p className="font-medium text-stone-700">Nenhuma empresa encontrada</p>
+                <p className="font-medium text-stone-700">Nenhuma obra encontrada</p>
                 <p className="text-xs text-stone-500">Tente ajustar o termo de busca.</p>
               </CardContent>
             </Card>
