@@ -23,6 +23,24 @@ import {
 } from './educator-workplace'
 import { type BalancoRecord } from './balanco'
 
+export type OfficialChallengeStatus = 'em_construcao' | 'validado' | 'historico'
+
+export interface MesaOfficialChallenge {
+  id?: string
+  groupId?: string
+  version?: number
+  text: string
+  ciclo?: string
+  status: OfficialChallengeStatus
+  registeredAt?: string
+  validatedAt?: string
+  validatorName?: string
+  validatorId?: string
+  authorName?: string
+  authorId?: string
+  linkedBalancoId?: string
+}
+
 export interface MesaCompanyIdentity {
   id: string
   name: string
@@ -36,9 +54,16 @@ export interface MesaCompanyIdentity {
   } | null
   currentChallenge?: {
     text: string
-    source: 'balanco' | 'descoberta' | 'manual'
+    source: 'oficial'
     date?: string
     author?: string
+    status?: OfficialChallengeStatus
+    version?: number
+    groupId?: string
+    ciclo?: string
+    validatedAt?: string
+    validatorName?: string
+    linkedBalancoId?: string
   } | null
   activePrograms: Array<{
     id: string
@@ -300,29 +325,31 @@ export async function getMesaCompanyData(companyId: string): Promise<MesaCompany
     }
   }
 
-  // Identificar Desafio Atual da empresa:
-  // Prioridade:
-  // 1. Balanço do Desafio mais recente com challenge_text
-  // 2. Descoberta com company_challenge
+  // FRENTE A: Desafio Oficial da Empresa
+  // REGRA: Desafio oficial da empresa = construção institucional validada pelo educador.
+  // Descobertas individuais de participantes NUNCA viram desafio institucional automaticamente.
+  // Balanços históricos NÃO são promovidos automaticamente a desafio oficial.
+  // Apenas artefatos do tipo 'desafio_empresa' validados e vigentes são destacados como oficiais.
   let currentChallenge: MesaCompanyIdentity['currentChallenge'] = null
 
-  if (balancos.length > 0 && balancos[0].challenge_text) {
+  const officialChallengeArtifact = artifacts.find(
+    (a) =>
+      a.type === 'desafio_empresa' && a.is_current && (a.metadata as any)?.status === 'validado',
+  )
+
+  if (officialChallengeArtifact) {
+    const meta = (officialChallengeArtifact.metadata || {}) as any
     currentChallenge = {
-      text: balancos[0].challenge_text,
-      source: 'balanco',
-      date: balancos[0].created,
-    }
-  } else {
-    const discWithChallenge = discoveries.find(
-      (d) => d.company_challenge && d.company_challenge.trim(),
-    )
-    if (discWithChallenge) {
-      currentChallenge = {
-        text: discWithChallenge.company_challenge,
-        source: 'descoberta',
-        date: discWithChallenge.discovery_date || discWithChallenge.created,
-        author: discWithChallenge.expand?.participant_id?.name,
-      }
+      text: officialChallengeArtifact.content || officialChallengeArtifact.title,
+      source: 'oficial',
+      date: officialChallengeArtifact.created,
+      author: officialChallengeArtifact.expand?.author_id?.name,
+      status: meta.status || 'validado',
+      version: officialChallengeArtifact.version,
+      groupId: officialChallengeArtifact.group_id,
+      ciclo: meta.ciclo,
+      validatedAt: meta.validated_at,
+      validatorName: meta.validator_name,
     }
   }
 
@@ -478,6 +505,7 @@ export async function saveMesaArtifact(data: {
     | 'sintese_encontro'
     | 'acordo_coletivo'
     | 'mapa_desafios'
+    | 'desafio_empresa'
     | 'outro'
   title: string
   content: string
@@ -485,6 +513,7 @@ export async function saveMesaArtifact(data: {
   changelog?: string
   authorId?: string
   programId?: string
+  metadata?: Record<string, unknown>
 }): Promise<EducationalArtifactRecord> {
   return createArtifactVersion({
     companyId: data.companyId,
@@ -495,5 +524,62 @@ export async function saveMesaArtifact(data: {
     changelog: data.changelog,
     authorId: data.authorId,
     programId: data.programId,
+    metadata: data.metadata,
+  })
+}
+
+/**
+ * Registra ou revisa o Desafio Oficial da Empresa.
+ * Preserva histórico append-only através de novas versões em educational_artifacts.
+ */
+export async function saveCompanyOfficialChallenge(params: {
+  companyId: string
+  text: string
+  ciclo?: string
+  status: OfficialChallengeStatus
+  educatorId?: string
+  educatorName?: string
+  groupId?: string
+  changelog?: string
+  linkedBalancoId?: string
+}): Promise<EducationalArtifactRecord> {
+  const isValidation = params.status === 'validado'
+  const nowIso = new Date().toISOString()
+
+  const metadata: Record<string, unknown> = {
+    ciclo: params.ciclo || 'Ciclo Vigente',
+    status: params.status,
+    registered_at: nowIso,
+    author_id: params.educatorId,
+    author_name: params.educatorName,
+  }
+
+  if (isValidation) {
+    metadata.validated_at = nowIso
+    metadata.validator_id = params.educatorId
+    metadata.validator_name = params.educatorName
+  }
+
+  if (params.linkedBalancoId) {
+    metadata.linked_balanco_id = params.linkedBalancoId
+  }
+
+  return createArtifactVersion({
+    companyId: params.companyId,
+    type: 'desafio_empresa',
+    title: `Desafio da Empresa (${params.ciclo || 'Institucional'})`,
+    content: params.text.trim(),
+    groupId: params.groupId,
+    authorId: params.educatorId,
+    changelog:
+      params.changelog ||
+      (params.groupId
+        ? isValidation
+          ? 'Validação de nova versão do Desafio Oficial'
+          : 'Revisão do Desafio da Empresa em construção'
+        : isValidation
+          ? 'Registro e validação inicial do Desafio Oficial'
+          : 'Registro inicial do Desafio da Empresa (em construção)'),
+    metadata,
   })
 }

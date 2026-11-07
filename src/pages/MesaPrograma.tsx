@@ -531,11 +531,19 @@ export function MesaPrograma() {
                         {p.attendanceCount} presença(s)
                       </span>
                       <Link
+                        to={`/participants/${p.participantId}`}
+                        className="text-[11px] text-muted-foreground hover:text-foreground hover:underline px-1"
+                        title="Editar cadastro do participante"
+                      >
+                        Editar cadastro
+                      </Link>
+                      <Link
                         to={`/mesa/pessoa/${p.participantId}`}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-border text-xs hover:bg-muted/60 transition-colors"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-border text-xs hover:bg-muted/60 transition-colors font-medium text-amber-900"
+                        title="Abrir Mesa do Líder"
                       >
                         <span>Mesa do Líder</span>
-                        <Compass className="w-3 h-3 text-primary" />
+                        <Compass className="w-3 h-3 text-amber-800" />
                       </Link>
                     </div>
                   </div>

@@ -145,7 +145,7 @@ export default function ParticipantsList() {
       <div className="grid gap-3">
         {participants.map((p) => (
           <div key={p.id} className="flex items-center gap-2">
-            <Link to={`/participants/${p.id}`} className="flex-1 min-w-0">
+            <Link to={`/mesa/pessoa/${p.id}`} className="flex-1 min-w-0">
               <Card className="p-4 hover:border-primary/50 transition-colors group flex items-center justify-between">
                 <div className="flex items-center gap-4">
                   <ParticipantAvatar
@@ -158,12 +158,16 @@ export default function ParticipantsList() {
                       <h3 className="font-semibold text-lg group-hover:text-primary transition-colors">
                         {p.name}
                       </h3>
-                      <Link
-                        to={`/mesa/pessoa/${p.id}`}
-                        onClick={(e) => e.stopPropagation()}
-                        className="text-xs font-serif text-primary hover:underline bg-primary/10 border border-primary/20 px-2 py-0.5 rounded-md inline-flex items-center gap-1"
-                      >
+                      <span className="text-xs font-serif text-amber-900 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-md inline-flex items-center gap-1">
                         Mesa do Líder
+                      </span>
+                      <Link
+                        to={`/participants/${p.id}`}
+                        onClick={(e) => e.stopPropagation()}
+                        className="text-xs text-muted-foreground hover:text-foreground hover:underline ml-1"
+                        title="Editar cadastro"
+                      >
+                        Editar cadastro
                       </Link>
                     </div>
                     <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1 flex-wrap">

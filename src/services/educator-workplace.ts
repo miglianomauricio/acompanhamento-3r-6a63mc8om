@@ -175,6 +175,7 @@ export type ArtifactType =
   | 'sintese_encontro'
   | 'acordo_coletivo'
   | 'mapa_desafios'
+  | 'desafio_empresa'
   | 'outro'
 
 export interface EducationalArtifactRecord {

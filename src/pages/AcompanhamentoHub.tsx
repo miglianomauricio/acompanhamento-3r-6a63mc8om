@@ -6,10 +6,19 @@ import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Building2, Users, Compass, Search, Briefcase } from 'lucide-react'
+import { Building2, Users, Compass, Search, Briefcase, Filter, X } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { getCompanies, type CompanyRecord } from '@/services/companies'
 import { getPrograms, type Program } from '@/services/programs'
 import { isMetanoiaProgram, displayProgramName } from '@/lib/program-utils'
+import { formatCohortName } from '@/lib/educational-naming'
 import { AcompanhamentoCompanyCard } from '@/components/acompanhamento/AcompanhamentoCompanyCard'
 import {
   AcompanhamentoPersonCard,
@@ -29,10 +38,17 @@ export default function AcompanhamentoHub() {
 
   const [search, setSearch] = useState('')
 
+  // Filtros combináveis da perspectiva Líderes (preservados na URL - Frente C)
+  const filterProgram = searchParams.get('programa') || 'todos'
+  const filterCohort = searchParams.get('turma') || 'todas'
+  const filterYear = searchParams.get('ano') || 'todos'
+  const filterStatus = searchParams.get('situacao') || 'todos' // 'todos' | 'ativos' | 'concluidos'
+
   // Dados reais
   const [companies, setCompanies] = useState<CompanyRecord[]>([])
   const [people, setPeople] = useState<AcompanhamentoPersonItem[]>([])
   const [programs, setPrograms] = useState<Program[]>([])
+  const [allCohorts, setAllCohorts] = useState<any[]>([])
   const [participantCountsByCompany, setParticipantCountsByCompany] = useState<Map<string, number>>(
     new Map(),
   )
@@ -49,7 +65,7 @@ export default function AcompanhamentoHub() {
       try {
         setLoading(true)
 
-        const [comps, progs, participants, users, ppRecords] = await Promise.all([
+        const [comps, progs, participants, users, ppRecords, cohortsList] = await Promise.all([
           getCompanies().catch(() => [] as CompanyRecord[]),
           getPrograms().catch(() => [] as Program[]),
           pb
@@ -67,7 +83,15 @@ export default function AcompanhamentoHub() {
             .catch(() => []),
           pb
             .collection('participant_programs')
-            .getFullList()
+            .getFullList({
+              expand: 'cohort_id',
+            })
+            .catch(() => []),
+          pb
+            .collection('cohorts')
+            .getFullList({
+              sort: 'name',
+            })
             .catch(() => []),
         ])
 
@@ -77,6 +101,7 @@ export default function AcompanhamentoHub() {
         const metanoiaProgs = progs.filter((p) => isMetanoiaProgram(p.name))
         setPrograms(metanoiaProgs)
         setCompanies(comps)
+        setAllCohorts(cohortsList)
 
         // Contagem de participantes por empresa
         const compCountMap = new Map<string, number>()

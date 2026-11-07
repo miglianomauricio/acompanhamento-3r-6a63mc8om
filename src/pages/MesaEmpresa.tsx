@@ -41,6 +41,7 @@ import { type EducationalArtifactRecord } from '@/services/educator-workplace'
 import { PrepareInteractionDialog } from '@/components/mesa/PrepareInteractionDialog'
 import { CreateArtifactDialog } from '@/components/mesa/CreateArtifactDialog'
 import { ArtifactHistoryDialog } from '@/components/mesa/ArtifactHistoryDialog'
+import { ManageCompanyChallengeDialog } from '@/components/mesa/ManageCompanyChallengeDialog'
 
 export default function MesaEmpresa() {
   const { id } = useParams<{ id: string }>()
@@ -56,6 +57,7 @@ export default function MesaEmpresa() {
   const [createArtifactDialogOpen, setCreateArtifactDialogOpen] = useState(false)
   const [historyArtifact, setHistoryArtifact] = useState<EducationalArtifactRecord | null>(null)
   const [editingArtifact, setEditingArtifact] = useState<EducationalArtifactRecord | null>(null)
+  const [isChallengeOpen, setIsChallengeOpen] = useState(false)
 
   // Filtro de timeline
   const [timelineFilter, setTimelineFilter] = useState<string>('todos')
@@ -221,37 +223,70 @@ export default function MesaEmpresa() {
           </div>
         </div>
 
-        {/* Bloco de Desafio Atual */}
+        {/* Bloco de Desafio Oficial da Empresa (Frente A) */}
         <div className="p-4 rounded-lg bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent border border-amber-200/60">
           <div className="flex items-start gap-3">
             <Compass className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
-            <div className="space-y-1 w-full">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-amber-900 uppercase tracking-wider">
-                  Desafio Atual da Empresa
-                </span>
-                {company.currentChallenge && (
-                  <Badge
-                    variant="outline"
-                    className="text-[10px] bg-white/80 text-amber-800 border-amber-300"
-                  >
-                    Origem:{' '}
-                    {company.currentChallenge.source === 'balanco'
-                      ? 'Balanço do Desafio'
-                      : 'Descoberta'}
-                    {company.currentChallenge.date &&
-                      ` (${formatDateBR(company.currentChallenge.date)})`}
-                  </Badge>
-                )}
+            <div className="space-y-1.5 w-full">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-semibold text-amber-900 uppercase tracking-wider">
+                    Desafio Oficial da Empresa
+                  </span>
+                  {company.currentChallenge ? (
+                    <Badge
+                      variant="outline"
+                      className="text-[10px] bg-emerald-50 text-emerald-800 border-emerald-300 font-normal"
+                    >
+                      Validado • {company.currentChallenge.ciclo || 'Ciclo Vigente'} (v
+                      {company.currentChallenge.version || 1})
+                    </Badge>
+                  ) : null}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {company.currentChallenge ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setIsChallengeOpen(true)}
+                      className="h-7 text-xs border-amber-300 bg-white/90 text-amber-900 hover:bg-amber-100"
+                    >
+                      Revisar desafio
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setIsChallengeOpen(true)}
+                      className="h-7 text-xs border-amber-300 bg-white/90 text-amber-900 hover:bg-amber-100"
+                    >
+                      Registrar desafio
+                    </Button>
+                  )}
+                </div>
               </div>
+
               {company.currentChallenge ? (
-                <p className="text-sm text-slate-800 font-medium leading-relaxed">
-                  "{company.currentChallenge.text}"
-                </p>
+                <div className="space-y-1">
+                  <p className="text-sm text-slate-800 font-medium leading-relaxed">
+                    "{company.currentChallenge.text}"
+                  </p>
+                  <div className="flex flex-wrap items-center gap-3 text-[11px] text-muted-foreground pt-0.5">
+                    {company.currentChallenge.validatedAt && (
+                      <span>Validado em {formatDateBR(company.currentChallenge.validatedAt)}</span>
+                    )}
+                    {company.currentChallenge.validatorName && (
+                      <span>por {company.currentChallenge.validatorName}</span>
+                    )}
+                  </div>
+                </div>
               ) : (
-                <p className="text-xs text-muted-foreground italic">
-                  Nenhum desafio registrado ainda nas descobertas ou balanços da empresa.
-                </p>
+                <div className="flex items-center justify-between pt-0.5">
+                  <p className="text-xs text-muted-foreground italic">
+                    Desafio da empresa ainda não registrado.
+                  </p>
+                </div>
               )}
             </div>
           </div>
@@ -321,9 +356,11 @@ export default function MesaEmpresa() {
                       </Avatar>
 
                       <div className="min-w-0 flex-1">
+                        {/* FRENTE B: Clique no nome abre Mesa do Líder */}
                         <Link
-                          to={`/participants/${person.participantId}`}
+                          to={`/mesa/pessoa/${person.participantId}`}
                           className="font-medium text-sm text-slate-900 hover:text-metanoia-primary line-clamp-1 flex items-center gap-1 group"
+                          title="Abrir Mesa do Líder"
                         >
                           <span>{person.name}</span>
                           <ChevronRight className="h-3.5 w-3.5 opacity-0 group-hover:opacity-100 transition-opacity" />
@@ -369,7 +406,14 @@ export default function MesaEmpresa() {
                       <span title="Descobertas">{person.discoveriesCount} descobertas</span>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-3">
+                      <Link
+                        to={`/participants/${person.participantId}`}
+                        className="text-[11px] text-slate-500 hover:text-slate-800 hover:underline"
+                        title="Editar cadastro"
+                      >
+                        Editar cadastro
+                      </Link>
                       <Link
                         to={`/mesa/pessoa/${person.participantId}`}
                         className="text-metanoia-primary hover:underline font-medium text-xs flex items-center gap-0.5"
@@ -790,6 +834,21 @@ export default function MesaEmpresa() {
         open={Boolean(historyArtifact)}
         onOpenChange={(open) => !open && setHistoryArtifact(null)}
         artifact={historyArtifact}
+      />
+
+      {/* Modal: Registrar / Validar Desafio Oficial da Empresa (Frente A) */}
+      <ManageCompanyChallengeDialog
+        open={isChallengeOpen}
+        onOpenChange={setIsChallengeOpen}
+        companyId={company.id}
+        companyName={company.name}
+        currentEducatorId={user?.id}
+        currentEducatorName={user?.name || user?.email}
+        existingArtifact={
+          artifacts.find((a) => a.type === 'desafio_empresa' && a.is_current) || null
+        }
+        balancos={balancos}
+        onSuccess={loadData}
       />
     </div>
   )
