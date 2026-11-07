@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { VoiceInputButton } from '@/components/VoiceInputButton'
 import { Loader2 } from 'lucide-react'
 import { saveMesaArtifact } from '@/services/mesa-empresa'
 import { useToast } from '@/hooks/use-toast'
@@ -149,7 +150,18 @@ export function CreateArtifactDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="art-content">Conteúdo / Texto da Construção</Label>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="art-content">Conteúdo / Texto da Construção</Label>
+              <VoiceInputButton
+                currentValue={content}
+                onValueChange={setContent}
+                onTranscript={(transcript) => {
+                  const base = content.trim()
+                  setContent(base ? `${base} ${transcript}` : transcript)
+                }}
+                title="Ditar conteúdo da construção (pt-BR)"
+              />
+            </div>
             <Textarea
               id="art-content"
               rows={6}

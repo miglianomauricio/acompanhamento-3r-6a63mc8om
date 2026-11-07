@@ -30,6 +30,7 @@ import {
   Clock,
   UserCheck,
   FileText,
+  ChevronRight,
 } from 'lucide-react'
 import type { SessionRecord } from '@/services/educator-workplace'
 
@@ -534,16 +535,26 @@ export function MesaPrograma() {
                 {participants.map((p) => (
                   <div
                     key={p.participantId}
-                    className="p-3.5 flex items-center justify-between gap-3 hover:bg-muted/30 transition-colors text-xs"
+                    onClick={() => navigate(`/mesa/pessoa/${p.participantId}`)}
+                    className="p-3.5 flex items-center justify-between gap-3 hover:bg-muted/30 transition-colors text-xs cursor-pointer group"
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
+                        navigate(`/mesa/pessoa/${p.participantId}`)
+                      }
+                    }}
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <Link
-                          to={`/mesa/pessoa/${p.participantId}`}
-                          className="font-semibold text-foreground hover:text-primary transition-colors text-sm hover:underline"
+                        <div
+                          className="font-semibold text-foreground group-hover:text-primary transition-colors text-sm flex items-center gap-1"
+                          title="Abrir Mesa do Líder"
                         >
-                          {p.name}
-                        </Link>
+                          <span>{p.name}</span>
+                          <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-primary group-hover:translate-x-0.5 transition-all" />
+                        </div>
                         {p.status && (
                           <Badge variant="outline" className="text-[10px] capitalize">
                             {p.status}
@@ -565,6 +576,7 @@ export function MesaPrograma() {
                               <Link
                                 to={`/mesa/empresa/${p.companyId}`}
                                 className="hover:underline text-primary"
+                                onClick={(e) => e.stopPropagation()}
                               >
                                 {p.companyName}
                               </Link>
@@ -582,18 +594,11 @@ export function MesaPrograma() {
                       </span>
                       <Link
                         to={`/participants/${p.participantId}`}
+                        onClick={(e) => e.stopPropagation()}
                         className="text-[11px] text-muted-foreground hover:text-foreground hover:underline px-1"
                         title="Editar cadastro do participante"
                       >
                         Editar cadastro
-                      </Link>
-                      <Link
-                        to={`/mesa/pessoa/${p.participantId}`}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-border text-xs hover:bg-muted/60 transition-colors font-medium text-amber-900"
-                        title="Abrir Mesa do Líder"
-                      >
-                        <span>Mesa do Líder</span>
-                        <Compass className="w-3 h-3 text-amber-800" />
                       </Link>
                     </div>
                   </div>

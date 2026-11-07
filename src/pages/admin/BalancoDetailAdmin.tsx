@@ -10,11 +10,12 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
+import { VoiceInputButton } from '@/components/VoiceInputButton'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Separator } from '@/components/ui/separator'
+import { Badge } from '@/components/ui/badge'
 import { toast } from '@/hooks/use-toast'
 import {
   ArrowLeft,
@@ -573,14 +574,25 @@ export default function BalancoDetailAdmin() {
                   <span className="flex items-center gap-2">
                     <Lock className="h-4 w-4" /> Anotações privadas
                   </span>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => call('save-notes', { notes })}
-                    disabled={working === 'save-notes'}
-                  >
-                    Salvar anotações
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <VoiceInputButton
+                      currentValue={notes}
+                      onValueChange={setNotes}
+                      onTranscript={(transcript) => {
+                        const base = notes.trim()
+                        setNotes(base ? `${base} ${transcript}` : transcript)
+                      }}
+                      title="Ditar anotações privadas (pt-BR)"
+                    />
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => call('save-notes', { notes })}
+                      disabled={working === 'save-notes'}
+                    >
+                      Salvar anotações
+                    </Button>
+                  </div>
                 </CardTitle>
                 <CardDescription>Somente para você. Nunca aparecem na devolutiva.</CardDescription>
               </CardHeader>
@@ -758,6 +770,16 @@ export default function BalancoDetailAdmin() {
                 >
                   + gráfico da consolidação
                 </Button>
+                <VoiceInputButton
+                  currentValue={devolutivaText}
+                  onValueChange={setDevolutivaText}
+                  onTranscript={(transcript) => {
+                    const base = devolutivaText.trim()
+                    setDevolutivaText(base ? `${base} ${transcript}` : transcript)
+                  }}
+                  showLabel
+                  title="Ditar texto da devolutiva (pt-BR)"
+                />
               </div>
               <Textarea
                 rows={4}

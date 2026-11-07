@@ -9,6 +9,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { VoiceInputButton } from '@/components/VoiceInputButton'
 import {
   Select,
   SelectContent,
@@ -172,7 +173,18 @@ export function TransformDiscoveryDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="disc-text">Trecho / Síntese da Descoberta *</Label>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="disc-text">Trecho / Síntese da Descoberta *</Label>
+              <VoiceInputButton
+                currentValue={snippet}
+                onValueChange={setSnippet}
+                onTranscript={(text) => {
+                  const base = snippet.trim()
+                  setSnippet(base ? `${base} ${text}` : text)
+                }}
+                title="Ditar síntese da descoberta (pt-BR)"
+              />
+            </div>
             <Textarea
               id="disc-text"
               rows={4}

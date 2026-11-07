@@ -30,6 +30,7 @@ import {
   Check,
   Gauge,
 } from 'lucide-react'
+import { VoiceInputButton } from '@/components/VoiceInputButton'
 import { useAuth } from '@/hooks/use-auth'
 import { useEducatorPrograms } from '@/hooks/use-educator-programs'
 import { useToast } from '@/hooks/use-toast'
@@ -739,9 +740,21 @@ export default function ConversationForm() {
               </p>
             </div>
             <div className="space-y-2">
-              <Label className="font-semibold text-stone-900">
-                Anotações e tópicos da conversa
-              </Label>
+              <div className="flex items-center justify-between">
+                <Label className="font-semibold text-stone-900">
+                  Anotações e tópicos da conversa
+                </Label>
+                <VoiceInputButton
+                  currentValue={formData.confidential_notes}
+                  onValueChange={(val) => handleChange('confidential_notes', val)}
+                  onTranscript={(text) => {
+                    const base = formData.confidential_notes.trim()
+                    handleChange('confidential_notes', base ? `${base} ${text}` : text)
+                  }}
+                  showLabel
+                  title="Ditar anotações da conversa (pt-BR)"
+                />
+              </div>
               <Textarea
                 placeholder="Insira aqui as anotações confidenciais, pauta combinada, contexto ou preparativos para a conversa futura..."
                 rows={6}
@@ -769,21 +782,32 @@ export default function ConversationForm() {
             </CardHeader>
             <CardContent className="space-y-5 pt-4">
               <div className="space-y-1.5">
-                <div>
-                  <span className="font-bold text-sm tracking-wide text-stone-900 uppercase block">
-                    REVELAÇÃO
-                  </span>
-                  <div className="flex items-center gap-1.5 mt-0.5">
-                    <p className="font-medium text-stone-800 text-sm">
-                      O que ele passou a enxergar?
-                    </p>
-                    <DeepeningQuestionsPopover fieldKey="revelacao" />
+                <div className="flex items-start justify-between">
+                  <div>
+                    <span className="font-bold text-sm tracking-wide text-stone-900 uppercase block">
+                      REVELAÇÃO
+                    </span>
+                    <div className="flex items-center gap-1.5 mt-0.5">
+                      <p className="font-medium text-stone-800 text-sm">
+                        O que ele passou a enxergar?
+                      </p>
+                      <DeepeningQuestionsPopover fieldKey="revelacao" />
+                    </div>
                   </div>
-                  <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
-                    O que percebeu sobre si, sua liderança, equipe ou negócio que antes não via — ou
-                    via de outra maneira?
-                  </p>
+                  <VoiceInputButton
+                    currentValue={formData.consciencia}
+                    onValueChange={(val) => handleChange('consciencia', val)}
+                    onTranscript={(text) => {
+                      const base = formData.consciencia.trim()
+                      handleChange('consciencia', base ? `${base} ${text}` : text)
+                    }}
+                    title="Ditar Revelação (pt-BR)"
+                  />
                 </div>
+                <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
+                  O que percebeu sobre si, sua liderança, equipe ou negócio que antes não via — ou
+                  via de outra maneira?
+                </p>
                 <Textarea
                   rows={3}
                   value={formData.consciencia}
@@ -792,21 +816,32 @@ export default function ConversationForm() {
               </div>
 
               <div className="space-y-1.5">
-                <div>
-                  <span className="font-bold text-sm tracking-wide text-stone-900 uppercase block">
-                    SIGNIFICADO
-                  </span>
-                  <div className="flex items-center gap-1.5 mt-0.5">
-                    <p className="font-medium text-stone-800 text-sm">
-                      E o que isso muda para ele?
-                    </p>
-                    <DeepeningQuestionsPopover fieldKey="significado" />
+                <div className="flex items-start justify-between">
+                  <div>
+                    <span className="font-bold text-sm tracking-wide text-stone-900 uppercase block">
+                      SIGNIFICADO
+                    </span>
+                    <div className="flex items-center gap-1.5 mt-0.5">
+                      <p className="font-medium text-stone-800 text-sm">
+                        E o que isso muda para ele?
+                      </p>
+                      <DeepeningQuestionsPopover fieldKey="significado" />
+                    </div>
                   </div>
-                  <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
-                    Por que essa percepção importa? O que passou a fazer sentido ou ganhou um novo
-                    significado?
-                  </p>
+                  <VoiceInputButton
+                    currentValue={formData.escolha}
+                    onValueChange={(val) => handleChange('escolha', val)}
+                    onTranscript={(text) => {
+                      const base = formData.escolha.trim()
+                      handleChange('escolha', base ? `${base} ${text}` : text)
+                    }}
+                    title="Ditar Significado (pt-BR)"
+                  />
                 </div>
+                <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
+                  Por que essa percepção importa? O que passou a fazer sentido ou ganhou um novo
+                  significado?
+                </p>
                 <Textarea
                   rows={3}
                   value={formData.escolha}
@@ -815,21 +850,32 @@ export default function ConversationForm() {
               </div>
 
               <div className="space-y-1.5">
-                <div>
-                  <span className="font-bold text-sm tracking-wide text-stone-900 uppercase block">
-                    EXPERIMENTAÇÃO
-                  </span>
-                  <div className="flex items-center gap-1.5 mt-0.5">
-                    <p className="font-medium text-stone-800 text-sm">
-                      O que ele vai colocar à prova?
-                    </p>
-                    <DeepeningQuestionsPopover fieldKey="experimentacao" />
+                <div className="flex items-start justify-between">
+                  <div>
+                    <span className="font-bold text-sm tracking-wide text-stone-900 uppercase block">
+                      EXPERIMENTAÇÃO
+                    </span>
+                    <div className="flex items-center gap-1.5 mt-0.5">
+                      <p className="font-medium text-stone-800 text-sm">
+                        O que ele vai colocar à prova?
+                      </p>
+                      <DeepeningQuestionsPopover fieldKey="experimentacao" />
+                    </div>
                   </div>
-                  <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
-                    Que nova ação, conversa, comportamento ou maneira de fazer pode experimentar a
-                    partir do que percebeu?
-                  </p>
+                  <VoiceInputButton
+                    currentValue={formData.realizacao}
+                    onValueChange={(val) => handleChange('realizacao', val)}
+                    onTranscript={(text) => {
+                      const base = formData.realizacao.trim()
+                      handleChange('realizacao', base ? `${base} ${text}` : text)
+                    }}
+                    title="Ditar Experimentação (pt-BR)"
+                  />
                 </div>
+                <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
+                  Que nova ação, conversa, comportamento ou maneira de fazer pode experimentar a
+                  partir do que percebeu?
+                </p>
                 <Textarea
                   rows={3}
                   value={formData.realizacao}
@@ -838,21 +884,32 @@ export default function ConversationForm() {
               </div>
 
               <div className="space-y-1.5">
-                <div>
-                  <span className="font-bold text-sm tracking-wide text-stone-900 uppercase block">
-                    INCORPORAÇÃO
-                  </span>
-                  <div className="flex items-center gap-1.5 mt-0.5">
-                    <p className="font-medium text-stone-800 text-sm">
-                      O que começa a virar prática?
-                    </p>
-                    <DeepeningQuestionsPopover fieldKey="incorporacao" />
+                <div className="flex items-start justify-between">
+                  <div>
+                    <span className="font-bold text-sm tracking-wide text-stone-900 uppercase block">
+                      INCORPORAÇÃO
+                    </span>
+                    <div className="flex items-center gap-1.5 mt-0.5">
+                      <p className="font-medium text-stone-800 text-sm">
+                        O que começa a virar prática?
+                      </p>
+                      <DeepeningQuestionsPopover fieldKey="incorporacao" />
+                    </div>
                   </div>
-                  <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
-                    O que ele já experimentou, voltou a fazer e começa a incorporar à sua maneira de
-                    agir?
-                  </p>
+                  <VoiceInputButton
+                    currentValue={formData.impacto}
+                    onValueChange={(val) => handleChange('impacto', val)}
+                    onTranscript={(text) => {
+                      const base = formData.impacto.trim()
+                      handleChange('impacto', base ? `${base} ${text}` : text)
+                    }}
+                    title="Ditar Incorporação (pt-BR)"
+                  />
                 </div>
+                <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
+                  O que ele já experimentou, voltou a fazer e começa a incorporar à sua maneira de
+                  agir?
+                </p>
                 <Textarea
                   rows={3}
                   value={formData.impacto}
@@ -877,21 +934,32 @@ export default function ConversationForm() {
             </CardHeader>
             <CardContent className="space-y-5 pt-4">
               <div className="space-y-1.5">
-                <div>
-                  <span className="font-bold text-sm tracking-wide text-stone-900 uppercase block">
-                    REALIZAÇÕES
-                  </span>
-                  <div className="flex items-center gap-1.5 mt-0.5">
-                    <p className="font-medium text-stone-800 text-sm">
-                      O que efetivamente aconteceu?
-                    </p>
-                    <DeepeningQuestionsPopover fieldKey="realizacoes" />
+                <div className="flex items-start justify-between">
+                  <div>
+                    <span className="font-bold text-sm tracking-wide text-stone-900 uppercase block">
+                      REALIZAÇÕES
+                    </span>
+                    <div className="flex items-center gap-1.5 mt-0.5">
+                      <p className="font-medium text-stone-800 text-sm">
+                        O que efetivamente aconteceu?
+                      </p>
+                      <DeepeningQuestionsPopover fieldKey="realizacoes" />
+                    </div>
                   </div>
-                  <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
-                    O que saiu da intenção e virou ação, entrega, decisão, mudança ou conquista
-                    concreta?
-                  </p>
+                  <VoiceInputButton
+                    currentValue={formData.realizacoes}
+                    onValueChange={(val) => handleChange('realizacoes', val)}
+                    onTranscript={(text) => {
+                      const base = formData.realizacoes.trim()
+                      handleChange('realizacoes', base ? `${base} ${text}` : text)
+                    }}
+                    title="Ditar Realizações (pt-BR)"
+                  />
                 </div>
+                <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
+                  O que saiu da intenção e virou ação, entrega, decisão, mudança ou conquista
+                  concreta?
+                </p>
                 <Textarea
                   rows={3}
                   value={formData.realizacoes}
@@ -900,21 +968,32 @@ export default function ConversationForm() {
               </div>
 
               <div className="space-y-1.5">
-                <div>
-                  <span className="font-bold text-sm tracking-wide text-stone-900 uppercase block">
-                    RESULTADOS
-                  </span>
-                  <div className="flex items-center gap-1.5 mt-0.5">
-                    <p className="font-medium text-stone-800 text-sm">
-                      E o que mudou por causa disso?
-                    </p>
-                    <DeepeningQuestionsPopover fieldKey="resultados" />
+                <div className="flex items-start justify-between">
+                  <div>
+                    <span className="font-bold text-sm tracking-wide text-stone-900 uppercase block">
+                      RESULTADOS
+                    </span>
+                    <div className="flex items-center gap-1.5 mt-0.5">
+                      <p className="font-medium text-stone-800 text-sm">
+                        E o que mudou por causa disso?
+                      </p>
+                      <DeepeningQuestionsPopover fieldKey="resultados" />
+                    </div>
                   </div>
-                  <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
-                    Que efeitos conseguimos observar ou medir? Que números, indicadores,
-                    comportamentos ou fatos demonstram resultado?
-                  </p>
+                  <VoiceInputButton
+                    currentValue={formData.resultados}
+                    onValueChange={(val) => handleChange('resultados', val)}
+                    onTranscript={(text) => {
+                      const base = formData.resultados.trim()
+                      handleChange('resultados', base ? `${base} ${text}` : text)
+                    }}
+                    title="Ditar Resultados (pt-BR)"
+                  />
                 </div>
+                <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
+                  Que efeitos conseguimos observar ou medir? Que números, indicadores,
+                  comportamentos ou fatos demonstram resultado?
+                </p>
                 <Textarea
                   rows={3}
                   value={formData.resultados}
@@ -923,22 +1002,32 @@ export default function ConversationForm() {
               </div>
 
               <div className="space-y-1.5">
-                <div>
-                  <span className="font-bold text-sm tracking-wide text-stone-900 uppercase block">
-                    REGIÃO DE LUCRO
-                  </span>
-                  <div className="flex items-center gap-1.5 mt-0.5">
-                    <p className="font-medium text-stone-800 text-sm">
-                      Onde mais podemos gerar valor?
-                    </p>
-                    <DeepeningQuestionsPopover fieldKey="regiao_de_lucro" />
+                <div className="flex items-start justify-between">
+                  <div>
+                    <span className="font-bold text-sm tracking-wide text-stone-900 uppercase block">
+                      REGIÃO DE LUCRO
+                    </span>
+                    <div className="flex items-center gap-1.5 mt-0.5">
+                      <p className="font-medium text-stone-800 text-sm">
+                        Onde mais podemos gerar valor?
+                      </p>
+                      <DeepeningQuestionsPopover fieldKey="regiao_de_lucro" />
+                    </div>
                   </div>
-                  <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
-                    Quem, que equipe, necessidade ou próximo desafio apareceu e poderia ser
-                    desenvolvido pela Metanoia? Há continuidade, outro programa ou indicação
-                    possível?
-                  </p>
+                  <VoiceInputButton
+                    currentValue={formData.regiao_de_lucro}
+                    onValueChange={(val) => handleChange('regiao_de_lucro', val)}
+                    onTranscript={(text) => {
+                      const base = formData.regiao_de_lucro.trim()
+                      handleChange('regiao_de_lucro', base ? `${base} ${text}` : text)
+                    }}
+                    title="Ditar Região de Lucro (pt-BR)"
+                  />
                 </div>
+                <p className="text-xs text-muted-foreground leading-relaxed mt-0.5">
+                  Quem, que equipe, necessidade ou próximo desafio apareceu e poderia ser
+                  desenvolvido pela Metanoia? Há continuidade, outro programa ou indicação possível?
+                </p>
                 <Textarea
                   rows={3}
                   value={formData.regiao_de_lucro}
@@ -1184,7 +1273,18 @@ export default function ConversationForm() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             <Card>
               <CardHeader className="pb-3">
-                <CardTitle className="text-lg">Síntese Geral</CardTitle>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-lg">Síntese Geral</CardTitle>
+                  <VoiceInputButton
+                    currentValue={formData.synthesis}
+                    onValueChange={(val) => handleChange('synthesis', val)}
+                    onTranscript={(text) => {
+                      const base = formData.synthesis.trim()
+                      handleChange('synthesis', base ? `${base} ${text}` : text)
+                    }}
+                    title="Ditar Síntese Geral (pt-BR)"
+                  />
+                </div>
                 <CardDescription>Resumo executivo da conversa em 2 a 3 frases.</CardDescription>
               </CardHeader>
               <CardContent>
@@ -1199,7 +1299,18 @@ export default function ConversationForm() {
 
             <Card>
               <CardHeader className="pb-3">
-                <CardTitle className="text-lg">Continuidade & Próximos Passos</CardTitle>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-lg">Continuidade & Próximos Passos</CardTitle>
+                  <VoiceInputButton
+                    currentValue={formData.continuidade}
+                    onValueChange={(val) => handleChange('continuidade', val)}
+                    onTranscript={(text) => {
+                      const base = formData.continuidade.trim()
+                      handleChange('continuidade', base ? `${base} ${text}` : text)
+                    }}
+                    title="Ditar Continuidade (pt-BR)"
+                  />
+                </div>
                 <CardDescription>
                   Compromissos e ações combinadas para o próximo encontro.
                 </CardDescription>
@@ -1218,9 +1329,20 @@ export default function ConversationForm() {
           {/* Main Section 6: Anotações Confidenciais */}
           <Card className="border-red-200 bg-red-50/20">
             <CardHeader className="pb-3">
-              <CardTitle className="text-lg text-red-900 flex items-center gap-2">
-                Anotações Confidenciais do Educador
-              </CardTitle>
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-lg text-red-900 flex items-center gap-2">
+                  Anotações Confidenciais do Educador
+                </CardTitle>
+                <VoiceInputButton
+                  currentValue={formData.confidential_notes}
+                  onValueChange={(val) => handleChange('confidential_notes', val)}
+                  onTranscript={(text) => {
+                    const base = formData.confidential_notes.trim()
+                    handleChange('confidential_notes', base ? `${base} ${text}` : text)
+                  }}
+                  title="Ditar anotações confidenciais (pt-BR)"
+                />
+              </div>
               <CardDescription className="text-red-900/70">
                 Visível apenas para você. Não entra nos relatórios executivos compartilhados com a
                 organização.

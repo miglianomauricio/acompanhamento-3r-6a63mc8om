@@ -342,7 +342,16 @@ export default function MesaEmpresa() {
               {people.map((person) => (
                 <div
                   key={person.participantId}
-                  className="bg-white rounded-xl border border-slate-200/80 hover:border-metanoia-primary/40 transition-all p-4 shadow-2xs space-y-3 flex flex-col justify-between"
+                  onClick={() => navigate(`/mesa/pessoa/${person.participantId}`)}
+                  className="bg-white rounded-xl border border-slate-200/80 hover:border-metanoia-primary/60 hover:shadow-md transition-all p-4 shadow-2xs space-y-3 flex flex-col justify-between cursor-pointer group"
+                  role="button"
+                  tabIndex={0}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault()
+                      navigate(`/mesa/pessoa/${person.participantId}`)
+                    }
+                  }}
                 >
                   <div className="space-y-3">
                     <div className="flex items-start gap-3">
@@ -356,15 +365,14 @@ export default function MesaEmpresa() {
                       </Avatar>
 
                       <div className="min-w-0 flex-1">
-                        {/* FRENTE B: Clique no nome abre Mesa do Líder */}
-                        <Link
-                          to={`/mesa/pessoa/${person.participantId}`}
-                          className="font-medium text-sm text-slate-900 hover:text-metanoia-primary line-clamp-1 flex items-center gap-1 group"
+                        {/* Clique no nome ou área principal abre Mesa do Líder com seta '>' */}
+                        <div
+                          className="font-medium text-sm text-slate-900 group-hover:text-metanoia-primary line-clamp-1 flex items-center gap-1"
                           title="Abrir Mesa do Líder"
                         >
-                          <span>{person.name}</span>
-                          <ChevronRight className="h-3.5 w-3.5 opacity-0 group-hover:opacity-100 transition-opacity" />
-                        </Link>
+                          <span className="truncate">{person.name}</span>
+                          <ChevronRight className="h-4 w-4 text-slate-400 group-hover:text-metanoia-primary group-hover:translate-x-0.5 transition-all shrink-0 ml-auto" />
+                        </div>
                         {person.role && (
                           <p className="text-xs text-muted-foreground line-clamp-1">
                             {person.role}
@@ -377,7 +385,7 @@ export default function MesaEmpresa() {
                     </div>
 
                     {/* Programas da Pessoa */}
-                    <div className="space-y-1">
+                    <div className="space-y-1" onClick={(e) => e.stopPropagation()}>
                       <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
                         Programas
                       </span>
@@ -389,6 +397,7 @@ export default function MesaEmpresa() {
                               to={`/mesa/programa/${pr.id}`}
                               className="text-[11px] py-0.5 px-2 font-normal rounded-md bg-slate-100 hover:bg-primary/10 hover:text-primary transition-colors border border-slate-200"
                               title={`Abrir Mesa do Programa ${pr.name}`}
+                              onClick={(e) => e.stopPropagation()}
                             >
                               {pr.name}
                             </Link>
@@ -409,18 +418,11 @@ export default function MesaEmpresa() {
                     <div className="flex items-center gap-3">
                       <Link
                         to={`/participants/${person.participantId}`}
+                        onClick={(e) => e.stopPropagation()}
                         className="text-[11px] text-slate-500 hover:text-slate-800 hover:underline"
                         title="Editar cadastro"
                       >
                         Editar cadastro
-                      </Link>
-                      <Link
-                        to={`/mesa/pessoa/${person.participantId}`}
-                        className="text-metanoia-primary hover:underline font-medium text-xs flex items-center gap-0.5"
-                        title="Abrir Mesa do Líder"
-                      >
-                        Mesa do Líder
-                        <ChevronRight className="h-3 w-3" />
                       </Link>
                     </div>
                   </div>

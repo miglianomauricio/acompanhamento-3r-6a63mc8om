@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Loader2, BookOpen } from 'lucide-react'
+import { VoiceInputButton } from '@/components/VoiceInputButton'
 import { saveMesaSessionInteractionPlan } from '@/services/mesa-programa'
 import { useToast } from '@/hooks/use-toast'
 import { useNavigate } from 'react-router-dom'
@@ -172,7 +173,18 @@ export function PrepareSessionInteractionDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="session-plan-intention">Intenção Educativa *</Label>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="session-plan-intention">Intenção Educativa *</Label>
+              <VoiceInputButton
+                currentValue={educationalIntention}
+                onValueChange={setEducationalIntention}
+                onTranscript={(transcript) => {
+                  const base = educationalIntention.trim()
+                  setEducationalIntention(base ? `${base} ${transcript}` : transcript)
+                }}
+                title="Ditar intenção educativa (pt-BR)"
+              />
+            </div>
             <Textarea
               id="session-plan-intention"
               rows={3}
@@ -184,9 +196,20 @@ export function PrepareSessionInteractionDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="session-plan-questions">
-              Perguntas, Dinâmicas e Vivências Planejadas
-            </Label>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="session-plan-questions">
+                Perguntas, Dinâmicas e Vivências Planejadas
+              </Label>
+              <VoiceInputButton
+                currentValue={plannedQuestionsExperiences}
+                onValueChange={setPlannedQuestionsExperiences}
+                onTranscript={(transcript) => {
+                  const base = plannedQuestionsExperiences.trim()
+                  setPlannedQuestionsExperiences(base ? `${base} ${transcript}` : transcript)
+                }}
+                title="Ditar perguntas e vivências planejadas (pt-BR)"
+              />
+            </div>
             <Textarea
               id="session-plan-questions"
               rows={3}
@@ -197,7 +220,18 @@ export function PrepareSessionInteractionDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="session-plan-notes">Observações do Educador</Label>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="session-plan-notes">Observações do Educador</Label>
+              <VoiceInputButton
+                currentValue={freeNotes}
+                onValueChange={setFreeNotes}
+                onTranscript={(transcript) => {
+                  const base = freeNotes.trim()
+                  setFreeNotes(base ? `${base} ${transcript}` : transcript)
+                }}
+                title="Ditar observações do educador (pt-BR)"
+              />
+            </div>
             <Textarea
               id="session-plan-notes"
               rows={2}

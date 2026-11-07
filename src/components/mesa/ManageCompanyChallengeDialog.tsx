@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { VoiceInputButton } from '@/components/VoiceInputButton'
 import {
   Select,
   SelectContent,
@@ -155,9 +156,20 @@ export function ManageCompanyChallengeDialog({
 
         <form onSubmit={handleSubmit} className="space-y-4 pt-2">
           <div className="space-y-1.5">
-            <Label htmlFor="challenge-text" className="text-xs font-medium">
-              Texto do Desafio da Empresa *
-            </Label>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="challenge-text" className="text-xs font-medium">
+                Texto do Desafio da Empresa *
+              </Label>
+              <VoiceInputButton
+                currentValue={text}
+                onValueChange={setText}
+                onTranscript={(transcript) => {
+                  const base = text.trim()
+                  setText(base ? `${base} ${transcript}` : transcript)
+                }}
+                title="Ditar desafio da empresa (pt-BR)"
+              />
+            </div>
             <Textarea
               id="challenge-text"
               rows={4}

@@ -2,6 +2,7 @@ import React, { useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { Bold, Italic, Heading2, Heading3, List, ListOrdered, Quote, Sparkles } from 'lucide-react'
+import { VoiceInputButton } from '@/components/VoiceInputButton'
 
 interface CadernoTextareaProps {
   id?: string
@@ -179,6 +180,23 @@ export function CadernoTextarea({
           >
             <Quote className="h-3.5 w-3.5" />
           </Button>
+
+          <span className="mx-1 h-3.5 w-px bg-slate-200" />
+
+          {/* Microfone como alternativa à digitação */}
+          <VoiceInputButton
+            targetRef={textareaRef}
+            currentValue={value}
+            onValueChange={onChange}
+            onTranscript={(text) => {
+              const base = value.trim()
+              onChange(base ? `${base} ${text}` : text)
+            }}
+            size="sm"
+            className="h-7 px-2 text-slate-600 hover:text-slate-900"
+            title="Ditar por voz neste momento (pt-BR)"
+            showLabel
+          />
         </div>
 
         {onTransformAction && transformActionLabel && (

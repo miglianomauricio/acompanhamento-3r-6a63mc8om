@@ -19,6 +19,7 @@ import {
   CommandItem,
 } from '@/components/ui/command'
 import { Check, ChevronsUpDown, Loader2 } from 'lucide-react'
+import { VoiceInputButton } from '@/components/VoiceInputButton'
 import { cn } from '@/lib/utils'
 import { createCommitment } from '@/services/commitments'
 import { useToast } from '@/hooks/use-toast'
@@ -143,7 +144,20 @@ export function CommitmentFormDialog({
             />
           </div>
           <div className="space-y-2">
-            <Label>Descrição</Label>
+            <div className="flex items-center justify-between">
+              <Label>Descrição</Label>
+              <VoiceInputButton
+                currentValue={description}
+                onValueChange={setDescription}
+                onTranscript={(text) => {
+                  const base = description.trim()
+                  setDescription(base ? `${base} ${text}` : text)
+                }}
+                size="sm"
+                className="h-6 px-1.5 text-xs"
+                title="Ditar descrição do compromisso (pt-BR)"
+              />
+            </div>
             <Input
               placeholder="Ex: Sessão de Acompanhamento 3R"
               value={description}

@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Loader2, BookOpen } from 'lucide-react'
+import { VoiceInputButton } from '@/components/VoiceInputButton'
 import { saveMesaLeaderInteractionPlan } from '@/services/mesa-lider'
 import { useToast } from '@/hooks/use-toast'
 import { useNavigate } from 'react-router-dom'
@@ -178,7 +179,18 @@ export function PrepareLeaderInteractionDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="plan-leader-intention">Intenção Educativa *</Label>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="plan-leader-intention">Intenção Educativa *</Label>
+              <VoiceInputButton
+                currentValue={educationalIntention}
+                onValueChange={setEducationalIntention}
+                onTranscript={(transcript) => {
+                  const base = educationalIntention.trim()
+                  setEducationalIntention(base ? `${base} ${transcript}` : transcript)
+                }}
+                title="Ditar intenção educativa (pt-BR)"
+              />
+            </div>
             <Textarea
               id="plan-leader-intention"
               rows={3}
@@ -190,7 +202,18 @@ export function PrepareLeaderInteractionDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="plan-leader-notes">Observações e Perguntas Planejadas</Label>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="plan-leader-notes">Observações e Perguntas Planejadas</Label>
+              <VoiceInputButton
+                currentValue={freeNotes}
+                onValueChange={setFreeNotes}
+                onTranscript={(transcript) => {
+                  const base = freeNotes.trim()
+                  setFreeNotes(base ? `${base} ${transcript}` : transcript)
+                }}
+                title="Ditar observações e perguntas (pt-BR)"
+              />
+            </div>
             <Textarea
               id="plan-leader-notes"
               rows={3}

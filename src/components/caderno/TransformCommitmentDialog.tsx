@@ -7,9 +7,10 @@ import {
   DialogFooter,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { VoiceInputButton } from '@/components/VoiceInputButton'
 import {
   Select,
   SelectContent,
@@ -159,7 +160,18 @@ export function TransformCommitmentDialog({
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="comm-desc">Descrição do Compromisso *</Label>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="comm-desc">Descrição do Compromisso *</Label>
+              <VoiceInputButton
+                currentValue={description}
+                onValueChange={setDescription}
+                onTranscript={(text) => {
+                  const base = description.trim()
+                  setDescription(base ? `${base} ${text}` : text)
+                }}
+                title="Ditar compromisso (pt-BR)"
+              />
+            </div>
             <Textarea
               id="comm-desc"
               rows={3}

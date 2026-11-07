@@ -83,16 +83,15 @@ export function AcompanhamentoPersonCard({ person }: PersonCardProps) {
           {person.participantId && (
             <Link
               to={`/participants/${person.participantId}`}
-              onClick={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation()
+              }}
               className="text-[11px] text-stone-500 hover:text-stone-800 hover:underline px-1 py-0.5 rounded"
               title="Editar cadastro existente"
             >
               Editar cadastro
             </Link>
           )}
-          <span className="font-semibold text-amber-900 group-hover:underline flex items-center gap-1">
-            Mesa do Líder <ArrowRight className="w-3 h-3" />
-          </span>
         </div>
       </div>
     </Link>

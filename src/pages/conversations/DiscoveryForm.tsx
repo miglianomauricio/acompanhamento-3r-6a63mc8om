@@ -27,6 +27,7 @@ import {
   FileText,
   X,
 } from 'lucide-react'
+import { VoiceInputButton } from '@/components/VoiceInputButton'
 import { useAuth } from '@/hooks/use-auth'
 import { useEducatorPrograms } from '@/hooks/use-educator-programs'
 import { useToast } from '@/hooks/use-toast'
@@ -493,9 +494,21 @@ export default function DiscoveryForm() {
         {/* Bloco 1: Experiências (antigo Histórico pessoal) */}
         <Card className="border-stone-200">
           <CardHeader className="pb-3 border-b border-stone-100">
-            <CardTitle className="text-base sm:text-lg flex items-center gap-2 text-stone-900 font-semibold">
-              <User className="w-4 h-4 text-primary" /> Experiências
-            </CardTitle>
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-base sm:text-lg flex items-center gap-2 text-stone-900 font-semibold">
+                <User className="w-4 h-4 text-primary" /> Experiências
+              </CardTitle>
+              <VoiceInputButton
+                currentValue={formData.personal_history}
+                onValueChange={(val) => handleChange('personal_history', val)}
+                onTranscript={(text) => {
+                  const base = formData.personal_history.trim()
+                  handleChange('personal_history', base ? `${base} ${text}` : text)
+                }}
+                showLabel
+                title="Ditar experiências (pt-BR)"
+              />
+            </div>
             <CardDescription>
               <span className="block text-xs text-muted-foreground leading-normal">
                 Formação, cursos, outros trabalhos, vivências durante o percurso?
@@ -548,9 +561,20 @@ export default function DiscoveryForm() {
             </div>
 
             <div className="space-y-2">
-              <Label className="text-sm font-semibold text-stone-800">
-                Qual o desafio da obra?
-              </Label>
+              <div className="flex items-center justify-between">
+                <Label className="text-sm font-semibold text-stone-800">
+                  Qual o desafio da obra?
+                </Label>
+                <VoiceInputButton
+                  currentValue={formData.company_challenge}
+                  onValueChange={(val) => handleChange('company_challenge', val)}
+                  onTranscript={(text) => {
+                    const base = formData.company_challenge.trim()
+                    handleChange('company_challenge', base ? `${base} ${text}` : text)
+                  }}
+                  title="Ditar desafio da obra (pt-BR)"
+                />
+              </div>
               <p className="text-xs text-muted-foreground leading-normal">
                 Descreva os principais desafios estratégicos, de mercado, cultura ou crescimento
                 enfrentados pela obra.
@@ -578,7 +602,18 @@ export default function DiscoveryForm() {
           </CardHeader>
           <CardContent className="space-y-5 pt-4">
             <div className="space-y-1.5">
-              <Label className="text-sm font-semibold text-stone-800">Qual o seu desafio?</Label>
+              <div className="flex items-center justify-between">
+                <Label className="text-sm font-semibold text-stone-800">Qual o seu desafio?</Label>
+                <VoiceInputButton
+                  currentValue={formData.personal_challenge}
+                  onValueChange={(val) => handleChange('personal_challenge', val)}
+                  onTranscript={(text) => {
+                    const base = formData.personal_challenge.trim()
+                    handleChange('personal_challenge', base ? `${base} ${text}` : text)
+                  }}
+                  title="Ditar desafio do participante (pt-BR)"
+                />
+              </div>
               <p className="text-xs text-muted-foreground leading-normal">
                 Qual o maior desafio individual ou de liderança que o participante vivencia no
                 momento?
@@ -592,9 +627,20 @@ export default function DiscoveryForm() {
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-sm font-semibold text-stone-800">
-                O que é indispensável para você?
-              </Label>
+              <div className="flex items-center justify-between">
+                <Label className="text-sm font-semibold text-stone-800">
+                  O que é indispensável para você?
+                </Label>
+                <VoiceInputButton
+                  currentValue={formData.indispensable}
+                  onValueChange={(val) => handleChange('indispensable', val)}
+                  onTranscript={(text) => {
+                    const base = formData.indispensable.trim()
+                    handleChange('indispensable', base ? `${base} ${text}` : text)
+                  }}
+                  title="Ditar o que é indispensável (pt-BR)"
+                />
+              </div>
               <p className="text-xs text-muted-foreground leading-normal">
                 Valores, princípios, momentos com família, tempo de estudo, rituais sagrados.
               </p>
@@ -607,7 +653,20 @@ export default function DiscoveryForm() {
             </div>
 
             <div className="space-y-1.5">
-              <Label className="text-sm font-semibold text-stone-800">Quais os seus desejos?</Label>
+              <div className="flex items-center justify-between">
+                <Label className="text-sm font-semibold text-stone-800">
+                  Quais os seus desejos?
+                </Label>
+                <VoiceInputButton
+                  currentValue={formData.desires}
+                  onValueChange={(val) => handleChange('desires', val)}
+                  onTranscript={(text) => {
+                    const base = formData.desires.trim()
+                    handleChange('desires', base ? `${base} ${text}` : text)
+                  }}
+                  title="Ditar desejos (pt-BR)"
+                />
+              </div>
               <p className="text-xs text-muted-foreground leading-normal">
                 Sonhos para a carreira, vida pessoal, impacto legado e aspirações futuras.
               </p>
@@ -624,9 +683,20 @@ export default function DiscoveryForm() {
         {/* Bloco 4: Outras informações importantes (antigo Saúde e Cuidados Especiais) */}
         <Card className="border-stone-200">
           <CardHeader className="pb-3 border-b border-stone-100">
-            <CardTitle className="text-base sm:text-lg flex items-center gap-2 text-stone-900 font-semibold">
-              <Heart className="w-4 h-4 text-red-500" /> Outras informações importantes
-            </CardTitle>
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-base sm:text-lg flex items-center gap-2 text-stone-900 font-semibold">
+                <Heart className="w-4 h-4 text-red-500" /> Outras informações importantes
+              </CardTitle>
+              <VoiceInputButton
+                currentValue={formData.health_restrictions}
+                onValueChange={(val) => handleChange('health_restrictions', val)}
+                onTranscript={(text) => {
+                  const base = formData.health_restrictions.trim()
+                  handleChange('health_restrictions', base ? `${base} ${text}` : text)
+                }}
+                title="Ditar outras informações (pt-BR)"
+              />
+            </div>
             <CardDescription className="text-xs text-muted-foreground leading-normal">
               Restrições de saúde, preferências, observações de apoio ou cuidados especiais.
             </CardDescription>
