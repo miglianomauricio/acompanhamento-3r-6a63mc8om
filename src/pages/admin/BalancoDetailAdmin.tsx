@@ -267,6 +267,23 @@ export default function BalancoDetailAdmin() {
   const st = detail.status
   const dims = proposal?.dimensions || []
 
+  // Validação do instrumento para ativação
+  const hasDimensions = Boolean(proposal && proposal.dimensions && proposal.dimensions.length > 0)
+  const isInstrumentValid = Boolean(
+    hasDimensions &&
+    proposal?.dimensions.every((d) => {
+      const hasLeaderQ =
+        (d.leader_questions &&
+          d.leader_questions.some((q) => q.text && q.text.trim().length > 0)) ||
+        Boolean(d.leader_question && d.leader_question.trim().length > 0)
+      const hasColabQ =
+        (d.collaborator_questions &&
+          d.collaborator_questions.some((q) => q.text && q.text.trim().length > 0)) ||
+        Boolean(d.collaborator_question && d.collaborator_question.trim().length > 0)
+      return Boolean(d.name && d.name.trim().length > 0 && hasLeaderQ && hasColabQ)
+    }),
+  )
+
   const updateDim = (
     di: number,
     patch: Partial<{
@@ -433,22 +450,11 @@ export default function BalancoDetailAdmin() {
   }
 
   const handleActivate = async () => {
-    if (!proposal || !proposal.dimensions || proposal.dimensions.length === 0) {
+    if (!isInstrumentValid) {
       toast({
-        title: 'Instrumento sem dimensões',
-        description: 'É necessário ter pelo menos uma dimensão para ativar a coleta.',
-        variant: 'destructive',
-      })
-      return
-    }
-    const hasInvalid = proposal.dimensions.some(
-      (d) => !d.name.trim() || !d.leader_question.trim() || !d.collaborator_question.trim(),
-    )
-    if (hasInvalid) {
-      toast({
-        title: 'Perguntas incompletas',
+        title: 'Instrumento incompleto',
         description:
-          'Todas as dimensões devem possuir nome, pergunta ao líder e pergunta ao colaborador antes de ativar a coleta.',
+          'Antes de ativar a coleta, precisamos construir e validar as perguntas deste Balanço.',
         variant: 'destructive',
       })
       return
@@ -475,35 +481,46 @@ export default function BalancoDetailAdmin() {
         <div className="flex flex-wrap items-center gap-2">
           {st === 'rascunho' && (
             <>
-              {!proposal && (
+              <Button
+                size="sm"
+                variant={!proposal || !isInstrumentValid ? 'default' : 'outline'}
+                onClick={() => {
+                  setTab('instrumento')
+                  call('propose', {})
+                }}
+                disabled={working === 'propose'}
+              >
+                {working === 'propose' ? (
+                  <Loader2 className="h-4 w-4 animate-spin mr-1" />
+                ) : (
+                  <Sparkles className="h-4 w-4 mr-1" />
+                )}
+                {proposal ? 'Regerar proposta com IA' : 'Propor com IA'}
+              </Button>
+
+              {proposal && (
                 <Button
                   size="sm"
-                  onClick={() => call('propose', {})}
-                  disabled={working === 'propose'}
+                  variant="outline"
+                  onClick={() => call('save-instrument', { proposal })}
+                  disabled={working === 'save-instrument'}
                 >
-                  {working === 'propose' ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Sparkles className="h-4 w-4" />
-                  )}
-                  Propor com IA
+                  Salvar ajustes
                 </Button>
               )}
-              {proposal && (
-                <>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => call('save-instrument', { proposal })}
-                    disabled={working === 'save-instrument'}
-                  >
-                    Salvar ajustes
-                  </Button>
-                  <Button size="sm" onClick={handleActivate} disabled={working === 'activate'}>
-                    <Play className="h-4 w-4" /> Aprovar e ativar coleta
-                  </Button>
-                </>
-              )}
+
+              <Button
+                size="sm"
+                onClick={handleActivate}
+                disabled={working === 'activate' || !isInstrumentValid}
+                title={
+                  !isInstrumentValid
+                    ? 'Antes de ativar a coleta, precisamos construir e validar as perguntas deste Balanço.'
+                    : 'Aprovar e ativar coleta'
+                }
+              >
+                <Play className="h-4 w-4 mr-1" /> Aprovar e ativar coleta
+              </Button>
             </>
           )}
           {st === 'coleta_em_andamento' && (
@@ -637,6 +654,157 @@ export default function BalancoDetailAdmin() {
         </div>
       </div>
 
+      {/* Guia visual de etapas da jornada do Balanço */}
+      <Card className="bg-muted/20 border-muted">
+        <CardContent className="p-4">
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Jornada do Balanço do Desafio
+              </span>
+              <span className="text-xs font-medium text-muted-foreground">
+                {st === 'rascunho'
+                  ? !proposal
+                    ? 'Etapa 1 de 5: Proposta inicial'
+                    : !isInstrumentValid
+                      ? 'Etapa 2 de 5: Revisão do instrumento'
+                      : 'Etapa 3 de 5: Pronto para ativação'
+                  : st === 'coleta_em_andamento'
+                    ? 'Etapa 4 de 5: Coleta de percepções ativa'
+                    : 'Etapa 5 de 5: Consolidação e Devolutiva'}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-2 pt-1 text-xs">
+              {/* Etapa 1: Desafio Declarado */}
+              <div
+                className={`p-2.5 rounded-md border transition-colors ${
+                  detail.challenge_text
+                    ? 'bg-card border-emerald-300 text-foreground'
+                    : 'bg-muted/40 border-muted text-muted-foreground'
+                }`}
+              >
+                <div className="flex items-center gap-1.5 font-medium">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                  <span>1. Desafio da Obra</span>
+                </div>
+                <p className="text-[11px] text-muted-foreground mt-1 line-clamp-1">
+                  Declarado pela liderança
+                </p>
+              </div>
+
+              {/* Etapa 2: Proposta da IA */}
+              <div
+                className={`p-2.5 rounded-md border transition-colors ${
+                  proposal && dims.length > 0
+                    ? 'bg-card border-emerald-300 text-foreground'
+                    : st === 'rascunho'
+                      ? 'bg-amber-50/70 border-amber-300 text-amber-950 font-medium'
+                      : 'bg-muted/40 border-muted text-muted-foreground'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <div className="flex items-center gap-1.5 font-medium">
+                    {proposal && dims.length > 0 ? (
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                    ) : (
+                      <Sparkles className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+                    )}
+                    <span>2. Proposta com IA</span>
+                  </div>
+                </div>
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  {proposal && dims.length > 0
+                    ? `${dims.length} dimensão(ões)`
+                    : 'Pendente de geração'}
+                </p>
+              </div>
+
+              {/* Etapa 3: Validação do Educador */}
+              <div
+                className={`p-2.5 rounded-md border transition-colors ${
+                  isInstrumentValid
+                    ? 'bg-card border-emerald-300 text-foreground'
+                    : proposal && dims.length > 0
+                      ? 'bg-amber-50/70 border-amber-300 text-amber-950 font-medium'
+                      : 'bg-muted/40 border-muted text-muted-foreground'
+                }`}
+              >
+                <div className="flex items-center gap-1.5 font-medium">
+                  {isInstrumentValid ? (
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                  ) : (
+                    <PenLine className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                  )}
+                  <span>3. Validação</span>
+                </div>
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  {isInstrumentValid
+                    ? 'Perguntas completas'
+                    : proposal
+                      ? 'Revisão pendente'
+                      : 'Aguardando proposta'}
+                </p>
+              </div>
+
+              {/* Etapa 4: Ativação da Coleta */}
+              <div
+                className={`p-2.5 rounded-md border transition-colors ${
+                  st === 'coleta_em_andamento'
+                    ? 'bg-emerald-50 border-emerald-400 text-emerald-950 font-medium'
+                    : st !== 'rascunho'
+                      ? 'bg-card border-emerald-300 text-foreground'
+                      : isInstrumentValid
+                        ? 'bg-sky-50/70 border-sky-300 text-sky-950'
+                        : 'bg-muted/40 border-muted text-muted-foreground'
+                }`}
+              >
+                <div className="flex items-center gap-1.5 font-medium">
+                  {st !== 'rascunho' ? (
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                  ) : (
+                    <Play className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                  )}
+                  <span>4. Ativação</span>
+                </div>
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  {st === 'coleta_em_andamento'
+                    ? 'Coleta em andamento'
+                    : st !== 'rascunho'
+                      ? 'Coleta concluída'
+                      : isInstrumentValid
+                        ? 'Pronto para ativar'
+                        : 'Bloqueado'}
+                </p>
+              </div>
+
+              {/* Etapa 5: Link e Compartilhamento */}
+              <div
+                className={`p-2.5 rounded-md border transition-colors ${
+                  detail.link_token && st === 'coleta_em_andamento'
+                    ? 'bg-emerald-50 border-emerald-400 text-emerald-950 font-medium'
+                    : detail.link_token
+                      ? 'bg-card border-muted text-muted-foreground'
+                      : 'bg-muted/40 border-muted text-muted-foreground'
+                }`}
+              >
+                <div className="flex items-center gap-1.5 font-medium">
+                  {detail.link_token ? (
+                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                  ) : (
+                    <Lock className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                  )}
+                  <span>5. Link e Convites</span>
+                </div>
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  {detail.link_token ? 'Link gerado e liberado' : 'Liberado após ativação'}
+                </p>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
       <Card>
         <CardHeader>
           <CardTitle className="text-sm font-medium text-muted-foreground">Desafio</CardTitle>
@@ -671,11 +839,35 @@ export default function BalancoDetailAdmin() {
       {tab === 'instrumento' && (
         <div className="space-y-6">
           {!proposal ? (
-            <Card>
-              <CardContent className="py-10 text-center text-sm text-muted-foreground">
-                {st === 'rascunho'
-                  ? 'Ainda não há proposta gerada. Use "Propor com IA" no topo para estruturar a transformação pretendida e as dimensões investigativas.'
-                  : 'Instrumento não disponível.'}
+            <Card className="border-dashed border-2 bg-muted/20">
+              <CardContent className="py-12 text-center space-y-4 max-w-lg mx-auto">
+                <div className="mx-auto w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center text-primary">
+                  <Sparkles className="h-6 w-6" />
+                </div>
+                <div className="space-y-1">
+                  <h3 className="text-base font-semibold text-foreground">
+                    Instrumento ainda não proposto
+                  </h3>
+                  <p className="text-sm text-muted-foreground leading-relaxed">
+                    Antes de ativar a coleta, precisamos construir e validar as perguntas deste
+                    Balanço. A IA pode ler o desafio declarado da Obra e estruturar a transformação
+                    pretendida, as dimensões investigativas e as perguntas de partida.
+                  </p>
+                </div>
+                {st === 'rascunho' && (
+                  <Button
+                    onClick={() => call('propose', {})}
+                    disabled={working === 'propose'}
+                    className="shadow-sm"
+                  >
+                    {working === 'propose' ? (
+                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                    ) : (
+                      <Sparkles className="h-4 w-4 mr-2" />
+                    )}
+                    Propor instrumento com IA
+                  </Button>
+                )}
               </CardContent>
             </Card>
           ) : (
@@ -937,10 +1129,40 @@ export default function BalancoDetailAdmin() {
                 )}
 
                 {st === 'rascunho' && dims.length > 0 && (
-                  <div className="flex justify-end pt-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t">
                     <Button variant="outline" size="sm" onClick={addDim}>
                       <Plus className="mr-1 h-3.5 w-3.5" /> Adicionar outra dimensão
                     </Button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => call('save-instrument', { proposal })}
+                        disabled={working === 'save-instrument'}
+                      >
+                        {working === 'save-instrument' ? (
+                          <Loader2 className="h-4 w-4 animate-spin mr-1" />
+                        ) : null}
+                        Salvar instrumento
+                      </Button>
+                      <Button
+                        size="sm"
+                        onClick={handleActivate}
+                        disabled={working === 'activate' || !isInstrumentValid}
+                        title={
+                          !isInstrumentValid
+                            ? 'Antes de ativar a coleta, precisamos construir e validar as perguntas deste Balanço.'
+                            : 'Validar e ativar coleta agora'
+                        }
+                      >
+                        {working === 'activate' ? (
+                          <Loader2 className="h-4 w-4 animate-spin mr-1" />
+                        ) : (
+                          <Play className="h-4 w-4 mr-1" />
+                        )}
+                        Validar e ativar coleta
+                      </Button>
+                    </div>
                   </div>
                 )}
               </div>
@@ -1308,13 +1530,35 @@ export default function BalancoDetailAdmin() {
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {st === 'rascunho' && (
-                <Button
-                  size="sm"
-                  onClick={() => call('activate', { proposal })}
-                  disabled={working === 'activate'}
-                >
-                  <Play className="h-4 w-4 mr-1" /> Ativar coleta
-                </Button>
+                <div className="flex items-center gap-2">
+                  {!isInstrumentValid && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setTab('instrumento')
+                        if (!proposal) {
+                          call('propose', {})
+                        }
+                      }}
+                    >
+                      <Sparkles className="h-4 w-4 mr-1" />
+                      {!proposal ? 'Propor instrumento com IA' : 'Revisar instrumento'}
+                    </Button>
+                  )}
+                  <Button
+                    size="sm"
+                    onClick={handleActivate}
+                    disabled={working === 'activate' || !isInstrumentValid}
+                    title={
+                      !isInstrumentValid
+                        ? 'Antes de ativar a coleta, precisamos construir e validar as perguntas deste Balanço.'
+                        : 'Ativar coleta'
+                    }
+                  >
+                    <Play className="h-4 w-4 mr-1" /> Ativar coleta
+                  </Button>
+                </div>
               )}
               {st === 'coleta_em_andamento' && (
                 <Button
@@ -1365,6 +1609,42 @@ export default function BalancoDetailAdmin() {
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
+          {st === 'rascunho' && (
+            <div className="rounded-md border border-amber-200 bg-amber-50/80 p-3 text-xs text-amber-900 flex items-start gap-2.5">
+              <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
+              <div className="flex-1 space-y-1">
+                <p className="font-medium text-amber-950">
+                  Coleta ainda não iniciada (balanço em preparação)
+                </p>
+                <p className="leading-relaxed">
+                  {isInstrumentValid
+                    ? 'O instrumento já está estruturado e validado! Clique em "Ativar coleta" acima para liberar o link público seguro e iniciar os convites aos colaboradores.'
+                    : 'Antes de ativar a coleta, precisamos construir e validar as perguntas deste Balanço.'}
+                </p>
+                {!isInstrumentValid && (
+                  <div className="pt-1">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="h-7 text-xs bg-white text-amber-950 border-amber-300 hover:bg-amber-100"
+                      onClick={() => {
+                        setTab('instrumento')
+                        if (!proposal) {
+                          call('propose', {})
+                        }
+                      }}
+                    >
+                      <Sparkles className="h-3 w-3 mr-1" />
+                      {!proposal
+                        ? 'Propor instrumento com IA agora'
+                        : 'Completar perguntas no instrumento'}
+                    </Button>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
           {/* Link público e ações */}
           <div className="space-y-2">
             <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center justify-between">
@@ -1373,7 +1653,7 @@ export default function BalancoDetailAdmin() {
                 {st === 'coleta_em_andamento'
                   ? 'Coleta ativa — link aberto'
                   : st === 'rascunho'
-                    ? 'Rascunho — ative a coleta para liberar o link'
+                    ? 'Rascunho — link bloqueado até ativação'
                     : 'Coleta inativa/encerrada'}
               </span>
             </label>
@@ -1381,7 +1661,7 @@ export default function BalancoDetailAdmin() {
               <code className="flex-1 break-all rounded border bg-muted/50 px-3 py-2 text-xs font-mono select-all">
                 {detail.link_token
                   ? `${window.location.origin}/balanco/${detail.link_token}`
-                  : 'Link indisponível — ative a coleta no Bloco 1 acima para gerar o link seguro.'}
+                  : 'Link indisponível — ative a coleta para gerar e liberar o link seguro.'}
               </code>
               <Button
                 variant="outline"
@@ -1391,7 +1671,7 @@ export default function BalancoDetailAdmin() {
                   if (!detail.link_token) {
                     toast({
                       title: 'Coleta ainda não ativada',
-                      description: 'Ative a coleta no Bloco 1 antes de compartilhar o link.',
+                      description: 'Ative a coleta antes de copiar o link.',
                       variant: 'destructive',
                     })
                     return
@@ -1462,7 +1742,7 @@ export default function BalancoDetailAdmin() {
                 inviteMessage ||
                 (detail.link_token
                   ? defaultInviteMessage(`${window.location.origin}/balanco/${detail.link_token}`)
-                  : 'Ative a coleta no Bloco 1 acima para gerar o link e a mensagem de convite.')
+                  : 'Ative a coleta para gerar o link e a mensagem de convite.')
               }
               onChange={(e) => setInviteMessage(e.target.value)}
               className="font-sans text-xs sm:text-sm leading-relaxed"
@@ -1476,7 +1756,7 @@ export default function BalancoDetailAdmin() {
                   if (!detail.link_token) {
                     toast({
                       title: 'Coleta ainda não ativada',
-                      description: 'Ative a coleta no Bloco 1 antes de copiar a mensagem.',
+                      description: 'Ative a coleta antes de copiar a mensagem.',
                       variant: 'destructive',
                     })
                     return

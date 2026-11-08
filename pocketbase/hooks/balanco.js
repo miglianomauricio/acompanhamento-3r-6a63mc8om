@@ -1217,7 +1217,7 @@ routerAdd('GET', '/backend/v1/balanco/detail', function (e) {
       if (qq.getString('audience') === 'lider') lq.push(entry)
       else cq.push(entry)
     }
-    var intentionVal = dimItem.getString('intention') || ''
+    var intentionVal = dims[di].getString('intention') || ''
     dimsOut.push({
       name: dimItem.title,
       intention: intentionVal,
