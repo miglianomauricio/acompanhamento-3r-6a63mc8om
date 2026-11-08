@@ -1205,10 +1205,6 @@ routerAdd('GET', '/backend/v1/balanco/detail', function (e) {
   }
 
   // proposal — dimensões com perguntas por papel, para edição no painel
-  var proposal = {
-    transformation_pretendida: balance.getString('transformation_pretendida'),
-    dimensions: [],
-  }
   var dimsOut = []
   for (var di = 0; di < dimList.length; di++) {
     var dimItem = dimList[di]
@@ -1221,16 +1217,25 @@ routerAdd('GET', '/backend/v1/balanco/detail', function (e) {
       if (qq.getString('audience') === 'lider') lq.push(entry)
       else cq.push(entry)
     }
+    var intentionVal = dimItem.getString('intention') || ''
     dimsOut.push({
       name: dimItem.title,
-      intention: dimItem.getString('intention') || '',
+      intention: intentionVal,
+      intencao_compreensao: intentionVal,
       leader_question: lq.length > 0 ? lq[0].text : '',
       collaborator_question: cq.length > 0 ? cq[0].text : '',
       leader_questions: lq.length > 0 ? lq : [{ text: '', kind: 'aberta' }],
       collaborator_questions: cq.length > 0 ? cq : [{ text: '', kind: 'aberta' }],
     })
   }
-  proposal.dimensions = dimsOut
+  var transfText = balance.getString('transformation_pretendida') || ''
+  var proposal = null
+  if (dimsOut.length > 0 || transfText.trim().length > 0) {
+    proposal = {
+      transformation_pretendida: transfText,
+      dimensions: dimsOut,
+    }
+  }
 
   var notes = ''
   try {
@@ -1527,7 +1532,10 @@ routerAdd('POST', '/backend/v1/balanco/save-instrument', function (e) {
       var dimRec = new Record(dimsCol)
       dimRec.set('balance_id', ibalanceId)
       dimRec.set('title', String(dim.name || '').substring(0, 500))
-      dimRec.set('intention', String(dim.intention || '').substring(0, 2000))
+      dimRec.set(
+        'intention',
+        String(dim.intencao_compreensao || dim.intention || '').substring(0, 2000),
+      )
       dimRec.set('order', i)
       $app.save(dimRec)
       var grupos = [

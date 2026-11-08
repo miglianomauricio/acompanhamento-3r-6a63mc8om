@@ -224,8 +224,12 @@ export async function createBalanco(data: {
   ciclo: string
   period_start?: string
   period_end?: string
+  status?: string
 }) {
-  return pb.collection('challenge_balances').create(data) as Promise<BalancoRecord>
+  return pb.collection('challenge_balances').create({
+    status: 'rascunho',
+    ...data,
+  }) as Promise<BalancoRecord>
 }
 
 export async function updateBalanco(id: string, data: Partial<BalancoRecord>) {
