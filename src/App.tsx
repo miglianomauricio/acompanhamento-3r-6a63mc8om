@@ -76,7 +76,9 @@ const App = () => (
           <Route path="/login" element={<Login />} />
           {/* Quiz público Donodependência — fora do guarda de autenticação (sem login) */}
           <Route path="/donodependencia" element={<DonodependenciaQuiz />} />
-          {/* Balanço do Desafio — página pública do colaborador (sem login, token no link) */}
+          {/* Balanço do Desafio — página pública do colaborador (sem login, com ou sem token no link) */}
+          <Route path="/balanco" element={<BalancoColaborador />} />
+          <Route path="/balanco/" element={<BalancoColaborador />} />
           <Route path="/balanco/:token" element={<BalancoColaborador />} />
           <Route path="/balanco-lider-link/:id" element={<BalancoColaborador />} />
           <Route path="/esqueci-minha-senha" element={<Login initialForgotPassword={true} />} />

@@ -59,14 +59,14 @@ export default function Layout() {
 
   const isMasterAdmin = user?.role === 'admin'
 
-  // Menu do Educador (5 itens na ordem exata solicitada):
-  // 1. Início, 2. Nossas Obras, 3. Nossas Pessoas, 4. Compromissos, 5. Acompanhamento
+  // Menu do Educador (inclui Balanços para gestão dos ciclos do Balanço do Desafio):
   const educatorNavItems = [
     { label: 'Início', path: '/', icon: LayoutDashboard },
     { label: 'Nossas Obras', path: '/obras', icon: Building2 },
     { label: 'Nossas Pessoas', path: '/usuarios', icon: Users },
     { label: 'Compromissos', path: '/commitments', icon: CheckSquare },
     { label: 'Acompanhamento', path: '/acompanhamento', icon: Briefcase },
+    { label: 'Balanços', path: '/admin/balancos', icon: Scale },
   ]
 
   // Menu do Administrador Master (preserva Leads, Pesquisas, Indicador 3R, conteúdos, etc):

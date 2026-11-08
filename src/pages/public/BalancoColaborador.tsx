@@ -65,17 +65,31 @@ export default function BalancoColaborador() {
 
   const dictation = useSpeechDictation((t) => setText((prev) => (prev ? prev + ' ' + t : t)))
 
+  const cleanToken = (token || '').trim()
+
   // Estado do link: empresa/desafio + participação existente (retomada sem duplicar)
   useEffect(() => {
     let alive = true
     ;(async () => {
+      if (!cleanToken) {
+        if (alive) {
+          setError(
+            'Link de convite inválido ou não informado. Solicite um novo link ao educador ou líder da sua obra.',
+          )
+          setLoading(false)
+        }
+        return
+      }
+
       try {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const st: any = await balancoState({ token, session_token: sessionToken })
+        const st: any = await balancoState({ token: cleanToken, session_token: sessionToken })
         if (!alive) return
         setCompanyName(st.company_name || '')
         setChallengeText(st.challenge_text || '')
-        if (st.balance_status && st.balance_status !== 'coleta_em_andamento') setClosed(true)
+        if (st.balance_status && st.balance_status !== 'coleta_em_andamento') {
+          setClosed(true)
+        }
         const p = st.participacao
         if (p && p.status !== 'concluida') {
           setProgress(p.progress)
@@ -86,7 +100,11 @@ export default function BalancoColaborador() {
           setStage('fim')
         }
       } catch {
-        if (alive) setError('Link inválido ou indisponível.')
+        if (alive) {
+          setError(
+            'Link de convite inválido ou não encontrado. Solicite um novo link ao educador ou líder da sua obra.',
+          )
+        }
       } finally {
         if (alive) setLoading(false)
       }
@@ -94,17 +112,23 @@ export default function BalancoColaborador() {
     return () => {
       alive = false
     }
-  }, [token, sessionToken])
+  }, [cleanToken, sessionToken])
 
   const begin = async () => {
     setError('')
+    if (!cleanToken) {
+      setError(
+        'Link de convite inválido ou não informado. Solicite um novo link ao educador ou líder da sua obra.',
+      )
+      return
+    }
     if (!displayName.trim()) {
       setError('Por favor, informe seu nome completo para continuar.')
       return
     }
     try {
       const start = await balancoStart({
-        token,
+        token: cleanToken,
         session_token: sessionToken,
         display_name: displayName.trim(),
         celular: celular.trim(),
@@ -132,7 +156,7 @@ export default function BalancoColaborador() {
     setError('')
     try {
       const res = await balancoInteract({
-        token,
+        token: cleanToken,
         session_token: sessionToken,
         text: value,
         skip,
@@ -143,7 +167,7 @@ export default function BalancoColaborador() {
       setDone(res.done)
       setText('')
       if (res.done) {
-        await balancoFinish({ token, session_token: sessionToken }).catch(() => {})
+        await balancoFinish({ token: cleanToken, session_token: sessionToken }).catch(() => {})
         setStage('fim')
       }
     } catch {
@@ -173,8 +197,11 @@ export default function BalancoColaborador() {
           </div>
         ) : error && stage === 'intro' && !companyName ? (
           <Card>
-            <CardContent className="py-8 text-center text-sm text-muted-foreground">
-              {error}
+            <CardContent className="py-10 text-center space-y-3">
+              <p className="text-base font-semibold text-foreground">Atenção</p>
+              <p className="text-sm text-muted-foreground max-w-sm mx-auto leading-relaxed">
+                {error}
+              </p>
             </CardContent>
           </Card>
         ) : closed ? (

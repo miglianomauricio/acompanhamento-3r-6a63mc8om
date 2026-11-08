@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import pb from '@/lib/pocketbase/client'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -40,11 +40,20 @@ interface BalancoListItem {
 }
 
 export default function BalancosAdmin() {
+  const [searchParams] = useSearchParams()
+  const initialCompanyId = searchParams.get('company_id') || ''
+  const autoNew = searchParams.get('new') === 'true'
+
   const [items, setItems] = useState<BalancoListItem[] | null>(null)
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(autoNew)
   const [saving, setSaving] = useState(false)
   const [companies, setCompanies] = useState<{ id: string; name: string }[]>([])
-  const [form, setForm] = useState({ company_id: '', challenge_text: '', ciclo: '', periodo: '' })
+  const [form, setForm] = useState({
+    company_id: initialCompanyId,
+    challenge_text: '',
+    ciclo: '',
+    periodo: '',
+  })
 
   const load = async () => {
     try {
@@ -78,9 +87,14 @@ export default function BalancosAdmin() {
     pb.collection('companies')
       .getFullList({ sort: 'name' })
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      .then((cs: any[]) => setCompanies(cs.map((c) => ({ id: c.id, name: c.name }))))
+      .then((cs: any[]) => {
+        setCompanies(cs.map((c) => ({ id: c.id, name: c.name })))
+        if (initialCompanyId) {
+          setForm((prev) => ({ ...prev, company_id: initialCompanyId }))
+        }
+      })
       .catch(() => {})
-  }, [])
+  }, [initialCompanyId])
 
   const create = async () => {
     if (!form.company_id || !form.challenge_text.trim()) {

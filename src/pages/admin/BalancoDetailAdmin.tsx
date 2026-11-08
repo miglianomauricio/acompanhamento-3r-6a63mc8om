@@ -163,8 +163,8 @@ export default function BalancoDetailAdmin() {
       setDetail(res)
       setProposal(res.proposal || null)
       setNotes(res.notes || '')
-      const link = `${window.location.origin}/balanco/${res.link_token}`
-      setInviteMessage((prev) => (prev ? prev : defaultInviteMessage(link)))
+      const link = res.link_token ? `${window.location.origin}/balanco/${res.link_token}` : ''
+      setInviteMessage((prev) => (prev ? prev : link ? defaultInviteMessage(link) : ''))
       if (res.devolutiva_draft) {
         try {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -969,17 +969,30 @@ export default function BalancoDetailAdmin() {
               <span className="text-[11px] font-normal text-muted-foreground">
                 {st === 'coleta_em_andamento'
                   ? 'Coleta ativa — link aberto'
-                  : 'Coleta inativa/encerrada'}
+                  : st === 'rascunho'
+                    ? 'Rascunho — ative a coleta para liberar o link'
+                    : 'Coleta inativa/encerrada'}
               </span>
             </label>
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
               <code className="flex-1 break-all rounded border bg-muted/50 px-3 py-2 text-xs font-mono select-all">
-                {`${window.location.origin}/balanco/${detail.link_token}`}
+                {detail.link_token
+                  ? `${window.location.origin}/balanco/${detail.link_token}`
+                  : 'Link indisponível — ative a coleta no Bloco 1 acima para gerar o link seguro.'}
               </code>
               <Button
                 variant="outline"
                 size="sm"
+                disabled={!detail.link_token}
                 onClick={() => {
+                  if (!detail.link_token) {
+                    toast({
+                      title: 'Coleta ainda não ativada',
+                      description: 'Ative a coleta no Bloco 1 antes de compartilhar o link.',
+                      variant: 'destructive',
+                    })
+                    return
+                  }
                   navigator.clipboard.writeText(
                     `${window.location.origin}/balanco/${detail.link_token}`,
                   )
@@ -988,16 +1001,27 @@ export default function BalancoDetailAdmin() {
               >
                 <Copy className="h-4 w-4 mr-1" /> Copiar link
               </Button>
-              <a
-                href={`${window.location.origin}/balanco/${detail.link_token}`}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex"
-              >
-                <Button variant="ghost" size="sm" title="Abrir em nova aba">
+              {detail.link_token ? (
+                <a
+                  href={`${window.location.origin}/balanco/${detail.link_token}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex"
+                >
+                  <Button variant="ghost" size="sm" title="Abrir em nova aba">
+                    <ExternalLink className="h-4 w-4" />
+                  </Button>
+                </a>
+              ) : (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled
+                  title="Ative a coleta antes de abrir o link"
+                >
                   <ExternalLink className="h-4 w-4" />
                 </Button>
-              </a>
+              )}
             </div>
           </div>
 
@@ -1011,7 +1035,16 @@ export default function BalancoDetailAdmin() {
                 variant="ghost"
                 size="sm"
                 className="h-7 text-xs"
+                disabled={!detail.link_token}
                 onClick={() => {
+                  if (!detail.link_token) {
+                    toast({
+                      title: 'Coleta não ativada',
+                      description: 'Ative a coleta para gerar o link do balanço.',
+                      variant: 'destructive',
+                    })
+                    return
+                  }
                   const link = `${window.location.origin}/balanco/${detail.link_token}`
                   setInviteMessage(defaultInviteMessage(link))
                   toast({ title: 'Mensagem restaurada para o padrão' })
@@ -1022,7 +1055,12 @@ export default function BalancoDetailAdmin() {
             </div>
             <Textarea
               rows={6}
-              value={inviteMessage}
+              value={
+                inviteMessage ||
+                (detail.link_token
+                  ? defaultInviteMessage(`${window.location.origin}/balanco/${detail.link_token}`)
+                  : 'Ative a coleta no Bloco 1 acima para gerar o link e a mensagem de convite.')
+              }
               onChange={(e) => setInviteMessage(e.target.value)}
               className="font-sans text-xs sm:text-sm leading-relaxed"
             />
@@ -1030,8 +1068,20 @@ export default function BalancoDetailAdmin() {
               <Button
                 variant="outline"
                 size="sm"
+                disabled={!detail.link_token}
                 onClick={() => {
-                  navigator.clipboard.writeText(inviteMessage)
+                  if (!detail.link_token) {
+                    toast({
+                      title: 'Coleta ainda não ativada',
+                      description: 'Ative a coleta no Bloco 1 antes de copiar a mensagem.',
+                      variant: 'destructive',
+                    })
+                    return
+                  }
+                  const msg =
+                    inviteMessage ||
+                    defaultInviteMessage(`${window.location.origin}/balanco/${detail.link_token}`)
+                  navigator.clipboard.writeText(msg)
                   toast({ title: 'Mensagem copiada para a área de transferência!' })
                 }}
               >
@@ -1040,8 +1090,20 @@ export default function BalancoDetailAdmin() {
               <Button
                 size="sm"
                 className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                disabled={!detail.link_token}
                 onClick={() => {
-                  const url = `https://wa.me/?text=${encodeURIComponent(inviteMessage)}`
+                  if (!detail.link_token) {
+                    toast({
+                      title: 'Coleta ainda não ativada',
+                      description: 'Ative a coleta no Bloco 1 antes de enviar pelo WhatsApp.',
+                      variant: 'destructive',
+                    })
+                    return
+                  }
+                  const msg =
+                    inviteMessage ||
+                    defaultInviteMessage(`${window.location.origin}/balanco/${detail.link_token}`)
+                  const url = `https://wa.me/?text=${encodeURIComponent(msg)}`
                   window.open(url, '_blank', 'noopener,noreferrer')
                 }}
               >

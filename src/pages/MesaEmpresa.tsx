@@ -22,6 +22,7 @@ import {
   Loader2,
   ExternalLink,
   BookOpen,
+  Scale,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -262,6 +263,27 @@ export default function MesaEmpresa() {
                       className="h-7 text-xs border-amber-300 bg-white/90 text-amber-900 hover:bg-amber-100"
                     >
                       Registrar desafio
+                    </Button>
+                  )}
+                  {balancos && balancos.length > 0 ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => navigate(`/admin/balancos/${balancos[0].id}`)}
+                      className="h-7 text-xs gap-1 border-amber-400 bg-amber-100 text-amber-950 hover:bg-amber-200"
+                    >
+                      <Scale className="h-3.5 w-3.5" />
+                      Ver Balanços da Obra ({balancos.length})
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => navigate(`/admin/balancos?company_id=${company.id}&new=true`)}
+                      className="h-7 text-xs gap-1 border-amber-400 bg-amber-100 text-amber-950 hover:bg-amber-200"
+                    >
+                      <Scale className="h-3.5 w-3.5" />
+                      Iniciar Balanço do Desafio
                     </Button>
                   )}
                 </div>
