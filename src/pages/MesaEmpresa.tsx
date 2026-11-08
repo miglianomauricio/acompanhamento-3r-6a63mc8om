@@ -23,6 +23,8 @@ import {
   ExternalLink,
   BookOpen,
   Scale,
+  ClipboardList,
+  UserPlus,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -221,6 +223,59 @@ export default function MesaEmpresa() {
                 Nenhum programa ativo vinculado
               </Badge>
             )}
+          </div>
+        </div>
+
+        {/* BARRA DE AÇÕES RÁPIDAS DA OBRA */}
+        <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-1.5 text-xs text-muted-foreground font-medium">
+            <Sparkles className="h-3.5 w-3.5 text-metanoia-primary" />
+            <span>Ações rápidas da Obra:</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 text-xs gap-1.5 border-slate-200 hover:border-amber-300 hover:bg-amber-50/60 text-slate-700 hover:text-amber-950 transition-colors shadow-2xs"
+              onClick={() => navigate(`/admin/balancos?company_id=${company.id}&new=true`)}
+              title="Criar novo ciclo do Balanço do Desafio para esta Obra"
+            >
+              <Scale className="h-3.5 w-3.5 text-amber-600" />
+              <span>Criar balanço</span>
+            </Button>
+
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 text-xs gap-1.5 border-slate-200 hover:border-blue-300 hover:bg-blue-50/60 text-slate-700 hover:text-blue-950 transition-colors shadow-2xs"
+              onClick={() => navigate(`/admin/surveys?company_id=${company.id}`)}
+              title="Abrir pesquisas no contexto desta Obra para selecionar e enviar"
+            >
+              <ClipboardList className="h-3.5 w-3.5 text-blue-600" />
+              <span>Disparar pesquisa</span>
+            </Button>
+
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 text-xs gap-1.5 border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/60 text-slate-700 hover:text-emerald-950 transition-colors shadow-2xs"
+              onClick={() => navigate(`/participants/new?company_id=${company.id}`)}
+              title="Cadastrar colaborador já vinculado a esta Obra (programa opcional)"
+            >
+              <UserPlus className="h-3.5 w-3.5 text-emerald-600" />
+              <span>Adicionar colaborador</span>
+            </Button>
+
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 text-xs gap-1.5 border-slate-200 hover:border-metanoia-primary/40 hover:bg-metanoia-primary/5 text-slate-700 hover:text-metanoia-primary transition-colors shadow-2xs"
+              onClick={() => setInteractionDialogOpen(true)}
+              title="Abrir o Caderno no fluxo de preparação usando esta Obra como referência"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-metanoia-primary" />
+              <span>Preparar interação</span>
+            </Button>
           </div>
         </div>
 

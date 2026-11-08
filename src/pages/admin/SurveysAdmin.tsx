@@ -1,16 +1,26 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   getSurveys,
   getSurveyAssignments,
   getSurveyResponses,
   SurveyRecord,
 } from '@/services/surveys'
+import { getCompany, CompanyRecord } from '@/services/companies'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { ClipboardList, Users, CheckCircle2, ArrowRight, ShieldCheck, FileText } from 'lucide-react'
+import {
+  ClipboardList,
+  Users,
+  CheckCircle2,
+  ArrowRight,
+  ShieldCheck,
+  FileText,
+  Building2,
+  X,
+} from 'lucide-react'
 
 interface SurveyStats {
   survey: SurveyRecord
@@ -20,8 +30,22 @@ interface SurveyStats {
 }
 
 export default function SurveysAdmin() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const companyId = searchParams.get('company_id') || ''
+
+  const [company, setCompany] = useState<CompanyRecord | null>(null)
   const [loading, setLoading] = useState(true)
   const [surveysStats, setSurveysStats] = useState<SurveyStats[]>([])
+
+  useEffect(() => {
+    if (companyId) {
+      getCompany(companyId)
+        .then(setCompany)
+        .catch(() => setCompany(null))
+    } else {
+      setCompany(null)
+    }
+  }, [companyId])
 
   useEffect(() => {
     async function loadData() {
@@ -90,6 +114,26 @@ export default function SurveysAdmin() {
             Gerencie pesquisas e diagnósticos do piloto Metanoia, atribua manualmente a
             participantes e acompanhe as respostas ordenadas.
           </p>
+          {company && (
+            <div className="mt-2.5 inline-flex items-center gap-2 px-3 py-1 bg-amber-50 border border-amber-200/80 rounded-lg text-xs text-amber-900">
+              <Building2 className="w-3.5 h-3.5 text-amber-700" />
+              <span>
+                Contexto da Obra: <strong>{company.name}</strong>
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = new URLSearchParams(searchParams)
+                  next.delete('company_id')
+                  setSearchParams(next)
+                }}
+                className="ml-1 text-amber-700 hover:text-amber-900"
+                title="Limpar contexto da Obra"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="flex items-center gap-2">
@@ -190,7 +234,13 @@ export default function SurveysAdmin() {
                     size="sm"
                     className="bg-primary hover:bg-primary/90 text-white gap-1.5"
                   >
-                    <Link to={`/admin/pesquisas/${survey.id}`}>
+                    <Link
+                      to={
+                        companyId
+                          ? `/admin/pesquisas/${survey.id}?company_id=${companyId}`
+                          : `/admin/pesquisas/${survey.id}`
+                      }
+                    >
                       <span>Gerenciar & Respostas</span>
                       <ArrowRight className="w-3.5 h-3.5" />
                     </Link>

@@ -1,6 +1,7 @@
 import { useEffect, useState, useMemo } from 'react'
-import { useParams, Link } from 'react-router-dom'
+import { useParams, Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/hooks/use-auth'
+import { getCompany, CompanyRecord } from '@/services/companies'
 import {
   getSurvey,
   getSurveyItems,
@@ -50,13 +51,18 @@ import {
   AlertCircle,
   FileText,
   Calendar,
+  Building2,
+  X,
 } from 'lucide-react'
 
 export default function SurveyDetailAdmin() {
   const { id } = useParams<{ id: string }>()
   const { user } = useAuth()
   const { toast } = useToast()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const companyId = searchParams.get('company_id') || ''
 
+  const [company, setCompany] = useState<CompanyRecord | null>(null)
   const [loading, setLoading] = useState(true)
   const [survey, setSurvey] = useState<SurveyRecord | null>(null)
   const [items, setItems] = useState<SurveyItemRecord[]>([])
@@ -106,6 +112,16 @@ export default function SurveyDetailAdmin() {
   }
 
   useEffect(() => {
+    if (companyId) {
+      getCompany(companyId)
+        .then(setCompany)
+        .catch(() => setCompany(null))
+    } else {
+      setCompany(null)
+    }
+  }, [companyId])
+
+  useEffect(() => {
     loadData()
   }, [id])
 
@@ -118,10 +134,28 @@ export default function SurveyDetailAdmin() {
     [assignments],
   )
 
-  const availableParticipants = useMemo(
-    () => allParticipants.filter((p) => !assignedParticipantIds.has(p.id)),
-    [allParticipants, assignedParticipantIds],
-  )
+  const availableParticipants = useMemo(() => {
+    const unassigned = allParticipants.filter((p) => !assignedParticipantIds.has(p.id))
+    if (!companyId && !company?.name) return unassigned
+    // Se há contexto de empresa, priorizar/filtrar participantes da obra
+    return unassigned.filter((p) => {
+      if (companyId && p.company_id === companyId) return true
+      if (company?.name && p.company?.toLowerCase() === company.name.toLowerCase()) return true
+      return false
+    })
+  }, [allParticipants, assignedParticipantIds, companyId, company])
+
+  // Lista secundária com os demais participantes caso o educador queira atribuir fora da obra
+  const otherAvailableParticipants = useMemo(() => {
+    if (!companyId && !company?.name) return []
+    const unassigned = allParticipants.filter((p) => !assignedParticipantIds.has(p.id))
+    return unassigned.filter((p) => {
+      const matchCompany =
+        (companyId && p.company_id === companyId) ||
+        (company?.name && p.company?.toLowerCase() === company.name.toLowerCase())
+      return !matchCompany
+    })
+  }, [allParticipants, assignedParticipantIds, companyId, company])
 
   // Handlers de atribuição
   const handleAssign = async () => {
@@ -217,12 +251,20 @@ export default function SurveyDetailAdmin() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-stone-200 pb-4">
         <div>
           <Link
-            to="/admin/pesquisas"
+            to={companyId ? `/admin/pesquisas?company_id=${companyId}` : '/admin/pesquisas'}
             className="inline-flex items-center text-xs font-medium text-stone-500 hover:text-stone-900 transition-colors mb-2"
           >
             <ArrowLeft className="w-3.5 h-3.5 mr-1" />
             <span>Voltar para Biblioteca de Pesquisas</span>
           </Link>
+          {company && (
+            <div className="mb-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-amber-50 border border-amber-200/80 rounded-md text-xs text-amber-900">
+              <Building2 className="w-3 h-3 text-amber-700" />
+              <span>
+                Obra em foco: <strong>{company.name}</strong>
+              </span>
+            </div>
+          )}
           <div className="flex items-center gap-3">
             <h1 className="text-2xl sm:text-3xl font-serif font-bold text-stone-900 tracking-tight">
               {survey.titulo}
@@ -556,16 +598,35 @@ export default function SurveyDetailAdmin() {
                   <SelectValue placeholder="Escolha um participante..." />
                 </SelectTrigger>
                 <SelectContent className="max-h-64">
-                  {availableParticipants.length === 0 ? (
+                  {availableParticipants.length === 0 && otherAvailableParticipants.length === 0 ? (
                     <div className="p-3 text-xs text-stone-400 text-center">
                       Todos os participantes ativos já possuem esta atribuição.
                     </div>
                   ) : (
-                    availableParticipants.map((p) => (
-                      <SelectItem key={p.id} value={p.id} className="text-xs">
-                        {p.name} {p.company ? `(${p.company})` : ''}
-                      </SelectItem>
-                    ))
+                    <>
+                      {company && availableParticipants.length > 0 && (
+                        <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-amber-800 bg-amber-50/80">
+                          Colaboradores da Obra ({company.name})
+                        </div>
+                      )}
+                      {availableParticipants.map((p) => (
+                        <SelectItem key={p.id} value={p.id} className="text-xs">
+                          {p.name} {p.role ? `• ${p.role}` : ''} {p.company ? `(${p.company})` : ''}
+                        </SelectItem>
+                      ))}
+                      {otherAvailableParticipants.length > 0 && (
+                        <>
+                          <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-stone-500 bg-stone-100">
+                            Outras Obras / Participantes
+                          </div>
+                          {otherAvailableParticipants.map((p) => (
+                            <SelectItem key={p.id} value={p.id} className="text-xs">
+                              {p.name} {p.company ? `(${p.company})` : ''}
+                            </SelectItem>
+                          ))}
+                        </>
+                      )}
+                    </>
                   )}
                 </SelectContent>
               </Select>

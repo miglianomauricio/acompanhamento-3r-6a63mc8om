@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import pb from '@/lib/pocketbase/client'
 import { useAuth } from '@/hooks/use-auth'
 import { Button } from '@/components/ui/button'
@@ -45,6 +45,8 @@ export default function ParticipantForm() {
   const { id } = useParams()
   const isEdit = !!id
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const paramCompanyId = searchParams.get('company_id') || ''
   const { user } = useAuth()
   const educatorProgramIds = useEducatorPrograms()
   const { toast } = useToast()
@@ -80,9 +82,21 @@ export default function ParticipantForm() {
       .then((edus) => setEducatorsList(edus))
       .catch(() => {})
     getCompanies()
-      .then((comps) => setCompaniesList(comps))
+      .then((comps) => {
+        setCompaniesList(comps)
+        if (!isEdit && paramCompanyId) {
+          const matched = comps.find((c) => c.id === paramCompanyId)
+          if (matched) {
+            setFormData((prev) => ({
+              ...prev,
+              company_id: matched.id,
+              company: matched.name,
+            }))
+          }
+        }
+      })
       .catch(() => {})
-  }, [])
+  }, [isEdit, paramCompanyId])
 
   useEffect(() => {
     if (isEdit && id) {
@@ -166,13 +180,19 @@ export default function ParticipantForm() {
     if (!formData.name.trim()) {
       return toast({ description: 'Nome é obrigatório.', variant: 'destructive' })
     }
-    if (selectedPrograms.length === 0) {
-      return toast({ description: 'Selecione ao menos um programa.', variant: 'destructive' })
+    // Se o colaborador NÃO estiver vinculado a uma Obra, exige ao menos um programa.
+    // Se estiver vinculado a uma Obra (company_id ou company), o programa é opcional.
+    const hasCompany = Boolean(formData.company_id || formData.company.trim())
+    if (!hasCompany && selectedPrograms.length === 0) {
+      return toast({
+        description: 'Vincule a uma Obra ou selecione ao menos um programa.',
+        variant: 'destructive',
+      })
     }
     setLoading(true)
     setFieldErrors({})
     try {
-      const primaryProgramId = selectedPrograms[0]?.program_id || formData.program_id
+      const primaryProgramId = selectedPrograms[0]?.program_id || formData.program_id || ''
       const primaryEducatorId = selectedPrograms[0]?.educador_id || formData.educador_id || user?.id
 
       const fd = new FormData()
@@ -187,7 +207,11 @@ export default function ParticipantForm() {
         fd.append('company_id', '')
       }
       fd.append('role', formData.role)
-      fd.append('program_id', primaryProgramId)
+      if (primaryProgramId) {
+        fd.append('program_id', primaryProgramId)
+      } else {
+        fd.append('program_id', '')
+      }
       if (primaryEducatorId) {
         fd.append('educador_id', primaryEducatorId)
       }
@@ -389,10 +413,16 @@ export default function ParticipantForm() {
           {/* Programas Múltiplos com Educador Próprio */}
           <div className="space-y-3 pt-2">
             <div>
-              <Label className="text-base font-semibold">Programas Metanoia do Cliente *</Label>
+              <Label className="text-base font-semibold">
+                Programas Metanoia do Cliente{' '}
+                <span className="text-xs font-normal text-muted-foreground">
+                  (obrigatório apenas se não vinculado a uma Obra)
+                </span>
+              </Label>
               <p className="text-xs text-muted-foreground mt-0.5">
-                O cliente pode participar de vários programas ao mesmo tempo na mesma jornada única.
-                Defina o educador próprio por programa.
+                O cliente pode participar de vários programas ao mesmo tempo na mesma jornada única,
+                ou ser apenas colaborador vinculado à Obra. Defina o educador próprio por programa
+                quando aplicável.
               </p>
             </div>
 
