@@ -1046,6 +1046,164 @@ routerAdd('GET', '/backend/v1/balanco/detail', function (e) {
     }
   } catch (_) {}
 
+  // ---------------------------------------------------------------------------
+  // Acompanhamento Nominal e Estatísticas Avançadas
+  // ---------------------------------------------------------------------------
+  var stats = {
+    total_convidados: invitesOut.length,
+    iniciadas: 0,
+    concluidas: 0,
+    em_andamento: 0,
+    sem_participacao: 0,
+    adesao_percent: null,
+    concluidas_unicas: 0,
+    concluidas_sem_match: 0,
+  }
+
+  var nominalList = []
+  var matchedPartIds = {}
+  var uniqueConcludedInvites = 0
+  var pendingMatchesCount = 0
+
+  function normName(s) {
+    if (!s) return ''
+    return String(s)
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .trim()
+      .replace(/\s+/g, ' ')
+  }
+
+  // Mapear cada convite para a nominalList
+  for (var invIdx = 0; invIdx < invitesOut.length; invIdx++) {
+    var inv = invitesOut[invIdx]
+    var matchedPart = null
+    if (inv.matched_participation_id) {
+      for (var pmi = 0; pmi < partList.length; pmi++) {
+        if (partList[pmi].id === inv.matched_participation_id) {
+          matchedPart = partList[pmi]
+          matchedPartIds[matchedPart.id] = inv.id
+          break
+        }
+      }
+    }
+
+    var situacao = 'Aguardando participação'
+    var situacaoRaw = 'aguardando'
+    var matchStatus = 'none'
+    var lastActivity = inv.updated || inv.created || ''
+    var matchNote = ''
+
+    if (inv.status === 'correspondencia_pendente') {
+      situacao = 'Correspondência pendente'
+      situacaoRaw = 'correspondencia_pendente'
+      matchStatus = 'pending'
+      pendingMatchesCount++
+      matchNote = 'Ambiguidade ou múltiplos registros com nome semelhante'
+    } else if (matchedPart) {
+      if (matchedPart.status === 'concluida') {
+        situacao = 'Concluído'
+        situacaoRaw = 'concluido'
+        uniqueConcludedInvites++
+      } else {
+        situacao = 'Em andamento'
+        situacaoRaw = 'em_andamento'
+      }
+      matchStatus = inv.match_confirmed ? 'confirmed' : 'pending'
+      lastActivity = matchedPart.updated || matchedPart.created || lastActivity
+      matchNote = inv.match_confirmed
+        ? 'Correspondência confirmada'
+        : 'Correspondência automática estrita'
+    } else if (inv.status === 'concluido') {
+      situacao = 'Concluído'
+      situacaoRaw = 'concluido'
+      uniqueConcludedInvites++
+    } else if (inv.status === 'em_andamento') {
+      situacao = 'Em andamento'
+      situacaoRaw = 'em_andamento'
+    }
+
+    nominalList.push({
+      id: 'inv-' + inv.id,
+      source: 'invite',
+      invite_id: inv.id,
+      participation_id: matchedPart ? matchedPart.id : undefined,
+      name: inv.name,
+      celular: (matchedPart && matchedPart.celular) || inv.celular || '',
+      situacao: situacao,
+      situacao_raw: situacaoRaw,
+      last_activity: lastActivity,
+      match_status: matchStatus,
+      matched_participation_id:
+        inv.matched_participation_id || (matchedPart ? matchedPart.id : undefined),
+      match_note: matchNote,
+    })
+  }
+
+  // Adicionar participações de colaboradores que NÃO foram associadas a nenhum convite da lista
+  for (var p2 = 0; p2 < partList.length; p2++) {
+    var colabPart = partList[p2]
+    if (colabPart.role !== 'colaborador') continue
+    if (matchedPartIds[colabPart.id]) continue // Já associada a um convite
+
+    var pSituacao = colabPart.status === 'concluida' ? 'Concluído' : 'Em andamento'
+    if (invitesOut.length > 0) {
+      // Se há lista de convidados mas a participação está fora da lista ou ambígua
+      pSituacao = 'Correspondência pendente'
+      pendingMatchesCount++
+    }
+
+    nominalList.push({
+      id: 'part-' + colabPart.id,
+      source: 'participation',
+      participation_id: colabPart.id,
+      name: colabPart.display_name || 'Sem nome informado',
+      celular: colabPart.celular || '',
+      situacao: pSituacao,
+      situacao_raw: colabPart.status,
+      last_activity: colabPart.updated || colabPart.created || '',
+      match_status: 'unmatched_participation',
+      match_note: invitesOut.length > 0 ? 'Participação fora da lista ou não associada' : '',
+    })
+
+    if (colabPart.status === 'concluida') {
+      stats.concluidas_sem_match++
+    }
+  }
+
+  // Contagens para os cards de estatísticas (baseado nos colaboradores)
+  var colabParts = partList.filter(function (cp) {
+    return cp.role === 'colaborador'
+  })
+  stats.iniciadas = colabParts.length
+  stats.concluidas = colabParts.filter(function (cp) {
+    return cp.status === 'concluida'
+  }).length
+  stats.em_andamento = colabParts.filter(function (cp) {
+    return cp.status === 'em_andamento'
+  }).length
+
+  if (invitesOut.length > 0) {
+    stats.sem_participacao = invitesOut.filter(function (inv) {
+      return !inv.matched_participation_id && inv.status === 'aguardando'
+    }).length
+    stats.concluidas_unicas = uniqueConcludedInvites
+
+    // Regra de ouro da adesão:
+    // 1. Calculado sobre convidados ÚNICOS concluídos (não duplicar se mesma pessoa responder 2x).
+    // 2. NUNCA exibe 100% enquanto houver participações concluídas com correspondência pendente.
+    var rawPercent = Math.round((uniqueConcludedInvites / invitesOut.length) * 100)
+    if (rawPercent > 100) rawPercent = 100
+    if (rawPercent === 100 && (pendingMatchesCount > 0 || stats.concluidas_sem_match > 0)) {
+      rawPercent = 99 // Bloqueia 100% enquanto houver pendência
+    }
+    stats.adesao_percent = rawPercent
+  } else {
+    stats.sem_participacao = 0
+    stats.adesao_percent = null // Sem lista, não calcula percentual de adesão
+  }
+
   // proposal — dimensões com perguntas por papel, para edição no painel
   var proposal = {
     transformation_pretendida: balance.getString('transformation_pretendida'),
@@ -1142,6 +1300,8 @@ routerAdd('GET', '/backend/v1/balanco/detail', function (e) {
     counts: { total: partList.length, concluidas: concluidas },
     participations: partList,
     invites: invitesOut,
+    stats: stats,
+    nominal_list: nominalList,
   })
 })
 

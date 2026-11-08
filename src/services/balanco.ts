@@ -112,13 +112,16 @@ export async function balancoStart(params: {
   progress: BalancoProgress | null
   closed?: boolean
 }> {
-  const data = await postPublic<{
+  return pb.send('/backend/v1/balanco/start', {
+    method: 'POST',
+    body: params,
+  }) as Promise<{
     id: string
     status: string
     instrument_version: number
     progress: BalancoProgress | null
-  }>('/backend/v1/balanco/start', params)
-  return data
+    closed?: boolean
+  }>
 }
 export interface BalancoProgress {
   items: { question_id: string; status: string; awaiting_followup: boolean; followups: number }[]

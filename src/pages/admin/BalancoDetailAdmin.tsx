@@ -7,6 +7,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
@@ -1378,6 +1379,274 @@ export default function BalancoDetailAdmin() {
             >
               Inserir
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* DIÁLOGO: Gestão de Colaboradores Convidados (Individual e Colagem em Lote) */}
+      <Dialog open={inviteModalOpen} onOpenChange={setInviteModalOpen}>
+        <DialogContent className="max-w-2xl max-h-[90vh] flex flex-col">
+          <DialogHeader>
+            <DialogTitle className="flex items-center justify-between">
+              <span>Colaboradores Convidados</span>
+              <Badge variant="secondary" className="text-xs">
+                Total: {inviteList.length}
+              </Badge>
+            </DialogTitle>
+            <DialogDescription>
+              Defina os colaboradores selecionados para o Balanço. Cole vários nomes (um por linha)
+              ou adicione individualmente com celular opcional. A coleta funciona normalmente mesmo
+              sem lista.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="flex items-center gap-2 border-b pb-2">
+            <Button
+              type="button"
+              size="sm"
+              variant={!bulkMode ? 'default' : 'ghost'}
+              onClick={() => setBulkMode(false)}
+              className="text-xs"
+            >
+              Adicionar individualmente
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant={bulkMode ? 'default' : 'ghost'}
+              onClick={() => setBulkMode(true)}
+              className="text-xs"
+            >
+              Colar vários nomes (em lote)
+            </Button>
+          </div>
+
+          <div className="flex-1 overflow-y-auto space-y-4 py-2 pr-1">
+            {bulkMode ? (
+              <div className="space-y-2">
+                <label className="text-xs font-medium text-muted-foreground">
+                  Cole a lista de nomes (um por linha). Se desejar, inclua o celular separado por
+                  vírgula ou ponto-e-vírgula (ex: <code>Maria Souza, (11) 99999-8888</code>):
+                </label>
+                <Textarea
+                  rows={8}
+                  value={bulkNames}
+                  onChange={(e) => setBulkNames(e.target.value)}
+                  placeholder="Carlos Alberto&#10;Fernanda Lima, (11) 98765-4321&#10;João Mendes"
+                  className="font-mono text-xs"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    const lines = bulkNames.split('\n')
+                    const newItems: BalancoInviteItem[] = []
+                    for (const line of lines) {
+                      const trimmed = line.trim()
+                      if (!trimmed) continue
+                      const parts = trimmed.split(/[,;]/)
+                      const name = parts[0]?.trim() || ''
+                      const cel = parts[1]?.trim() || ''
+                      if (name) {
+                        newItems.push({
+                          name,
+                          celular: cel,
+                          status: 'aguardando',
+                        })
+                      }
+                    }
+                    if (newItems.length === 0) {
+                      toast({
+                        title: 'Nenhum nome válido encontrado na colagem',
+                        variant: 'destructive',
+                      })
+                      return
+                    }
+                    setInviteList((prev) => [...prev, ...newItems])
+                    setBulkNames('')
+                    setBulkMode(false)
+                    toast({ title: `${newItems.length} convidados adicionados à lista` })
+                  }}
+                >
+                  <Plus className="h-3.5 w-3.5 mr-1" /> Processar e adicionar à lista
+                </Button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end bg-muted/30 p-3 rounded-lg border">
+                <div className="sm:col-span-6 space-y-1">
+                  <label className="text-xs font-medium text-muted-foreground">
+                    Nome do colaborador *
+                  </label>
+                  <Input
+                    placeholder="Nome completo"
+                    value={newInviteName}
+                    onChange={(e) => setNewInviteName(e.target.value)}
+                    className="h-8 text-xs"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault()
+                        if (!newInviteName.trim()) return
+                        setInviteList((prev) => [
+                          ...prev,
+                          {
+                            name: newInviteName.trim(),
+                            celular: newInviteCelular.trim(),
+                            status: 'aguardando',
+                          },
+                        ])
+                        setNewInviteName('')
+                        setNewInviteCelular('')
+                      }
+                    }}
+                  />
+                </div>
+                <div className="sm:col-span-4 space-y-1">
+                  <label className="text-xs font-medium text-muted-foreground">
+                    Celular (opcional)
+                  </label>
+                  <Input
+                    placeholder="(XX) 9XXXX-XXXX"
+                    value={newInviteCelular}
+                    onChange={(e) => setNewInviteCelular(e.target.value)}
+                    className="h-8 text-xs font-mono"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="w-full h-8 text-xs"
+                    onClick={() => {
+                      if (!newInviteName.trim()) {
+                        toast({ title: 'Informe o nome do colaborador', variant: 'destructive' })
+                        return
+                      }
+                      setInviteList((prev) => [
+                        ...prev,
+                        {
+                          name: newInviteName.trim(),
+                          celular: newInviteCelular.trim(),
+                          status: 'aguardando',
+                        },
+                      ])
+                      setNewInviteName('')
+                      setNewInviteCelular('')
+                    }}
+                  >
+                    <Plus className="h-3.5 w-3.5 mr-1" /> Adicionar
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {/* Lista com correção e remoção */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
+                <span>Lista atual ({inviteList.length})</span>
+                {inviteList.length > 0 && (
+                  <span className="text-[11px]">
+                    Você pode editar nomes e celulares diretamente
+                  </span>
+                )}
+              </div>
+
+              {inviteList.length === 0 ? (
+                <div className="text-center py-6 border rounded-md text-xs text-muted-foreground bg-muted/10">
+                  Nenhum colaborador adicionado ainda. Cole uma lista ou insira individualmente
+                  acima.
+                </div>
+              ) : (
+                <div className="border rounded-md divide-y max-h-60 overflow-y-auto">
+                  {inviteList.map((item, idx) => (
+                    <div
+                      key={item.id || `idx-${idx}`}
+                      className="p-2 flex items-center gap-2 hover:bg-muted/20 text-xs"
+                    >
+                      <span className="w-6 text-center text-muted-foreground font-mono text-[11px]">
+                        {idx + 1}.
+                      </span>
+                      <Input
+                        value={item.name}
+                        onChange={(e) => {
+                          const val = e.target.value
+                          setInviteList((prev) =>
+                            prev.map((it, i) => (i === idx ? { ...it, name: val } : it)),
+                          )
+                        }}
+                        className="h-7 text-xs flex-1"
+                        placeholder="Nome do colaborador"
+                      />
+                      <Input
+                        value={item.celular || ''}
+                        onChange={(e) => {
+                          const val = e.target.value
+                          setInviteList((prev) =>
+                            prev.map((it, i) => (i === idx ? { ...it, celular: val } : it)),
+                          )
+                        }}
+                        className="h-7 text-xs font-mono w-32"
+                        placeholder="Celular"
+                      />
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        className="h-7 w-7 text-destructive hover:bg-destructive/10 shrink-0"
+                        onClick={() => {
+                          setInviteList((prev) => prev.filter((_, i) => i !== idx))
+                        }}
+                        title="Remover da lista"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <DialogFooter className="border-t pt-3 flex flex-row items-center justify-between sm:justify-between">
+            <span className="text-xs text-muted-foreground">
+              Total: <strong>{inviteList.length}</strong> colaborador(es)
+            </span>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setInviteModalOpen(false)}
+                disabled={savingInvites}
+              >
+                Cancelar
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={async () => {
+                  setSavingInvites(true)
+                  try {
+                    // delete_missing = true para refletir remoções feitas pelo educador
+                    await saveBalancoInvites(id, inviteList, true)
+                    toast({ title: 'Lista de convidados salva com sucesso!' })
+                    setInviteModalOpen(false)
+                    await load()
+                  } catch (err) {
+                    toast({
+                      title: 'Erro ao salvar convidados',
+                      description: String(err),
+                      variant: 'destructive',
+                    })
+                  } finally {
+                    setSavingInvites(false)
+                  }
+                }}
+                disabled={savingInvites}
+              >
+                {savingInvites ? 'Salvando...' : 'Salvar lista'}
+              </Button>
+            </div>
           </DialogFooter>
         </DialogContent>
       </Dialog>
