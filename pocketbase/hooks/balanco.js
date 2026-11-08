@@ -222,7 +222,7 @@ function handleBalancoState(e) {
   const linkToken = typeof body.token === 'string' ? body.token.trim() : ''
   const auth = e.auth
 
-  function ownAnswers(participationId) {
+  function ownAnswers(participationId, balanceId) {
     var out = []
     var answers = $app.findRecordsByFilter(
       'challenge_answers',
@@ -231,13 +231,18 @@ function handleBalancoState(e) {
       0,
       0,
     )
+    var answeredQIds = {}
     for (var i = 0; i < answers.length; i++) {
       var a = answers[i]
+      var qId = a.getString('question_id')
+      answeredQIds[qId] = true
       var qText = ''
       var qDim = ''
+      var qOrder = 0
       try {
-        var q = $app.findRecordById('challenge_questions', a.getString('question_id'))
+        var q = $app.findRecordById('challenge_questions', qId)
         qText = q.getString('text')
+        qOrder = q.getInt('order')
         try {
           var d = $app.findRecordById('challenge_dimensions', q.getString('dimension_id'))
           qDim = d.getString('title')
@@ -245,15 +250,65 @@ function handleBalancoState(e) {
       } catch (_) {}
       out.push({
         id: a.id,
-        question_id: a.getString('question_id'),
+        question_id: qId,
         question_text: qText,
         dimension: qDim,
         text: a.getString('text'),
         origin: a.getString('origin'),
         skipped: a.getBool('skipped'),
         followups: JSON.parse(a.getString('followups') || '[]'),
+        order: qOrder,
       })
     }
+
+    // Se a participação já tem itens no progress que foram pulados sem criar registro em challenge_answers,
+    // ou se há perguntas do balanço puladas na finalização, incluir para que o colaborador veja todas
+    if (balanceId) {
+      try {
+        var part = $app.findRecordById('challenge_participations', participationId)
+        var prog = JSON.parse(part.getString('progress') || 'null')
+        if (prog && Array.isArray(prog.items)) {
+          for (var pi = 0; pi < prog.items.length; pi++) {
+            var item = prog.items[pi]
+            if (
+              item &&
+              (item.status === 'pulada' || item.status === 'nao_iniciada') &&
+              !answeredQIds[item.question_id]
+            ) {
+              var pQText = ''
+              var pQDim = ''
+              var pQOrder = pi
+              try {
+                var pq = $app.findRecordById('challenge_questions', item.question_id)
+                pQText = pq.getString('text')
+                pQOrder = pq.getInt('order')
+                try {
+                  var pd = $app.findRecordById('challenge_dimensions', pq.getString('dimension_id'))
+                  pQDim = pd.getString('title')
+                } catch (_) {}
+              } catch (_) {}
+              out.push({
+                id: 'skipped-' + item.question_id,
+                question_id: item.question_id,
+                question_text: pQText,
+                dimension: pQDim,
+                text: '',
+                origin: 'digitado',
+                skipped: true,
+                followups: [],
+                order: pQOrder,
+              })
+              answeredQIds[item.question_id] = true
+            }
+          }
+        }
+      } catch (_) {}
+    }
+
+    // Ordenar pelas perguntas
+    out.sort(function (x, y) {
+      return (x.order || 0) - (y.order || 0)
+    })
     return out
   }
 
@@ -287,7 +342,7 @@ function handleBalancoState(e) {
         status: p.getString('status'),
         progress: JSON.parse(p.getString('progress') || 'null'),
         instrument_version: p.getInt('instrument_version'),
-        answers: ownAnswers(p.id),
+        answers: ownAnswers(p.id, bal.id),
       }
     } catch (_) {}
     return e.json(200, resp)
@@ -364,7 +419,7 @@ function handleBalancoState(e) {
         status: mine.getString('status'),
         progress: JSON.parse(mine.getString('progress') || 'null'),
         instrument_version: mine.getInt('instrument_version'),
-        answers: ownAnswers(mine.id),
+        answers: ownAnswers(mine.id, b.id),
       }
     } catch (_) {}
     if (b.getString('status') === 'devolutiva_publicada') {

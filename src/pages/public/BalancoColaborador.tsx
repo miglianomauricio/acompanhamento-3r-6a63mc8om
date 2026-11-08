@@ -1,20 +1,33 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import { useParams } from 'react-router-dom'
 import { MetanoiaLogo } from '@/components/MetanoiaLogo'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
-import { Card, CardContent } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Progress } from '@/components/ui/progress'
-import { Loader2, Mic, MicOff, Send, SkipForward, ShieldCheck, RotateCcw } from 'lucide-react'
+import {
+  Loader2,
+  Mic,
+  MicOff,
+  Send,
+  SkipForward,
+  ShieldCheck,
+  CheckCircle2,
+  FileText,
+  ArrowLeft,
+  AlertCircle,
+  HelpCircle,
+} from 'lucide-react'
 import {
   balancoStart,
   balancoState,
   balancoInteract,
   balancoFinish,
   BalancoProgress,
+  BalancoAnswer,
 } from '@/services/balanco'
 import { useSpeechDictation } from '@/hooks/use-speech-dictation'
 
@@ -42,7 +55,7 @@ function getSessionToken(linkToken: string): string {
   return token
 }
 
-type Stage = 'intro' | 'conversa' | 'fim'
+type Stage = 'intro' | 'conversa' | 'fim' | 'respostas'
 
 export default function BalancoColaborador() {
   const { token = '' } = useParams()
@@ -60,12 +73,36 @@ export default function BalancoColaborador() {
   const [progress, setProgress] = useState<BalancoProgress | null>(null)
   const [done, setDone] = useState(false)
   const [sending, setSending] = useState(false)
+  const [finishing, setFinishing] = useState(false)
   const [text, setText] = useState('')
   const scrollRef = useRef<HTMLDivElement>(null)
+
+  // Minhas respostas consultadas do backend
+  const [myAnswers, setMyAnswers] = useState<BalancoAnswer[]>([])
+  const [loadingAnswers, setLoadingAnswers] = useState(false)
+  const [answersError, setAnswersError] = useState('')
 
   const dictation = useSpeechDictation((t) => setText((prev) => (prev ? prev + ' ' + t : t)))
 
   const cleanToken = (token || '').trim()
+
+  const loadAnswers = useCallback(async () => {
+    if (!cleanToken) return
+    setLoadingAnswers(true)
+    setAnswersError('')
+    try {
+      const st = await balancoState({ token: cleanToken, session_token: sessionToken })
+      const answers = st.participacao?.answers || []
+      setMyAnswers(answers)
+      if (answers.length === 0) {
+        setAnswersError('Nenhuma resposta encontrada para esta sessão.')
+      }
+    } catch {
+      setAnswersError('Não foi possível carregar suas respostas. Tente novamente.')
+    } finally {
+      setLoadingAnswers(false)
+    }
+  }, [cleanToken, sessionToken])
 
   // Estado do link: empresa/desafio + participação existente (retomada sem duplicar)
   useEffect(() => {
@@ -82,8 +119,7 @@ export default function BalancoColaborador() {
       }
 
       try {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const st: any = await balancoState({ token: cleanToken, session_token: sessionToken })
+        const st = await balancoState({ token: cleanToken, session_token: sessionToken })
         if (!alive) return
         setCompanyName(st.company_name || '')
         setChallengeText(st.challenge_text || '')
@@ -97,6 +133,9 @@ export default function BalancoColaborador() {
           setStage('conversa')
         } else if (p && p.status === 'concluida') {
           setDone(true)
+          if (p.answers && p.answers.length > 0) {
+            setMyAnswers(p.answers)
+          }
           setStage('fim')
         }
       } catch {
@@ -151,7 +190,7 @@ export default function BalancoColaborador() {
   }
 
   const send = async (value: string, skip = false, origin: 'digitado' | 'ditado' = 'digitado') => {
-    if (sending) return
+    if (sending || finishing) return
     setSending(true)
     setError('')
     try {
@@ -167,13 +206,28 @@ export default function BalancoColaborador() {
       setDone(res.done)
       setText('')
       if (res.done) {
-        await balancoFinish({ token: cleanToken, session_token: sessionToken }).catch(() => {})
+        setFinishing(true)
+        try {
+          await balancoFinish({ token: cleanToken, session_token: sessionToken })
+        } catch {
+          // segue mesmo com aviso se o interact já concluiu
+        }
+        // Carregar as respostas salvas para ter na tela de conclusão
+        await loadAnswers()
+        setFinishing(false)
         setStage('fim')
       }
     } catch {
       setError('Falha ao enviar. Tente novamente.')
     } finally {
       setSending(false)
+    }
+  }
+
+  const handleOpenAnswers = async () => {
+    setStage('respostas')
+    if (myAnswers.length === 0) {
+      await loadAnswers()
     }
   }
 
@@ -345,18 +399,154 @@ export default function BalancoColaborador() {
               </p>
             </div>
           </div>
-        ) : (
+        ) : stage === 'fim' ? (
           <Card>
-            <CardContent className="space-y-3 py-10 text-center">
-              <p className="text-lg font-medium">Obrigado por compartilhar suas percepções!</p>
-              <p className="text-sm text-muted-foreground">
-                Sua contribuição foi registrada e será tratada com cuidado pela metanoia.
+            <CardContent className="space-y-4 py-8 text-center">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
+                <CheckCircle2 className="h-6 w-6" />
+              </div>
+              <div className="space-y-1">
+                <p className="text-lg font-semibold text-foreground">
+                  Obrigado por compartilhar suas percepções!
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  Sua contribuição foi registrada com sucesso e será tratada com sigilo pela
+                  Metanoia.
+                </p>
+              </div>
+
+              <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
+                <Button
+                  variant="default"
+                  size="default"
+                  onClick={handleOpenAnswers}
+                  className="w-full sm:w-auto"
+                >
+                  <FileText className="mr-2 h-4 w-4" /> Ver minhas respostas
+                </Button>
+              </div>
+
+              <p className="text-xs text-muted-foreground pt-2">
+                Suas respostas ficam salvas e você pode consultá-las a qualquer momento por este
+                mesmo link no seu dispositivo.
               </p>
-              <Button variant="outline" size="sm" onClick={() => setStage('intro')}>
-                <RotateCcw className="h-4 w-4" /> Revisar minhas respostas
-              </Button>
             </CardContent>
           </Card>
+        ) : (
+          /* stage === 'respostas' */
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setStage('fim')}
+                className="gap-1 text-xs"
+              >
+                <ArrowLeft className="h-4 w-4" /> Voltar
+              </Button>
+              <Badge variant="outline" className="text-xs">
+                Sessão segura · Somente você vê
+              </Badge>
+            </div>
+
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base sm:text-lg">Minhas respostas registradas</CardTitle>
+                <CardDescription>
+                  {companyName ? `Balanço do Desafio · ${companyName}` : 'Balanço do Desafio'}
+                </CardDescription>
+                {challengeText ? (
+                  <div className="mt-2 rounded-md bg-muted/40 p-2 text-xs text-muted-foreground italic">
+                    "{challengeText}"
+                  </div>
+                ) : null}
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {loadingAnswers ? (
+                  <div className="flex items-center justify-center py-10">
+                    <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                    <span className="ml-2 text-sm text-muted-foreground">
+                      Carregando suas respostas...
+                    </span>
+                  </div>
+                ) : answersError && myAnswers.length === 0 ? (
+                  <div className="rounded-md border border-destructive/40 bg-destructive/10 p-4 text-center space-y-2">
+                    <AlertCircle className="mx-auto h-6 w-6 text-destructive" />
+                    <p className="text-sm text-destructive font-medium">{answersError}</p>
+                    <Button variant="outline" size="sm" onClick={loadAnswers}>
+                      Tentar novamente
+                    </Button>
+                  </div>
+                ) : myAnswers.length === 0 ? (
+                  <div className="rounded-md border border-dashed p-6 text-center space-y-2">
+                    <HelpCircle className="mx-auto h-6 w-6 text-muted-foreground" />
+                    <p className="text-sm text-muted-foreground">
+                      Nenhuma resposta foi registrada para esta participação.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {myAnswers.map((ans, idx) => (
+                      <div
+                        key={ans.id || `ans-${idx}`}
+                        className="rounded-lg border bg-card p-3 sm:p-4 space-y-2"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                            Pergunta {idx + 1}
+                            {ans.dimension ? ` · ${ans.dimension}` : ''}
+                          </span>
+                          {ans.skipped ? (
+                            <Badge variant="secondary" className="text-xs">
+                              Pergunta pulada
+                            </Badge>
+                          ) : (
+                            <Badge
+                              variant="outline"
+                              className="text-xs text-emerald-600 border-emerald-600/30"
+                            >
+                              Respondida
+                            </Badge>
+                          )}
+                        </div>
+
+                        <p className="text-sm font-medium text-foreground">
+                          {ans.question_text || `Pergunta #${idx + 1}`}
+                        </p>
+
+                        <div className="rounded-md bg-muted/40 p-3 text-sm">
+                          {ans.skipped ? (
+                            <p className="text-xs italic text-muted-foreground">
+                              Você optou por não responder a esta pergunta.
+                            </p>
+                          ) : ans.text ? (
+                            <p className="whitespace-pre-line text-foreground/90">{ans.text}</p>
+                          ) : (
+                            <p className="text-xs italic text-muted-foreground">
+                              Sem resposta registrada.
+                            </p>
+                          )}
+                        </div>
+
+                        {ans.followups && ans.followups.length > 0 ? (
+                          <div className="mt-2 space-y-1.5 pl-3 border-l-2 border-primary/30">
+                            <p className="text-xs font-medium text-muted-foreground">
+                              Aprofundamento compartilhado:
+                            </p>
+                            {ans.followups.map((f, fi) => (
+                              <div key={fi} className="rounded bg-muted/20 p-2 text-xs">
+                                <p className="text-foreground/90 whitespace-pre-line">{f.text}</p>
+                              </div>
+                            ))}
+                          </div>
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
         )}
       </main>
     </div>

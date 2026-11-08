@@ -52,10 +52,11 @@ export interface BalancoAnswer {
   origin: string
   skipped: boolean
   followups: { text: string; origin: string; created: string }[]
-  // enriquecido no frontend
+  // enriquecido no backend / frontend
   question_text?: string
   dimension?: string
   audience?: string
+  order?: number
 }
 
 export interface BalancoConsolidationPoint {
@@ -131,12 +132,47 @@ export interface BalancoProgress {
   done?: boolean
 }
 
+export interface BalancoPublicStateResponse {
+  company_name?: string
+  challenge_text?: string
+  balance_status?: string
+  colaborador_identificacao?: string
+  participacao?: {
+    id: string
+    status: string
+    progress: BalancoProgress | null
+    instrument_version: number
+    answers: BalancoAnswer[]
+  } | null
+  balances?: Array<{
+    id: string
+    challenge_text: string
+    transformation_pretendida: string
+    ciclo: string
+    status: string
+    instrument_version: number
+    link_token: string
+    counts: { total: number; concluidas: number }
+    minha_participacao: {
+      id: string
+      status: string
+      progress: BalancoProgress | null
+      instrument_version: number
+      answers: BalancoAnswer[]
+    } | null
+    devolutiva: any
+  }>
+}
+
 export async function balancoState(params: {
   token?: string
   session_token?: string
   balance_id?: string
-}) {
-  return pb.send('/backend/v1/balanco/state', { method: 'POST', body: params })
+}): Promise<BalancoPublicStateResponse> {
+  return pb.send('/backend/v1/balanco/state', {
+    method: 'POST',
+    body: params,
+  }) as Promise<BalancoPublicStateResponse>
 }
 
 export async function balancoInteract(params: {
