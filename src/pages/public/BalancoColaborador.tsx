@@ -54,8 +54,8 @@ export default function BalancoColaborador() {
   const [error, setError] = useState('')
   const [companyName, setCompanyName] = useState('')
   const [challengeText, setChallengeText] = useState('')
-  const [identification, setIdentification] = useState<'anonimo' | 'nome' | null>(null)
   const [displayName, setDisplayName] = useState('')
+  const [celular, setCelular] = useState('')
   const [speech, setSpeech] = useState('')
   const [progress, setProgress] = useState<BalancoProgress | null>(null)
   const [done, setDone] = useState(false)
@@ -98,11 +98,16 @@ export default function BalancoColaborador() {
 
   const begin = async () => {
     setError('')
+    if (!displayName.trim()) {
+      setError('Por favor, informe seu nome completo para continuar.')
+      return
+    }
     try {
       const start = await balancoStart({
         token,
         session_token: sessionToken,
-        display_name: identification === 'nome' ? displayName.trim() : '',
+        display_name: displayName.trim(),
+        celular: celular.trim(),
       })
       if (start.closed) {
         setClosed(true)
@@ -114,8 +119,10 @@ export default function BalancoColaborador() {
         setProgress(first.progress)
       }
       setStage('conversa')
-    } catch {
-      setError('Não foi possível iniciar agora. Tente novamente.')
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error ? err.message : 'Não foi possível iniciar agora. Tente novamente.'
+      setError(msg || 'Não foi possível iniciar agora. Tente novamente.')
     }
   }
 
@@ -199,50 +206,55 @@ export default function BalancoColaborador() {
               </p>
               <p className="mt-1 font-medium leading-relaxed">"{challengeText}"</p>
             </div>
-            <div className="rounded-lg border p-4 text-sm text-muted-foreground space-y-2">
+            <div className="rounded-lg border p-4 text-sm text-muted-foreground space-y-2 bg-muted/20">
               <p className="flex items-center gap-2 font-medium text-foreground">
-                <ShieldCheck className="h-4 w-4" /> Como funciona
+                <ShieldCheck className="h-4 w-4 text-primary" /> Como funciona e privacidade
               </p>
-              <p>Uma conversa breve, uma pergunta de cada vez. Responda com suas palavras.</p>
-              <p>Você pode pular qualquer pergunta e responder "não sei avaliar" — tudo bem.</p>
-              <p>Suas respostas são confidenciais e não geram nota nem avaliação de desempenho.</p>
+              <p className="whitespace-pre-line text-xs sm:text-sm leading-relaxed text-foreground/90">
+                Seu nome será utilizado para acompanhar a participação nesta avaliação. Suas
+                respostas serão analisadas pela equipe metanoia para construir uma devolutiva
+                coletiva. O líder poderá acompanhar quem participou, mas não terá acesso às suas
+                respostas individuais. O celular é opcional e será utilizado apenas para contato
+                relacionado a esta avaliação, quando necessário.
+              </p>
             </div>
-            {identification === null ? (
-              <div className="space-y-3">
-                <p className="text-sm font-medium">Como você prefere contribuir?</p>
-                <div className="grid grid-cols-2 gap-2">
-                  <Button variant="outline" onClick={() => setIdentification('anonimo')}>
-                    Anônimo
-                  </Button>
-                  <Button variant="outline" onClick={() => setIdentification('nome')}>
-                    Quero me identificar
-                  </Button>
-                </div>
-              </div>
-            ) : identification === 'nome' ? (
+
+            <div className="space-y-4 rounded-lg border p-4">
               <div className="space-y-2">
-                <Label htmlFor="nome">Seu nome (opcional)</Label>
+                <Label htmlFor="nome" className="text-sm font-medium">
+                  Seu nome completo <span className="text-destructive">*</span>
+                </Label>
                 <Input
                   id="nome"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder="Como quer ser chamado(a)?"
+                  placeholder="Ex.: Maria Souza"
                 />
-                <Button className="w-full" onClick={begin} disabled={!displayName.trim()}>
-                  Começar
-                </Button>
-                <button
-                  className="w-full text-xs text-muted-foreground underline-offset-4 hover:underline"
-                  onClick={() => setIdentification('anonimo')}
-                >
-                  Prefiro participar anonimamente
-                </button>
               </div>
-            ) : (
-              <Button className="w-full" onClick={begin}>
-                Começar
+
+              <div className="space-y-2">
+                <Label htmlFor="celular" className="text-sm font-medium">
+                  Celular{' '}
+                  <span className="text-xs font-normal text-muted-foreground">(opcional)</span>
+                </Label>
+                <Input
+                  id="celular"
+                  type="tel"
+                  value={celular}
+                  onChange={(e) => setCelular(e.target.value)}
+                  placeholder="Ex.: (11) 98765-4321"
+                />
+              </div>
+
+              <Button
+                className="w-full mt-2"
+                size="lg"
+                onClick={begin}
+                disabled={!displayName.trim()}
+              >
+                Começar meu balanço
               </Button>
-            )}
+            </div>
             {error ? <p className="text-sm text-destructive">{error}</p> : null}
           </div>
         ) : stage === 'conversa' ? (

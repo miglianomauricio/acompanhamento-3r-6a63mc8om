@@ -101,19 +101,25 @@ export interface DevolutivaRecord {
 
 export async function balancoStart(params: {
   token?: string
-  session_token: string
+  session_token?: string
   balance_id?: string
   display_name?: string
-}) {
-  return pb.send('/backend/v1/balanco/start', { method: 'POST', body: params }) as Promise<{
+  celular?: string
+}): Promise<{
+  id: string
+  status: string
+  instrument_version: number
+  progress: BalancoProgress | null
+  closed?: boolean
+}> {
+  const data = await postPublic<{
     id: string
     status: string
     instrument_version: number
-    progress?: BalancoProgress | null
-    closed?: boolean
-  }>
+    progress: BalancoProgress | null
+  }>('/backend/v1/balanco/start', params)
+  return data
 }
-
 export interface BalancoProgress {
   items: { question_id: string; status: string; awaiting_followup: boolean; followups: number }[]
   done?: boolean
@@ -388,6 +394,48 @@ export const BALANCO_STATUS_LABEL: Record<BalancoStatus, string> = {
   consolidacao_disponivel: 'Consolidação disponível',
   curadoria_em_andamento: 'Curadoria em andamento',
   devolutiva_publicada: 'Devolutiva publicada',
+}
+
+export interface BalancoInviteItem {
+  id?: string
+  name: string
+  celular?: string
+  status?: 'aguardando' | 'em_andamento' | 'concluido' | 'correspondencia_pendente'
+  matched_participation_id?: string
+  match_confirmed?: boolean
+  notes?: string
+  created?: string
+  updated?: string
+}
+
+export async function saveBalancoInvites(
+  balanceId: string,
+  invites: BalancoInviteItem[],
+  deleteMissing = false,
+) {
+  return pb.send('/backend/v1/balanco/save-invites', {
+    method: 'POST',
+    body: {
+      balance_id: balanceId,
+      invites,
+      delete_missing: deleteMissing,
+    },
+  })
+}
+
+export async function matchBalancoInvite(
+  inviteId: string,
+  participationId?: string,
+  action: 'confirm' | 'unmatch' = 'confirm',
+) {
+  return pb.send('/backend/v1/balanco/match-invite', {
+    method: 'POST',
+    body: {
+      invite_id: inviteId,
+      participation_id: participationId,
+      action,
+    },
+  })
 }
 
 export function balancoPublicLink(linkToken: string): string {

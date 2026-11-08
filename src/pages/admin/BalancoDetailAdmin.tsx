@@ -29,7 +29,16 @@ import {
   PenLine,
   Lock,
   Send,
+  MessageCircle,
+  Users,
+  Check,
+  AlertCircle,
+  Plus,
+  Trash2,
+  HelpCircle,
+  ExternalLink,
 } from 'lucide-react'
+import { saveBalancoInvites, matchBalancoInvite, BalancoInviteItem } from '@/services/balanco'
 type BalancoProposal = {
   transformation_pretendida: string
   dimensions: {
@@ -62,10 +71,36 @@ type BalancoDetail = {
     charts?: unknown
   } | null
   counts?: { total: number; concluidas: number }
+  stats?: {
+    total_convidados: number
+    iniciadas: number
+    concluidas: number
+    em_andamento: number
+    sem_participacao: number
+    adesao_percent: number | null
+    concluidas_unicas: number
+    concluidas_sem_match: number
+  }
+  nominal_list?: {
+    id: string
+    source: 'invite' | 'participation'
+    invite_id?: string
+    participation_id?: string
+    name: string
+    celular?: string
+    situacao: 'Aguardando participação' | 'Em andamento' | 'Concluído' | 'Correspondência pendente'
+    situacao_raw: string
+    last_activity?: string
+    match_status: 'none' | 'confirmed' | 'pending' | 'unmatched_participation'
+    matched_invite_id?: string
+    matched_participation_id?: string
+    match_note?: string
+  }[]
   participations?: {
     id: string
     role: string
     display_name: string
+    celular?: string
     participant_name?: string
     status: string
     instrument_version?: number
@@ -105,6 +140,21 @@ export default function BalancoDetailAdmin() {
   const [chatInput, setChatInput] = useState('')
   const [chatLoading, setChatLoading] = useState(false)
 
+  // Gestão de Convidados
+  const [inviteModalOpen, setInviteModalOpen] = useState(false)
+  const [inviteList, setInviteList] = useState<BalancoInviteItem[]>([])
+  const [newInviteName, setNewInviteName] = useState('')
+  const [newInviteCelular, setNewInviteCelular] = useState('')
+  const [bulkNames, setBulkNames] = useState('')
+  const [bulkMode, setBulkMode] = useState(false)
+  const [savingInvites, setSavingInvites] = useState(false)
+
+  // Mensagem de convite editável
+  const defaultInviteMessage = (link: string) =>
+    `Olá!\n\nEstamos iniciando o Balanço do Desafio da nossa Obra.\n\nPeço que compartilhe o link abaixo com os colaboradores que você selecionou para participar desta avaliação.\n\nCada pessoa poderá responder diretamente pelo celular, sem precisar criar cadastro ou senha.\n\nO acompanhamento da participação será realizado pela equipe metanoia, e as respostas serão tratadas de forma confidencial, com devolutiva coletiva.\n\n${link}`
+
+  const [inviteMessage, setInviteMessage] = useState('')
+
   const load = async () => {
     try {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -112,6 +162,8 @@ export default function BalancoDetailAdmin() {
       setDetail(res)
       setProposal(res.proposal || null)
       setNotes(res.notes || '')
+      const link = `${window.location.origin}/balanco/${res.link_token}`
+      setInviteMessage((prev) => (prev ? prev : defaultInviteMessage(link)))
       if (res.devolutiva_draft) {
         try {
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -837,21 +889,430 @@ export default function BalancoDetailAdmin() {
 
       <Separator />
 
-      {/* Participações — rastreabilidade */}
+      {/* BLOCO 1: Convidar colaboradores */}
+      <Card className="border-primary/20 bg-card">
+        <CardHeader className="pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <CardTitle className="text-lg flex items-center gap-2 text-foreground">
+                <Users className="h-5 w-5 text-primary" /> Convidar colaboradores
+              </CardTitle>
+              <CardDescription>
+                Compartilhe o link de acolhimento para o Balanço do Desafio e defina os
+                colaboradores convidados.
+              </CardDescription>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {st === 'rascunho' && (
+                <Button
+                  size="sm"
+                  onClick={() => call('activate', { proposal })}
+                  disabled={working === 'activate'}
+                >
+                  <Play className="h-4 w-4 mr-1" /> Ativar coleta
+                </Button>
+              )}
+              {st === 'coleta_em_andamento' && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="text-destructive hover:bg-destructive/10"
+                  onClick={() => call('close-collection', {})}
+                  disabled={working === 'close-collection'}
+                >
+                  <Square className="h-4 w-4 mr-1" /> Encerrar coleta
+                </Button>
+              )}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={async () => {
+                  setNewInviteName('')
+                  setNewInviteCelular('')
+                  setBulkNames('')
+                  setBulkMode(false)
+                  // Carrega lista atual do backend
+                  try {
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                    const res: any = await pb.send(
+                      `/backend/v1/balanco/detail?id=${encodeURIComponent(id)}`,
+                      {},
+                    )
+                    const currentInvites = (res.invites || []).map((inv: any) => ({
+                      id: inv.id,
+                      name: inv.name,
+                      celular: inv.celular || '',
+                      status: inv.status,
+                      matched_participation_id: inv.matched_participation_id,
+                      match_confirmed: inv.match_confirmed,
+                      notes: inv.notes,
+                    }))
+                    setInviteList(currentInvites)
+                  } catch {
+                    setInviteList([])
+                  }
+                  setInviteModalOpen(true)
+                }}
+              >
+                <Users className="h-4 w-4 mr-1" /> Colaboradores convidados (
+                {detail.stats?.total_convidados ?? 0})
+              </Button>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {/* Link público e ações */}
+          <div className="space-y-2">
+            <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center justify-between">
+              <span>Link público seguro do Balanço</span>
+              <span className="text-[11px] font-normal text-muted-foreground">
+                {st === 'coleta_em_andamento'
+                  ? 'Coleta ativa — link aberto'
+                  : 'Coleta inativa/encerrada'}
+              </span>
+            </label>
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <code className="flex-1 break-all rounded border bg-muted/50 px-3 py-2 text-xs font-mono select-all">
+                {`${window.location.origin}/balanco/${detail.link_token}`}
+              </code>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  navigator.clipboard.writeText(
+                    `${window.location.origin}/balanco/${detail.link_token}`,
+                  )
+                  toast({ title: 'Link copiado para a área de transferência!' })
+                }}
+              >
+                <Copy className="h-4 w-4 mr-1" /> Copiar link
+              </Button>
+              <a
+                href={`${window.location.origin}/balanco/${detail.link_token}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex"
+              >
+                <Button variant="ghost" size="sm" title="Abrir em nova aba">
+                  <ExternalLink className="h-4 w-4" />
+                </Button>
+              </a>
+            </div>
+          </div>
+
+          {/* Mensagem para o Líder da Obra */}
+          <div className="space-y-2 pt-2 border-t">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Mensagem de convite para o Líder da Obra (editável)
+              </label>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 text-xs"
+                onClick={() => {
+                  const link = `${window.location.origin}/balanco/${detail.link_token}`
+                  setInviteMessage(defaultInviteMessage(link))
+                  toast({ title: 'Mensagem restaurada para o padrão' })
+                }}
+              >
+                Restaurar padrão
+              </Button>
+            </div>
+            <Textarea
+              rows={6}
+              value={inviteMessage}
+              onChange={(e) => setInviteMessage(e.target.value)}
+              className="font-sans text-xs sm:text-sm leading-relaxed"
+            />
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  navigator.clipboard.writeText(inviteMessage)
+                  toast({ title: 'Mensagem copiada para a área de transferência!' })
+                }}
+              >
+                <Copy className="h-4 w-4 mr-1" /> Copiar mensagem
+              </Button>
+              <Button
+                size="sm"
+                className="bg-emerald-600 hover:bg-emerald-700 text-white"
+                onClick={() => {
+                  const url = `https://wa.me/?text=${encodeURIComponent(inviteMessage)}`
+                  window.open(url, '_blank', 'noopener,noreferrer')
+                }}
+              >
+                <MessageCircle className="h-4 w-4 mr-1" /> Enviar pelo WhatsApp
+              </Button>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* BLOCO 3: Acompanhamento nominal */}
+      <Card>
+        <CardHeader className="pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <CardTitle className="text-lg flex items-center gap-2">
+                <Users className="h-5 w-5 text-primary" /> Acompanhamento Nominal de Participação
+              </CardTitle>
+              <CardDescription>
+                Acompanhe o engajamento dos colaboradores sem expor respostas individuais ao líder.
+              </CardDescription>
+            </div>
+            <Button variant="outline" size="sm" onClick={load} disabled={loading}>
+              Atualizar dados
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-5">
+          {/* Indicadores do Balanço */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            <div className="rounded-lg border bg-card p-3">
+              <p className="text-xs text-muted-foreground uppercase font-medium">Convidados</p>
+              <p className="text-2xl font-bold mt-1">{detail.stats?.total_convidados ?? 0}</p>
+            </div>
+            <div className="rounded-lg border bg-card p-3">
+              <p className="text-xs text-muted-foreground uppercase font-medium">Iniciadas</p>
+              <p className="text-2xl font-bold mt-1 text-blue-600">
+                {detail.stats?.iniciadas ?? 0}
+              </p>
+            </div>
+            <div className="rounded-lg border bg-card p-3">
+              <p className="text-xs text-muted-foreground uppercase font-medium">Concluídas</p>
+              <p className="text-2xl font-bold mt-1 text-emerald-600">
+                {detail.stats?.concluidas ?? 0}
+              </p>
+            </div>
+            <div className="rounded-lg border bg-card p-3">
+              <p className="text-xs text-muted-foreground uppercase font-medium">Em andamento</p>
+              <p className="text-2xl font-bold mt-1 text-amber-600">
+                {detail.stats?.em_andamento ?? 0}
+              </p>
+            </div>
+            <div className="rounded-lg border bg-card p-3">
+              <p className="text-xs text-muted-foreground uppercase font-medium">
+                Sem participação
+              </p>
+              <p className="text-2xl font-bold mt-1 text-muted-foreground">
+                {detail.stats?.sem_participacao ?? 0}
+              </p>
+            </div>
+            <div className="rounded-lg border bg-card p-3">
+              <p className="text-xs text-muted-foreground uppercase font-medium">% Adesão</p>
+              <p className="text-2xl font-bold mt-1 text-primary">
+                {detail.stats?.adesao_percent !== null && detail.stats?.adesao_percent !== undefined
+                  ? `${detail.stats.adesao_percent}%`
+                  : '—'}
+              </p>
+              {detail.stats?.total_convidados === 0 && (
+                <p className="text-[10px] text-muted-foreground mt-0.5">Sem lista de convidados</p>
+              )}
+            </div>
+          </div>
+
+          {/* Aviso quando há correspondências pendentes ou fora da lista */}
+          {(detail.stats?.concluidas_sem_match ?? 0) > 0 && (
+            <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-900 dark:text-amber-200">
+              <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400 mt-0.5" />
+              <div>
+                <span className="font-semibold">Atenção para correspondências pendentes:</span> Há{' '}
+                {detail.stats?.concluidas_sem_match} participação(ões) concluída(s) sem
+                correspondência exata confirmada na lista de convidados. A adesão só pode atingir
+                100% após a confirmação manual dessas correspondências.
+              </div>
+            </div>
+          )}
+
+          {/* Tabela Nome | Celular | Situação | Última atividade */}
+          <div className="rounded-lg border overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs sm:text-sm">
+                <thead className="bg-muted/50 border-b text-muted-foreground font-semibold">
+                  <tr>
+                    <th className="py-2.5 px-3">Nome</th>
+                    <th className="py-2.5 px-3">Celular</th>
+                    <th className="py-2.5 px-3">Situação</th>
+                    <th className="py-2.5 px-3">Última atividade</th>
+                    <th className="py-2.5 px-3 text-right">Ação / Associação</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y">
+                  {!detail.nominal_list || detail.nominal_list.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-8 text-center text-muted-foreground">
+                        Nenhum colaborador convidado ou participação registrada até o momento.
+                        <div className="mt-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setInviteModalOpen(true)}
+                          >
+                            <Plus className="h-3.5 w-3.5 mr-1" /> Adicionar convidados
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : (
+                    detail.nominal_list.map((row) => (
+                      <tr key={row.id} className="hover:bg-muted/20">
+                        <td className="py-2.5 px-3 font-medium">
+                          <div className="flex items-center gap-2">
+                            <span>{row.name}</span>
+                            {row.source === 'participation' && (
+                              <Badge variant="outline" className="text-[10px] py-0">
+                                Fora da lista
+                              </Badge>
+                            )}
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-3 text-muted-foreground font-mono text-xs">
+                          {row.celular || '—'}
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <Badge
+                            variant={
+                              row.situacao === 'Concluído'
+                                ? 'default'
+                                : row.situacao === 'Em andamento'
+                                  ? 'secondary'
+                                  : row.situacao === 'Correspondência pendente'
+                                    ? 'destructive'
+                                    : 'outline'
+                            }
+                            className={
+                              row.situacao === 'Concluído'
+                                ? 'bg-emerald-600 hover:bg-emerald-700'
+                                : row.situacao === 'Em andamento'
+                                  ? 'bg-amber-500/20 text-amber-700 dark:text-amber-300 hover:bg-amber-500/30'
+                                  : row.situacao === 'Correspondência pendente'
+                                    ? 'bg-amber-600 text-white'
+                                    : 'text-muted-foreground'
+                            }
+                          >
+                            {row.situacao}
+                          </Badge>
+                          {row.match_note && (
+                            <p className="text-[10px] text-muted-foreground mt-0.5">
+                              {row.match_note}
+                            </p>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-3 text-muted-foreground text-xs">
+                          {row.last_activity
+                            ? new Date(row.last_activity).toLocaleString('pt-BR', {
+                                dateStyle: 'short',
+                                timeStyle: 'short',
+                              })
+                            : '—'}
+                        </td>
+                        <td className="py-2.5 px-3 text-right">
+                          {row.source === 'invite' && row.match_status === 'pending' && (
+                            <div className="flex items-center justify-end gap-1">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-7 text-xs text-emerald-600 hover:bg-emerald-50"
+                                onClick={async () => {
+                                  try {
+                                    await matchBalancoInvite(
+                                      row.invite_id!,
+                                      row.matched_participation_id,
+                                      'confirm',
+                                    )
+                                    toast({ title: 'Correspondência confirmada!' })
+                                    load()
+                                  } catch {
+                                    toast({
+                                      title: 'Erro ao confirmar correspondência',
+                                      variant: 'destructive',
+                                    })
+                                  }
+                                }}
+                              >
+                                <Check className="h-3 w-3 mr-1" /> Confirmar
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-7 text-xs text-destructive"
+                                onClick={async () => {
+                                  try {
+                                    await matchBalancoInvite(row.invite_id!, undefined, 'unmatch')
+                                    toast({ title: 'Associação desfeita' })
+                                    load()
+                                  } catch {
+                                    toast({ title: 'Erro ao desassociar', variant: 'destructive' })
+                                  }
+                                }}
+                              >
+                                Desfazer
+                              </Button>
+                            </div>
+                          )}
+                          {row.source === 'invite' && row.match_status === 'confirmed' && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 text-xs text-muted-foreground"
+                              onClick={async () => {
+                                try {
+                                  await matchBalancoInvite(row.invite_id!, undefined, 'unmatch')
+                                  toast({ title: 'Correspondência desfeita' })
+                                  load()
+                                } catch {
+                                  toast({ title: 'Erro ao desassociar', variant: 'destructive' })
+                                }
+                              }}
+                            >
+                              Desassociar
+                            </Button>
+                          )}
+                          {row.source === 'participation' && (
+                            <span className="text-[11px] text-muted-foreground italic">
+                              Responder pelo link
+                            </span>
+                          )}
+                          {row.source === 'invite' && row.match_status === 'none' && (
+                            <span className="text-[11px] text-muted-foreground">Aguardando</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Rastreabilidade e Respostas das Participações (Apenas Educador/Admin) */}
       <Card>
         <CardHeader className="pb-2">
-          <CardTitle className="text-base">Participações</CardTitle>
+          <CardTitle className="text-base flex items-center justify-between">
+            <span>Respostas Individuais (Acesso exclusivo da equipe metanoia)</span>
+            <Badge variant="outline" className="text-xs">
+              Confidencial · Não visível ao Líder
+            </Badge>
+          </CardTitle>
           <CardDescription>
             {detail.counts?.total ?? 0} no total · {detail.counts?.concluidas ?? 0} concluídas
           </CardDescription>
         </CardHeader>
         <CardContent>
           <div className="space-y-2">
-            {detail.participations.map((p) => (
+            {detail.participations?.map((p) => (
               <div key={p.id} className="rounded-md border p-3">
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                   <Badge variant={p.role === 'lider' ? 'default' : 'secondary'}>{p.role}</Badge>
-                  <span className="font-medium">{p.display_name || 'Anônimo'}</span>
+                  <span className="font-medium">{p.display_name || 'Sem nome'}</span>
+                  {p.celular && (
+                    <span className="text-xs font-mono text-muted-foreground">({p.celular})</span>
+                  )}
                   <Badge variant="outline" className="text-xs">
                     {p.status}
                   </Badge>
@@ -865,7 +1326,7 @@ export default function BalancoDetailAdmin() {
                 {p.answers.length > 0 ? (
                   <details className="mt-2">
                     <summary className="cursor-pointer text-xs text-muted-foreground">
-                      Ver respostas ({p.answers.length})
+                      Ver respostas individuais ({p.answers.length})
                     </summary>
                     <div className="mt-2 space-y-2">
                       {p.answers.map((a) => (
@@ -882,20 +1343,6 @@ export default function BalancoDetailAdmin() {
               </div>
             ))}
           </div>
-        </CardContent>
-      </Card>
-
-      {/* Link de colaboradores */}
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-base flex items-center gap-2">
-            <Copy className="h-4 w-4" /> Link para colaboradores
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <code className="block break-all rounded bg-muted/40 px-2 py-1 text-xs">
-            {`${window.location.origin}/balanco/${detail.link_token}`}
-          </code>
         </CardContent>
       </Card>
 

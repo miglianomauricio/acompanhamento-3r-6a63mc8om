@@ -33,6 +33,7 @@ routerAdd('POST', '/backend/v1/balanco/start', function (e) {
   const linkToken = typeof body.token === 'string' ? body.token.trim() : ''
   const displayName =
     typeof body.display_name === 'string' ? body.display_name.trim().substring(0, 200) : ''
+  const celular = typeof body.celular === 'string' ? body.celular.trim().substring(0, 50) : ''
   const auth = e.auth
 
   var balance = null
@@ -83,6 +84,9 @@ routerAdd('POST', '/backend/v1/balanco/start', function (e) {
     if (!sessionToken || sessionToken.length < 8 || sessionToken.length > 64) {
       return e.badRequestError('session_token inválido')
     }
+    if (!displayName) {
+      return e.badRequestError('O nome completo é obrigatório para iniciar o balanço')
+    }
     try {
       balance = $app.findFirstRecordByFilter(
         'challenge_balances',
@@ -130,13 +134,62 @@ routerAdd('POST', '/backend/v1/balanco/start', function (e) {
     rec.set('perspective', perspective)
     rec.set('session_token', perspective === 'colaborador' ? sessionToken : '')
     rec.set('display_name', displayName)
+    rec.set('celular', celular)
     rec.set('status', 'em_andamento')
     rec.set('instrument_version', instrumentVersion)
     if (perspective === 'lider') {
       rec.set('leader_participant_id', participantId)
       rec.set('display_name', '')
+      rec.set('celular', '')
     }
     $app.save(rec)
+
+    // Tentar correspondência automática estrita se for colaborador com lista de convidados
+    if (perspective === 'colaborador' && displayName) {
+      try {
+        var cleanInput = displayName
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .trim()
+          .replace(/\s+/g, ' ')
+        var invites = $app.findRecordsByFilter(
+          'challenge_invites',
+          'balance_id = "' + balanceId + '"',
+          'created',
+          0,
+          0,
+        )
+        var exactMatches = []
+        for (var invIdx = 0; invIdx < invites.length; invIdx++) {
+          var inv = invites[invIdx]
+          var cleanInv = inv
+            .getString('name')
+            .toLowerCase()
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .trim()
+            .replace(/\s+/g, ' ')
+          if (cleanInput === cleanInv) {
+            exactMatches.push(inv)
+          }
+        }
+        // Se houver exatamente UMA correspondência exata e sem ambiguidade
+        if (exactMatches.length === 1) {
+          var matchedInv = exactMatches[0]
+          // Só associa se não estiver já associado a outra participação ou se estiver livre
+          if (
+            !matchedInv.getString('matched_participation_id') ||
+            matchedInv.getString('matched_participation_id') === rec.id
+          ) {
+            matchedInv.set('matched_participation_id', rec.id)
+            matchedInv.set('status', 'em_andamento')
+            $app.save(matchedInv)
+          }
+        }
+      } catch (_) {}
+    }
+
     return e.json(200, {
       id: rec.id,
       status: rec.getString('status'),
@@ -711,8 +764,26 @@ routerAdd('POST', '/backend/v1/balanco/interact', function (e) {
   }
 
   participation.set('progress', progress)
-  if (nowDone) participation.set('status', 'concluida')
+  if (nowDone) {
+    participation.set('status', 'concluida')
+  }
   $app.save(participation)
+
+  if (nowDone) {
+    try {
+      var matchedInvInteract = $app.findFirstRecordByFilter(
+        'challenge_invites',
+        'matched_participation_id = "' + participation.id + '"',
+      )
+      if (
+        matchedInvInteract &&
+        matchedInvInteract.getString('status') !== 'correspondencia_pendente'
+      ) {
+        matchedInvInteract.set('status', 'concluido')
+        $app.save(matchedInvInteract)
+      }
+    } catch (_) {}
+  }
 
   return e.json(200, {
     speech: speech,
@@ -792,6 +863,19 @@ routerAdd('POST', '/backend/v1/balanco/finish', function (e) {
     }
   } catch (_) {}
   $app.save(participation)
+
+  // Atualizar invite associado, se houver
+  try {
+    var matchedInv = $app.findFirstRecordByFilter(
+      'challenge_invites',
+      'matched_participation_id = "' + participation.id + '"',
+    )
+    if (matchedInv && matchedInv.getString('status') !== 'correspondencia_pendente') {
+      matchedInv.set('status', 'concluido')
+      $app.save(matchedInv)
+    }
+  } catch (_) {}
+
   return e.json(200, { ok: true, id: participation.id, status: 'concluida' })
 })
 
@@ -925,12 +1009,42 @@ routerAdd('GET', '/backend/v1/balanco/detail', function (e) {
       id: part.id,
       role: part.getString('perspective'),
       display_name: part.getString('display_name'),
+      celular: part.getString('celular') || '',
       participant_name: participantName,
       status: part.getString('status'),
       instrument_version: part.getInt('instrument_version'),
+      created: part.getString('created'),
+      updated: part.getString('updated'),
       answers: answersOut,
     })
   }
+
+  // Invites para acompanhamento nominal
+  var invitesOut = []
+  try {
+    var invRecs = $app.findRecordsByFilter(
+      'challenge_invites',
+      'balance_id = "' + balanceId + '"',
+      'created',
+      0,
+      0,
+    )
+    for (var inx = 0; inx < invRecs.length; inx++) {
+      var ir = invRecs[inx]
+      invitesOut.push({
+        id: ir.id,
+        balance_id: ir.getString('balance_id'),
+        name: ir.getString('name'),
+        celular: ir.getString('celular'),
+        status: ir.getString('status'),
+        matched_participation_id: ir.getString('matched_participation_id'),
+        match_confirmed: ir.getBool('match_confirmed'),
+        notes: ir.getString('notes'),
+        created: ir.getString('created'),
+        updated: ir.getString('updated'),
+      })
+    }
+  } catch (_) {}
 
   // proposal — dimensões com perguntas por papel, para edição no painel
   var proposal = {
@@ -1027,6 +1141,7 @@ routerAdd('GET', '/backend/v1/balanco/detail', function (e) {
     consolidation: consolidation,
     counts: { total: partList.length, concluidas: concluidas },
     participations: partList,
+    invites: invitesOut,
   })
 })
 
@@ -1317,6 +1432,48 @@ routerAdd('POST', '/backend/v1/balanco/close-collection', function (e) {
     }
     balance.set('status', 'coleta_encerrada')
     $app.save(balance)
+
+    // Tratar sessões de colaboradores em andamento: fechar graciosamente sem comprometer dados
+    try {
+      var runningParts = $app.findRecordsByFilter(
+        'challenge_participations',
+        'balance_id = "' + cbalanceId + '" && status = "em_andamento"',
+        '',
+        0,
+        0,
+      )
+      for (var rpi = 0; rpi < runningParts.length; rpi++) {
+        var rp = runningParts[rpi]
+        // Se já respondeu ao menos uma pergunta, conclui para que suas respostas sejam aproveitadas na consolidação
+        var hasAnswers = false
+        try {
+          var partAns = $app.findRecordsByFilter(
+            'challenge_answers',
+            'participation_id = "' + rp.id + '"',
+            '',
+            1,
+            0,
+          )
+          if (partAns && partAns.length > 0) hasAnswers = true
+        } catch (_) {}
+
+        if (hasAnswers) {
+          rp.set('status', 'concluida')
+          $app.save(rp)
+          try {
+            var matchedInv = $app.findFirstRecordByFilter(
+              'challenge_invites',
+              'matched_participation_id = "' + rp.id + '"',
+            )
+            if (matchedInv && matchedInv.getString('status') !== 'correspondencia_pendente') {
+              matchedInv.set('status', 'concluido')
+              $app.save(matchedInv)
+            }
+          } catch (_) {}
+        }
+      }
+    } catch (_) {}
+
     return e.json(200, { ok: true })
   } catch (err) {
     return e.json(500, {
@@ -1917,5 +2074,187 @@ routerAdd('POST', '/backend/v1/balanco/publish', function (e) {
     return e.json(200, { ok: true })
   } catch (_) {
     return e.badRequestError('Crie a devolutiva antes de publicar')
+  }
+})
+
+// ---------------------------------------------------------------------------
+// EDUCADOR: save-invites — salvar lista de convidados para acompanhamento nominal
+// ---------------------------------------------------------------------------
+routerAdd('POST', '/backend/v1/balanco/save-invites', function (e) {
+  var auth = e.auth
+  if (!auth) return e.unauthorizedError('Autenticação necessária')
+  var role = auth.getString('role')
+  if (role !== 'admin' && role !== 'educador') return e.forbiddenError('Acesso restrito')
+
+  const body = e.requestInfo().body || {}
+  const balanceId = typeof body.balance_id === 'string' ? body.balance_id.trim() : ''
+  const items = Array.isArray(body.invites) ? body.invites : []
+  if (!balanceId) return e.badRequestError('balance_id é obrigatório')
+
+  try {
+    $app.findRecordById('challenge_balances', balanceId)
+  } catch (_) {
+    return e.notFoundError('Balanço não encontrado')
+  }
+
+  try {
+    var invCol = $app.findCollectionByNameOrId('challenge_invites')
+    var existingInvites = $app.findRecordsByFilter(
+      'challenge_invites',
+      'balance_id = "' + balanceId + '"',
+      '',
+      0,
+      0,
+    )
+    var existingMap = {}
+    for (var ex = 0; ex < existingInvites.length; ex++) {
+      existingMap[existingInvites[ex].id] = existingInvites[ex]
+    }
+
+    var sentIds = {}
+    for (var i = 0; i < items.length; i++) {
+      var item = items[i]
+      if (!item) continue
+      var name = typeof item.name === 'string' ? item.name.trim().substring(0, 200) : ''
+      if (!name) continue
+      var celular = typeof item.celular === 'string' ? item.celular.trim().substring(0, 50) : ''
+      var id = typeof item.id === 'string' ? item.id.trim() : ''
+
+      var rec
+      if (id && existingMap[id]) {
+        rec = existingMap[id]
+        sentIds[id] = true
+      } else {
+        rec = new Record(invCol)
+        rec.set('balance_id', balanceId)
+        rec.set('status', 'aguardando')
+        rec.set('match_confirmed', false)
+      }
+      rec.set('name', name)
+      rec.set('celular', celular)
+      if (typeof item.notes === 'string') rec.set('notes', item.notes.substring(0, 500))
+      $app.save(rec)
+      sentIds[rec.id] = true
+    }
+
+    // Se delete_missing for verdadeiro (ex: educador removeu convidado antes da coleta)
+    if (body.delete_missing === true) {
+      for (var ex2 = 0; ex2 < existingInvites.length; ex2++) {
+        var oldRec = existingInvites[ex2]
+        if (!sentIds[oldRec.id]) {
+          $app.delete(oldRec)
+        }
+      }
+    }
+
+    // Reavaliar correspondências estritas e inequívocas para novos convidados
+    var allInvites = $app.findRecordsByFilter(
+      'challenge_invites',
+      'balance_id = "' + balanceId + '"',
+      '',
+      0,
+      0,
+    )
+    var allParts = $app.findRecordsByFilter(
+      'challenge_participations',
+      'balance_id = "' + balanceId + '" && perspective = "colaborador"',
+      '',
+      0,
+      0,
+    )
+
+    for (var ai = 0; ai < allInvites.length; ai++) {
+      var currentInv = allInvites[ai]
+      if (
+        currentInv.getString('matched_participation_id') &&
+        currentInv.getBool('match_confirmed')
+      ) {
+        continue // já confirmado manualmente
+      }
+      var cleanInvName = currentInv
+        .getString('name')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .trim()
+        .replace(/\s+/g, ' ')
+      var matchedParts = []
+      for (var pi = 0; pi < allParts.length; pi++) {
+        var cp = allParts[pi]
+        var cleanCpName = cp
+          .getString('display_name')
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .trim()
+          .replace(/\s+/g, ' ')
+        if (cleanCpName === cleanInvName) {
+          matchedParts.push(cp)
+        }
+      }
+      // Se exatamente 1 corresponde exato
+      if (matchedParts.length === 1) {
+        var matchedPart = matchedParts[0]
+        currentInv.set('matched_participation_id', matchedPart.id)
+        currentInv.set(
+          'status',
+          matchedPart.getString('status') === 'concluida' ? 'concluido' : 'em_andamento',
+        )
+        $app.save(currentInv)
+      } else if (matchedParts.length > 1) {
+        // Ambiguidade detectada! Exige confirmação do educador
+        currentInv.set('status', 'correspondencia_pendente')
+        $app.save(currentInv)
+      }
+    }
+
+    return e.json(200, { ok: true })
+  } catch (err) {
+    return e.json(500, {
+      error: 'Falha ao salvar convidados: ' + (err && err.message ? err.message : String(err)),
+    })
+  }
+})
+
+// ---------------------------------------------------------------------------
+// EDUCADOR: match-invite — confirmar ou ajustar correspondência manualmente
+// ---------------------------------------------------------------------------
+routerAdd('POST', '/backend/v1/balanco/match-invite', function (e) {
+  var auth = e.auth
+  if (!auth) return e.unauthorizedError('Autenticação necessária')
+  var role = auth.getString('role')
+  if (role !== 'admin' && role !== 'educador') return e.forbiddenError('Acesso restrito')
+
+  const body = e.requestInfo().body || {}
+  const inviteId = typeof body.invite_id === 'string' ? body.invite_id.trim() : ''
+  const participationId =
+    typeof body.participation_id === 'string' ? body.participation_id.trim() : ''
+  const action = typeof body.action === 'string' ? body.action.trim() : 'confirm' // confirm | unmatch
+
+  if (!inviteId) return e.badRequestError('invite_id é obrigatório')
+
+  try {
+    var invRec = $app.findRecordById('challenge_invites', inviteId)
+    if (action === 'unmatch') {
+      invRec.set('matched_participation_id', '')
+      invRec.set('match_confirmed', false)
+      invRec.set('status', 'aguardando')
+      $app.save(invRec)
+      return e.json(200, { ok: true })
+    }
+
+    if (!participationId)
+      return e.badRequestError('participation_id é obrigatório para confirmar associação')
+    var partRec = $app.findRecordById('challenge_participations', participationId)
+    invRec.set('matched_participation_id', partRec.id)
+    invRec.set('match_confirmed', true)
+    invRec.set('status', partRec.getString('status') === 'concluida' ? 'concluido' : 'em_andamento')
+    $app.save(invRec)
+
+    return e.json(200, { ok: true })
+  } catch (err) {
+    return e.json(500, {
+      error: 'Falha ao processar associação: ' + (err && err.message ? err.message : String(err)),
+    })
   }
 })
