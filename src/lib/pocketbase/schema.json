@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-07T12:53:51.847Z",
+  "generatedAt": "2026-11-08T09:21:19.061Z",
   "collections": [
     {
       "name": "users",
@@ -2358,6 +2358,12 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "celular",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
