@@ -17,7 +17,6 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { HomeJourneyCard, type HomeCardTone } from '@/components/home/HomeJourneyCard'
-import { JourneyLandscape } from '@/components/home/JourneyLandscape'
 import { getHomeDashboard, type HomeDashboardData } from '@/services/home-dashboard'
 
 /** Normaliza nome de programa para casar com o banco (sem acento, pontuação ou caixa). */
@@ -172,16 +171,16 @@ export default function HomeDashboard() {
   const fail = error ? 'Não foi possível carregar os números.' : null
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6 p-4 md:p-6">
+    <div className="mx-auto w-full max-w-7xl space-y-4 p-4 md:p-6">
       <div>
         <h1 className="text-2xl font-bold text-emerald-950">Jornada Metanoia</h1>
-        <p className="text-sm text-stone-600">
+        <p className="text-xs md:text-sm text-stone-600">
           Do interesse à expansão: quantas pessoas estão em cada etapa agora.
         </p>
-        {fail && <p className="mt-2 text-sm text-red-600">{fail}</p>}
+        {fail && <p className="mt-1 text-sm text-red-600">{fail}</p>}
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-5">
+      <div className="grid gap-3 lg:grid-cols-5">
         {/* Coluna 1 — funil de entrada */}
         <div className="space-y-3">
           <StageHeader index={1} {...STAGES[0]} />
@@ -272,10 +271,8 @@ export default function HomeDashboard() {
         </div>
       </div>
 
-      <JourneyLandscape />
-
       {/* Meu espaço de trabalho — Ambiente de Trabalho do Educador */}
-      <section className="space-y-4 pt-4 border-t border-stone-200/80">
+      <section className="space-y-4 pt-2 border-t border-stone-200/80">
         <div>
           <h2 className="text-xl font-bold text-emerald-950 font-serif">Meu espaço de trabalho</h2>
           <p className="text-sm text-stone-600 mt-1">

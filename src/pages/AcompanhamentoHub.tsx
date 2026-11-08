@@ -377,7 +377,13 @@ export default function AcompanhamentoHub() {
             <Briefcase className="w-4 h-4" />
             <span>Ambiente de Trabalho do Educador</span>
           </div>
-          <h1 className="text-3xl font-serif font-bold text-emerald-950 mt-1">Acompanhamento</h1>
+          <h1 className="text-3xl font-serif font-bold text-emerald-950 mt-1">
+            {activeTab === 'empresas'
+              ? 'Arquitetura das Obras'
+              : activeTab === 'lideres'
+                ? 'Anatomia de Líderes'
+                : 'Experiências dos Programas'}
+          </h1>
           <p className="text-sm text-stone-600 mt-1">
             Escolha uma perspectiva para preparar e acompanhar sua atuação educativa.
           </p>
