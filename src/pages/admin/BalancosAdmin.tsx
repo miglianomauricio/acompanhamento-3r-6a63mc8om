@@ -26,6 +26,8 @@ const STATUS_LABEL: Record<string, string> = {
   consolidacao_disponivel: 'Consolidação disponível',
   curadoria_em_andamento: 'Curadoria em andamento',
   devolutiva_publicada: 'Devolutiva publicada',
+  cancelado: 'Cancelado',
+  arquivado: 'Arquivado',
 }
 
 interface BalancoListItem {
@@ -45,6 +47,7 @@ export default function BalancosAdmin() {
   const autoNew = searchParams.get('new') === 'true'
 
   const [items, setItems] = useState<BalancoListItem[] | null>(null)
+  const [showArchived, setShowArchived] = useState(false)
   const [open, setOpen] = useState(autoNew)
   const [saving, setSaving] = useState(false)
   const [companies, setCompanies] = useState<{ id: string; name: string }[]>([])
@@ -58,23 +61,29 @@ export default function BalancosAdmin() {
   const load = async () => {
     try {
       const balancos = await getBalancos()
-      const list: BalancoListItem[] = []
-      for (const b of balancos) {
-        const parts = await getBalancoParticipations(b.id)
-        list.push({
-          id: b.id,
-          company_name: b.expand?.company_id?.name || '',
-          challenge_text: b.challenge_text,
-          ciclo: b.ciclo,
-          periodo: '',
-          status: b.status,
-          instrument_version: b.instrument_version,
-          counts: {
-            total: parts.length,
-            concluidas: parts.filter((p) => p.status === 'concluida').length,
-          },
-        })
-      }
+      const list = await Promise.all(
+        balancos.map(async (b) => {
+          let total = 0
+          let concluidas = 0
+          try {
+            const parts = await getBalancoParticipations(b.id)
+            total = parts.length
+            concluidas = parts.filter((p) => p.status === 'concluida').length
+          } catch {
+            // falha graciosa
+          }
+          return {
+            id: b.id,
+            company_name: b.expand?.company_id?.name || '',
+            challenge_text: b.challenge_text,
+            ciclo: b.ciclo,
+            periodo: '',
+            status: b.status,
+            instrument_version: b.instrument_version,
+            counts: { total, concluidas },
+          }
+        }),
+      )
       setItems(list)
     } catch {
       toast({ title: 'Erro ao carregar balanços', variant: 'destructive' })
@@ -119,18 +128,35 @@ export default function BalancosAdmin() {
     }
   }
 
+  const filteredItems = (items || []).filter((item) => {
+    if (showArchived) return item.status === 'arquivado'
+    return item.status !== 'arquivado'
+  })
+  const archivedCount = (items || []).filter((item) => item.status === 'arquivado').length
+
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold">Balanços</h1>
           <p className="text-sm text-muted-foreground">
             Balanço do Desafio — investigação por IA de como a transformação é percebida.
           </p>
         </div>
-        <Button onClick={() => setOpen(true)}>
-          <Plus className="mr-1 h-4 w-4" /> Novo balanço
-        </Button>
+        <div className="flex items-center gap-2">
+          {archivedCount > 0 || showArchived ? (
+            <Button
+              variant={showArchived ? 'secondary' : 'outline'}
+              size="sm"
+              onClick={() => setShowArchived(!showArchived)}
+            >
+              {showArchived ? 'Ver ativos' : `Ver arquivados (${archivedCount})`}
+            </Button>
+          ) : null}
+          <Button onClick={() => setOpen(true)}>
+            <Plus className="mr-1 h-4 w-4" /> Novo balanço
+          </Button>
+        </div>
       </div>
 
       {items === null ? (
@@ -138,22 +164,34 @@ export default function BalancosAdmin() {
           <Skeleton className="h-20 w-full" />
           <Skeleton className="h-20 w-full" />
         </div>
-      ) : items.length === 0 ? (
+      ) : filteredItems.length === 0 ? (
         <Card>
           <CardContent className="py-10 text-center text-sm text-muted-foreground">
-            Nenhum balanço ainda. Crie o primeiro informando a obra e o desafio do ciclo.
+            {showArchived
+              ? 'Nenhum balanço arquivado.'
+              : 'Nenhum balanço ativo. Crie o primeiro informando a obra e o desafio do ciclo.'}
           </CardContent>
         </Card>
       ) : (
         <div className="space-y-2">
-          {items.map((b) => (
+          {filteredItems.map((b) => (
             <Link key={b.id} to={`/admin/balancos/${b.id}`}>
               <Card className="transition-colors hover:bg-muted/40">
                 <CardContent className="flex items-center justify-between gap-3 py-4">
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-medium">{b.company_name}</span>
-                      <Badge variant="outline">{STATUS_LABEL[b.status] || b.status}</Badge>
+                      <Badge
+                        variant={
+                          b.status === 'arquivado'
+                            ? 'secondary'
+                            : b.status === 'cancelado'
+                              ? 'destructive'
+                              : 'outline'
+                        }
+                      >
+                        {STATUS_LABEL[b.status] || b.status}
+                      </Badge>
                       <Badge variant="secondary" className="text-xs">
                         v{b.instrument_version}
                       </Badge>

@@ -1,7 +1,14 @@
 import { useEffect, useState } from 'react'
-import { useParams, Link } from 'react-router-dom'
+import { useParams, Link, useNavigate } from 'react-router-dom'
 import pb from '@/lib/pocketbase/client'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import {
   Dialog,
   DialogContent,
@@ -38,12 +45,31 @@ import {
   Trash2,
   HelpCircle,
   ExternalLink,
+  MoreVertical,
+  Archive,
+  ArchiveRestore,
+  Copy as CopyIcon,
+  XCircle,
+  ArrowUp,
+  ArrowDown,
+  Info,
 } from 'lucide-react'
-import { saveBalancoInvites, matchBalancoInvite, BalancoInviteItem } from '@/services/balanco'
+import {
+  saveBalancoInvites,
+  matchBalancoInvite,
+  BalancoInviteItem,
+  duplicateBalanco,
+  deleteBalanco,
+  archiveBalanco,
+  unarchiveBalanco,
+  cancelBalanco,
+} from '@/services/balanco'
+
 type BalancoProposal = {
   transformation_pretendida: string
   dimensions: {
     name: string
+    intencao_compreensao?: string
     leader_question: string
     collaborator_question: string
     leader_questions?: { text: string; kind?: string }[]
@@ -120,6 +146,7 @@ const STATUS_LABEL: Record<string, string> = {
 
 export default function BalancoDetailAdmin() {
   const { id = '' } = useParams()
+  const navigate = useNavigate()
   const [detail, setDetail] = useState<BalancoDetail | null>(null)
   const [proposal, setProposal] = useState<BalancoProposal | null>(null)
   const [loading, setLoading] = useState(true)
@@ -149,6 +176,15 @@ export default function BalancoDetailAdmin() {
   const [bulkNames, setBulkNames] = useState('')
   const [bulkMode, setBulkMode] = useState(false)
   const [savingInvites, setSavingInvites] = useState(false)
+
+  // Diálogos de Gestão do Balanço
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [archiveDialogOpen, setArchiveDialogOpen] = useState(false)
+  const [archiving, setArchiving] = useState(false)
+  const [cancelDialogOpen, setCancelDialogOpen] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
+  const [duplicating, setDuplicating] = useState(false)
 
   // Mensagem de convite editável
   const defaultInviteMessage = (link: string) =>
@@ -233,7 +269,12 @@ export default function BalancoDetailAdmin() {
 
   const updateDim = (
     di: number,
-    patch: Partial<{ name: string; leader_question: string; collaborator_question: string }>,
+    patch: Partial<{
+      name: string
+      intencao_compreensao: string
+      leader_question: string
+      collaborator_question: string
+    }>,
   ) => {
     if (!proposal) return
     const next = {
@@ -241,6 +282,15 @@ export default function BalancoDetailAdmin() {
       dimensions: proposal.dimensions.map((d, i) => (i === di ? { ...d, ...patch } : d)),
     }
     setProposal(next)
+  }
+
+  const moveDim = (fromIndex: number, toIndex: number) => {
+    if (!proposal) return
+    if (toIndex < 0 || toIndex >= proposal.dimensions.length) return
+    const arr = [...proposal.dimensions]
+    const [moved] = arr.splice(fromIndex, 1)
+    arr.splice(toIndex, 0, moved)
+    setProposal({ ...proposal, dimensions: arr })
   }
   const updateQ = (
     di: number,
@@ -300,6 +350,7 @@ export default function BalancoDetailAdmin() {
         ...proposal.dimensions,
         {
           name: 'Nova dimensão',
+          intencao_compreensao: '',
           leader_question: '',
           collaborator_question: '',
           leader_questions: [{ text: '', kind: 'aberta' }],
@@ -307,6 +358,102 @@ export default function BalancoDetailAdmin() {
         },
       ],
     })
+  }
+
+  // Ações de Gestão
+  const handleDuplicate = async () => {
+    setDuplicating(true)
+    try {
+      const res = await duplicateBalanco(id)
+      toast({
+        title: 'Balanço duplicado com sucesso',
+        description: 'Abrindo nova cópia em rascunho...',
+      })
+      navigate(`/admin/balancos/${res.new_balance_id}`)
+    } catch (e) {
+      toast({ title: 'Erro ao duplicar', description: String(e), variant: 'destructive' })
+    } finally {
+      setDuplicating(false)
+    }
+  }
+
+  const handleDelete = async () => {
+    setDeleting(true)
+    try {
+      await deleteBalanco(id)
+      toast({ title: 'Balanço excluído com sucesso' })
+      setDeleteDialogOpen(false)
+      navigate('/admin/balancos')
+    } catch (e) {
+      toast({ title: 'Não foi possível excluir', description: String(e), variant: 'destructive' })
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  const handleArchive = async () => {
+    setArchiving(true)
+    try {
+      await archiveBalanco(id)
+      toast({ title: 'Balanço arquivado com sucesso' })
+      setArchiveDialogOpen(false)
+      await load()
+    } catch (e) {
+      toast({ title: 'Erro ao arquivar', description: String(e), variant: 'destructive' })
+    } finally {
+      setArchiving(false)
+    }
+  }
+
+  const handleUnarchive = async () => {
+    setArchiving(true)
+    try {
+      await unarchiveBalanco(id)
+      toast({ title: 'Balanço desarquivado com sucesso' })
+      await load()
+    } catch (e) {
+      toast({ title: 'Erro ao desarquivar', description: String(e), variant: 'destructive' })
+    } finally {
+      setArchiving(false)
+    }
+  }
+
+  const handleCancel = async () => {
+    setCancelling(true)
+    try {
+      await cancelBalanco(id)
+      toast({ title: 'Balanço cancelado' })
+      setCancelDialogOpen(false)
+      await load()
+    } catch (e) {
+      toast({ title: 'Erro ao cancelar', description: String(e), variant: 'destructive' })
+    } finally {
+      setCancelling(false)
+    }
+  }
+
+  const handleActivate = async () => {
+    if (!proposal || !proposal.dimensions || proposal.dimensions.length === 0) {
+      toast({
+        title: 'Instrumento sem dimensões',
+        description: 'É necessário ter pelo menos uma dimensão para ativar a coleta.',
+        variant: 'destructive',
+      })
+      return
+    }
+    const hasInvalid = proposal.dimensions.some(
+      (d) => !d.name.trim() || !d.leader_question.trim() || !d.collaborator_question.trim(),
+    )
+    if (hasInvalid) {
+      toast({
+        title: 'Perguntas incompletas',
+        description:
+          'Todas as dimensões devem possuir nome, pergunta ao líder e pergunta ao colaborador antes de ativar a coleta.',
+        variant: 'destructive',
+      })
+      return
+    }
+    await call('activate', { proposal })
   }
 
   return (
@@ -325,7 +472,7 @@ export default function BalancoDetailAdmin() {
           </p>
         </div>
         <Badge variant="outline">{STATUS_LABEL[st] || st}</Badge>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {st === 'rascunho' && (
             <>
               {!proposal && (
@@ -352,11 +499,7 @@ export default function BalancoDetailAdmin() {
                   >
                     Salvar ajustes
                   </Button>
-                  <Button
-                    size="sm"
-                    onClick={() => call('activate', { proposal })}
-                    disabled={working === 'activate'}
-                  >
+                  <Button size="sm" onClick={handleActivate} disabled={working === 'activate'}>
                     <Play className="h-4 w-4" /> Aprovar e ativar coleta
                   </Button>
                 </>
@@ -408,6 +551,89 @@ export default function BalancoDetailAdmin() {
               <Send className="h-4 w-4" /> Publicar devolutiva
             </Button>
           )}
+
+          {/* Menu de Ações no Cabeçalho */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" size="sm" className="h-8 w-8 p-0" title="Mais ações">
+                <MoreVertical className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              {st === 'rascunho' && (
+                <>
+                  <DropdownMenuItem onClick={() => setTab('instrumento')}>
+                    <PenLine className="mr-2 h-4 w-4" /> Editar instrumento
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={handleDuplicate} disabled={duplicating}>
+                    <CopyIcon className="mr-2 h-4 w-4" /> Duplicar balanço
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    className="text-destructive focus:text-destructive"
+                    onClick={() => setDeleteDialogOpen(true)}
+                  >
+                    <Trash2 className="mr-2 h-4 w-4" /> Excluir balanço
+                  </DropdownMenuItem>
+                </>
+              )}
+
+              {st !== 'rascunho' && st !== 'arquivado' && (
+                <>
+                  <DropdownMenuItem onClick={handleDuplicate} disabled={duplicating}>
+                    <CopyIcon className="mr-2 h-4 w-4" /> Duplicar instrumento
+                  </DropdownMenuItem>
+
+                  {st === 'coleta_em_andamento' && (
+                    <>
+                      <DropdownMenuItem onClick={() => call('close-collection', {})}>
+                        <Square className="mr-2 h-4 w-4" /> Encerrar coleta
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        className="text-destructive focus:text-destructive"
+                        onClick={() => setCancelDialogOpen(true)}
+                      >
+                        <XCircle className="mr-2 h-4 w-4" /> Cancelar balanço
+                      </DropdownMenuItem>
+                    </>
+                  )}
+
+                  {st !== 'coleta_em_andamento' && st !== 'cancelado' && (
+                    <DropdownMenuItem
+                      className="text-destructive focus:text-destructive"
+                      onClick={() => setCancelDialogOpen(true)}
+                    >
+                      <XCircle className="mr-2 h-4 w-4" /> Cancelar balanço
+                    </DropdownMenuItem>
+                  )}
+
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => setArchiveDialogOpen(true)}>
+                    <Archive className="mr-2 h-4 w-4" /> Arquivar balanço
+                  </DropdownMenuItem>
+
+                  {/* Se for administrador e tentar excluir, haverá bloqueio explicativo no backend */}
+                  <DropdownMenuItem
+                    className="text-muted-foreground focus:text-destructive text-xs"
+                    onClick={() => setDeleteDialogOpen(true)}
+                  >
+                    <Trash2 className="mr-2 h-3.5 w-3.5" /> Excluir permanentemente...
+                  </DropdownMenuItem>
+                </>
+              )}
+
+              {st === 'arquivado' && (
+                <>
+                  <DropdownMenuItem onClick={handleUnarchive} disabled={archiving}>
+                    <ArchiveRestore className="mr-2 h-4 w-4" /> Desarquivar balanço
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={handleDuplicate} disabled={duplicating}>
+                    <CopyIcon className="mr-2 h-4 w-4" /> Duplicar instrumento
+                  </DropdownMenuItem>
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
 
@@ -443,104 +669,281 @@ export default function BalancoDetailAdmin() {
       </div>
 
       {tab === 'instrumento' && (
-        <div className="space-y-3">
+        <div className="space-y-6">
           {!proposal ? (
             <Card>
               <CardContent className="py-10 text-center text-sm text-muted-foreground">
                 {st === 'rascunho'
-                  ? 'Ainda não há proposta. Use "Propor com IA" para que a IA estruture dimensões e perguntas a partir do desafio.'
+                  ? 'Ainda não há proposta gerada. Use "Propor com IA" no topo para estruturar a transformação pretendida e as dimensões investigativas.'
                   : 'Instrumento não disponível.'}
               </CardContent>
             </Card>
           ) : (
             <>
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-base">
-                    Transformação pretendida (proposta da IA)
-                  </CardTitle>
-                  <CardDescription>
-                    Edite à vontade — preserva as expressões do desafio original.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <Textarea
-                    rows={3}
-                    value={proposal.transformation_pretendida}
-                    onChange={(e) =>
-                      setProposal({ ...proposal, transformation_pretendida: e.target.value })
-                    }
-                  />
-                </CardContent>
-              </Card>
-              {dims.map((dim, di) => (
-                <Card key={di}>
-                  <CardHeader className="pb-2">
-                    <div className="flex items-center justify-between">
-                      <Input
-                        value={dim.name}
-                        onChange={(e) => updateDim(di, { name: e.target.value })}
-                        className="font-medium"
-                        placeholder="Nome da dimensão"
+              {/* Parte A: O que este Balanço busca compreender? */}
+              <div className="space-y-3">
+                <div className="border-l-4 border-primary pl-3">
+                  <h2 className="text-base font-semibold">
+                    Parte A — O que este Balanço busca compreender?
+                  </h2>
+                  <p className="text-xs text-muted-foreground">
+                    Alinhamento entre o desafio original declarado pela Obra e a transformação
+                    pretendida estruturada pela IA, sob validação do educador.
+                  </p>
+                </div>
+
+                <div className="grid gap-3 md:grid-cols-2">
+                  <Card className="bg-muted/30">
+                    <CardHeader className="pb-2">
+                      <div className="flex items-center gap-2">
+                        <Badge variant="outline" className="text-xs">
+                          Desafio da Obra
+                        </Badge>
+                        <span className="text-xs text-muted-foreground">
+                          Preservado integralmente
+                        </span>
+                      </div>
+                    </CardHeader>
+                    <CardContent>
+                      <p className="text-sm font-medium leading-relaxed italic text-foreground">
+                        "{detail.challenge_text}"
+                      </p>
+                      <p className="mt-2 text-xs text-muted-foreground">
+                        Expressão autêntica da liderança e da Obra para este ciclo.
+                      </p>
+                    </CardContent>
+                  </Card>
+
+                  <Card>
+                    <CardHeader className="pb-2">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <Badge variant="secondary" className="text-xs">
+                            Transformação pretendida
+                          </Badge>
+                          <span className="text-xs text-muted-foreground">
+                            Proposta pela IA · Editável
+                          </span>
+                        </div>
+                        {st !== 'rascunho' && (
+                          <Badge variant="outline" className="text-xs">
+                            Fixado
+                          </Badge>
+                        )}
+                      </div>
+                    </CardHeader>
+                    <CardContent className="space-y-2">
+                      <Textarea
+                        rows={3}
+                        value={proposal.transformation_pretendida}
+                        disabled={st !== 'rascunho'}
+                        onChange={(e) =>
+                          setProposal({ ...proposal, transformation_pretendida: e.target.value })
+                        }
+                        placeholder="Descreva a transformação que este Balanço busca compreender..."
+                        className="text-sm"
                       />
-                      <Button variant="ghost" size="sm" onClick={() => removeDim(di)}>
-                        Excluir
-                      </Button>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
-                    <div className="grid gap-3 md:grid-cols-2">
-                      {(['leader', 'collaborator'] as const).map((role) => {
-                        const label = role === 'leader' ? 'Líder' : 'Colaborador'
-                        const mainKey =
-                          role === 'leader' ? 'leader_question' : 'collaborator_question'
-                        const listKey =
-                          role === 'leader' ? 'leader_questions' : 'collaborator_questions'
-                        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                        const list: any[] = dim[listKey] || []
-                        return (
-                          <div key={role} className="rounded-md border p-3 space-y-2">
-                            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                              {label}
-                            </p>
-                            <Textarea
-                              rows={2}
-                              value={dim[mainKey]}
-                              onChange={(e) =>
-                                updateDim(di, { [mainKey]: e.target.value } as never)
-                              }
-                              placeholder="Pergunta central (comparável entre os papéis)"
+                      <p className="text-xs text-muted-foreground">
+                        A IA nunca substitui a interpretação do educador. Você pode calibrar as
+                        expressões para refletir o momento real da Obra.
+                      </p>
+                    </CardContent>
+                  </Card>
+                </div>
+              </div>
+
+              {/* Parte B: Quais dimensões queremos investigar? */}
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-l-4 border-primary pl-3">
+                  <div>
+                    <h2 className="text-base font-semibold">
+                      Parte B — Quais dimensões queremos investigar?
+                    </h2>
+                    <p className="text-xs text-muted-foreground">
+                      Cada dimensão traduz uma faceta da transformação em perguntas comparáveis
+                      entre líder e colaboradores.
+                    </p>
+                  </div>
+                  {st === 'rascunho' && (
+                    <Button variant="outline" size="sm" onClick={addDim}>
+                      <Plus className="mr-1 h-3.5 w-3.5" /> Nova dimensão
+                    </Button>
+                  )}
+                </div>
+
+                {dims.length === 0 ? (
+                  <Card>
+                    <CardContent className="py-8 text-center text-sm text-muted-foreground">
+                      Nenhuma dimensão cadastrada. Adicione uma dimensão ou clique em "Propor com
+                      IA".
+                    </CardContent>
+                  </Card>
+                ) : (
+                  dims.map((dim, di) => (
+                    <Card key={di} className="overflow-hidden border">
+                      <CardHeader className="bg-muted/20 pb-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 flex-1 min-w-[200px]">
+                            <Badge
+                              variant="outline"
+                              className="h-6 w-6 rounded-full p-0 flex items-center justify-center text-xs font-semibold shrink-0"
+                            >
+                              {di + 1}
+                            </Badge>
+                            <Input
+                              value={dim.name}
+                              disabled={st !== 'rascunho'}
+                              onChange={(e) => updateDim(di, { name: e.target.value })}
+                              className="font-semibold text-sm max-w-md bg-background"
+                              placeholder="Nome da dimensão (ex: Foco e Priorização)"
                             />
-                            {list.map((q, qi) => (
-                              <div key={qi} className="flex items-start gap-1">
-                                <Input
-                                  value={q.text}
-                                  onChange={(e) => updateQ(di, role, qi, { text: e.target.value })}
-                                  placeholder="Aprofundamento"
-                                  className="text-sm"
-                                />
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => removeQ(di, role, qi)}
-                                >
-                                  ×
-                                </Button>
-                              </div>
-                            ))}
-                            <Button variant="ghost" size="sm" onClick={() => addQ(di, role)}>
-                              + aprofundamento
-                            </Button>
                           </div>
-                        )
-                      })}
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-              <Button variant="outline" size="sm" onClick={addDim}>
-                + dimensão
-              </Button>
+
+                          {st === 'rascunho' && (
+                            <div className="flex items-center gap-1">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-8 w-8 p-0"
+                                disabled={di === 0}
+                                onClick={() => moveDim(di, di - 1)}
+                                title="Mover para cima"
+                              >
+                                <ArrowUp className="h-4 w-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-8 w-8 p-0"
+                                disabled={di === dims.length - 1}
+                                onClick={() => moveDim(di, di + 1)}
+                                title="Mover para baixo"
+                              >
+                                <ArrowDown className="h-4 w-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-8 px-2 text-xs text-destructive hover:bg-destructive/10"
+                                onClick={() => removeDim(di)}
+                                title="Remover dimensão"
+                              >
+                                <Trash2 className="mr-1 h-3.5 w-3.5" /> Excluir
+                              </Button>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* O que queremos compreender nesta dimensão */}
+                        <div className="mt-3 space-y-1">
+                          <label className="text-xs font-semibold text-muted-foreground flex items-center gap-1">
+                            <Info className="h-3 w-3 text-primary" /> O que queremos compreender
+                            nesta dimensão
+                          </label>
+                          <Textarea
+                            rows={2}
+                            value={dim.intencao_compreensao || ''}
+                            disabled={st !== 'rascunho'}
+                            onChange={(e) =>
+                              updateDim(di, { intencao_compreensao: e.target.value })
+                            }
+                            placeholder="Descreva o propósito educativo e investigativo desta dimensão..."
+                            className="text-xs bg-background"
+                          />
+                        </div>
+                      </CardHeader>
+
+                      <CardContent className="pt-4 space-y-4">
+                        <div className="grid gap-3 md:grid-cols-2">
+                          {(['leader', 'collaborator'] as const).map((role) => {
+                            const label =
+                              role === 'leader' ? 'Pergunta ao Líder' : 'Pergunta ao Colaborador'
+                            const mainKey =
+                              role === 'leader' ? 'leader_question' : 'collaborator_question'
+                            const listKey =
+                              role === 'leader' ? 'leader_questions' : 'collaborator_questions'
+                            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                            const list: any[] = dim[listKey] || []
+                            return (
+                              <div
+                                key={role}
+                                className="rounded-md border bg-card p-3 space-y-2 shadow-xs"
+                              >
+                                <div className="flex items-center justify-between">
+                                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                                    {label}
+                                  </p>
+                                  <span className="text-[11px] text-muted-foreground">
+                                    Central e comparável
+                                  </span>
+                                </div>
+                                <Textarea
+                                  rows={2}
+                                  value={dim[mainKey]}
+                                  disabled={st !== 'rascunho'}
+                                  onChange={(e) =>
+                                    updateDim(di, { [mainKey]: e.target.value } as never)
+                                  }
+                                  placeholder={`Pergunta central para o ${role === 'leader' ? 'líder' : 'colaborador'}...`}
+                                  className="text-xs font-medium"
+                                />
+
+                                {/* Aprofundamentos */}
+                                <div className="pt-2 border-t space-y-2">
+                                  <p className="text-[11px] font-semibold text-muted-foreground">
+                                    Perguntas de aprofundamento (opcionais)
+                                  </p>
+                                  {list.map((q, qi) => (
+                                    <div key={qi} className="flex items-start gap-1">
+                                      <Input
+                                        value={q.text}
+                                        disabled={st !== 'rascunho'}
+                                        onChange={(e) =>
+                                          updateQ(di, role, qi, { text: e.target.value })
+                                        }
+                                        placeholder="Pergunta de aprofundamento..."
+                                        className="text-xs h-8"
+                                      />
+                                      {st === 'rascunho' && (
+                                        <Button
+                                          variant="ghost"
+                                          size="sm"
+                                          className="h-8 w-8 p-0 text-muted-foreground hover:text-destructive"
+                                          onClick={() => removeQ(di, role, qi)}
+                                        >
+                                          ×
+                                        </Button>
+                                      )}
+                                    </div>
+                                  ))}
+                                  {st === 'rascunho' && (
+                                    <Button
+                                      variant="ghost"
+                                      size="sm"
+                                      className="text-xs h-7 px-2 text-primary"
+                                      onClick={() => addQ(di, role)}
+                                    >
+                                      + aprofundamento
+                                    </Button>
+                                  )}
+                                </div>
+                              </div>
+                            )
+                          })}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))
+                )}
+
+                {st === 'rascunho' && dims.length > 0 && (
+                  <div className="flex justify-end pt-2">
+                    <Button variant="outline" size="sm" onClick={addDim}>
+                      <Plus className="mr-1 h-3.5 w-3.5" /> Adicionar outra dimensão
+                    </Button>
+                  </div>
+                )}
+              </div>
             </>
           )}
         </div>
@@ -1709,6 +2112,120 @@ export default function BalancoDetailAdmin() {
                 {savingInvites ? 'Salvando...' : 'Salvar lista'}
               </Button>
             </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* DIÁLOGO: Excluir Balanço (com confirmação explícita e regras de integridade) */}
+      <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-destructive">
+              <Trash2 className="h-5 w-5" /> Excluir balanço
+            </DialogTitle>
+            <DialogDescription>
+              {st === 'rascunho'
+                ? 'Esta ação é definitiva e removerá este balanço em rascunho e suas dimensões e perguntas propostas.'
+                : 'Balanços com participações, respostas coletadas ou devolutivas publicadas não podem ser excluídos para proteger o histórico educativo da Obra.'}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="rounded-md bg-destructive/10 p-3 text-xs text-destructive space-y-1">
+            <p className="font-semibold">Atenção:</p>
+            <p>
+              {st === 'rascunho'
+                ? 'Balanços em rascunho sem participações podem ser excluídos com segurança.'
+                : 'Se este balanço já tiver iniciado a coleta ou recebido participações, a exclusão será bloqueada e a opção recomendada é Arquivar.'}
+            </p>
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button
+              variant="outline"
+              onClick={() => setDeleteDialogOpen(false)}
+              disabled={deleting}
+            >
+              Cancelar
+            </Button>
+            <Button variant="destructive" onClick={handleDelete} disabled={deleting}>
+              {deleting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              Confirmar exclusão
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* DIÁLOGO: Arquivar Balanço */}
+      <Dialog open={archiveDialogOpen} onOpenChange={setArchiveDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Archive className="h-5 w-5 text-primary" /> Arquivar balanço
+            </DialogTitle>
+            <DialogDescription>
+              Preserva integralmente o instrumento, convites, participações, consolidação e
+              devolutivas.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="rounded-md bg-muted p-3 text-xs text-muted-foreground space-y-2">
+            <p>
+              Ao arquivar, o balanço deixa de aparecer na listagem principal de ativos, mas
+              permanece <strong>100% preservado e recuperável</strong> através do filtro
+              "Arquivados".
+            </p>
+            <p>Nenhum dado é perdido ou apagado.</p>
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button
+              variant="outline"
+              onClick={() => setArchiveDialogOpen(false)}
+              disabled={archiving}
+            >
+              Cancelar
+            </Button>
+            <Button onClick={handleArchive} disabled={archiving}>
+              {archiving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              Confirmar arquivamento
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* DIÁLOGO: Cancelar Balanço */}
+      <Dialog open={cancelDialogOpen} onOpenChange={setCancelDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-destructive">
+              <XCircle className="h-5 w-5" /> Cancelar ciclo de balanço
+            </DialogTitle>
+            <DialogDescription>
+              Interrompe o ciclo em definitivo. O link público deixará de receber novas respostas.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="rounded-md bg-destructive/10 p-3 text-xs text-destructive space-y-1">
+            <p className="font-semibold">Efeito do cancelamento:</p>
+            <p>
+              O balanço é marcado como <strong>Cancelado</strong>. As respostas e convites já
+              registrados são preservados para auditoria histórica da Obra, mas a coleta não poderá
+              ser reaberta.
+            </p>
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button
+              variant="outline"
+              onClick={() => setCancelDialogOpen(false)}
+              disabled={cancelling}
+            >
+              Voltar
+            </Button>
+            <Button variant="destructive" onClick={handleCancel} disabled={cancelling}>
+              {cancelling ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              Confirmar cancelamento
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

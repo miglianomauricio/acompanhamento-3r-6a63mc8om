@@ -11,6 +11,8 @@ export type BalancoStatus =
   | 'consolidacao_disponivel'
   | 'curadoria_em_andamento'
   | 'devolutiva_publicada'
+  | 'cancelado'
+  | 'arquivado'
 
 export interface BalancoRecord {
   id: string
@@ -30,6 +32,7 @@ export interface BalancoRecord {
 export interface BalancoDimension {
   id: string
   title: string
+  intention?: string
   order: number
 }
 
@@ -397,6 +400,47 @@ export const BALANCO_STATUS_LABEL: Record<BalancoStatus, string> = {
   consolidacao_disponivel: 'Consolidação disponível',
   curadoria_em_andamento: 'Curadoria em andamento',
   devolutiva_publicada: 'Devolutiva publicada',
+  cancelado: 'Cancelado',
+  arquivado: 'Arquivado',
+}
+
+export async function deleteBalanco(balanceId: string): Promise<{ ok: boolean }> {
+  return pb.send('/backend/v1/balanco/delete', {
+    method: 'POST',
+    body: { balance_id: balanceId },
+  })
+}
+
+export async function duplicateBalanco(
+  balanceId: string,
+): Promise<{ ok: boolean; new_balance_id: string }> {
+  return pb.send('/backend/v1/balanco/duplicate', {
+    method: 'POST',
+    body: { balance_id: balanceId },
+  })
+}
+
+export async function archiveBalanco(
+  balanceId: string,
+  unarchive = false,
+): Promise<{ ok: boolean; status: string }> {
+  return pb.send('/backend/v1/balanco/archive', {
+    method: 'POST',
+    body: { balance_id: balanceId, unarchive },
+  })
+}
+
+export async function unarchiveBalanco(
+  balanceId: string,
+): Promise<{ ok: boolean; status: string }> {
+  return archiveBalanco(balanceId, true)
+}
+
+export async function cancelBalanco(balanceId: string): Promise<{ ok: boolean; status: string }> {
+  return pb.send('/backend/v1/balanco/cancel', {
+    method: 'POST',
+    body: { balance_id: balanceId },
+  })
 }
 
 export interface BalancoInviteItem {

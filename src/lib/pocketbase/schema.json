@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-08T11:21:12.970Z",
+  "generatedAt": "2026-11-08T17:50:02.720Z",
   "collections": [
     {
       "name": "users",
@@ -2125,7 +2125,9 @@
             "coleta_encerrada",
             "consolidacao_disponivel",
             "curadoria_em_andamento",
-            "devolutiva_publicada"
+            "devolutiva_publicada",
+            "cancelado",
+            "arquivado"
           ]
         },
         {
@@ -2210,6 +2212,12 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "intention",
+          "type": "text",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": ["CREATE INDEX idx_chal_dim_balance ON challenge_dimensions (balance_id)"]
