@@ -41,6 +41,11 @@ import {
   type MesaHistoryTimelineItem,
 } from '@/services/mesa-empresa'
 import { type EducationalArtifactRecord } from '@/services/educator-workplace'
+import {
+  listApplicationsByCompany,
+  APPLICATION_STATUS_LABELS,
+  type StructuredApplicationRecord,
+} from '@/services/structured-applications'
 import { PrepareInteractionDialog } from '@/components/mesa/PrepareInteractionDialog'
 import { CreateArtifactDialog } from '@/components/mesa/CreateArtifactDialog'
 import { ArtifactHistoryDialog } from '@/components/mesa/ArtifactHistoryDialog'
@@ -59,6 +64,7 @@ export default function MesaEmpresa() {
   const [interactionDialogOpen, setInteractionDialogOpen] = useState(false)
   const [createArtifactDialogOpen, setCreateArtifactDialogOpen] = useState(false)
   const [historyArtifact, setHistoryArtifact] = useState<EducationalArtifactRecord | null>(null)
+  const [applications, setApplications] = useState<StructuredApplicationRecord[]>([])
   const [editingArtifact, setEditingArtifact] = useState<EducationalArtifactRecord | null>(null)
   const [isChallengeOpen, setIsChallengeOpen] = useState(false)
 
@@ -72,6 +78,13 @@ export default function MesaEmpresa() {
     try {
       const res = await getMesaCompanyData(id)
       setData(res)
+      // Aplicações de pesquisas estruturadas desta Obra (Bloco 2)
+      try {
+        const apps = await listApplicationsByCompany(id)
+        setApplications(apps)
+      } catch (e) {
+        console.error('Erro ao carregar pesquisas da obra:', e)
+      }
     } catch (err: any) {
       console.error('Erro ao carregar Mesa da Obra:', err)
       setError(err?.message || 'Não foi possível carregar os dados desta obra.')
@@ -341,6 +354,16 @@ export default function MesaEmpresa() {
                       Iniciar Balanço do Desafio
                     </Button>
                   )}
+                  {/* Pesquisas Estruturadas — disparo manual da Obra (sem automação) */}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => navigate(`/pesquisas?obra=${company.id}`)}
+                    className="h-7 text-xs gap-1 border-blue-300 bg-blue-50 text-blue-900 hover:bg-blue-100"
+                  >
+                    <ClipboardList className="h-3.5 w-3.5" />
+                    Disparar pesquisa
+                  </Button>
                 </div>
               </div>
 
@@ -369,6 +392,65 @@ export default function MesaEmpresa() {
           </div>
         </div>
       </div>
+
+      {/* Pesquisas Estruturadas da Obra (Bloco 2 — aplicações por Obra) */}
+      {applications.length > 0 && (
+        <div className="bg-white rounded-xl border border-slate-200/80 shadow-sm p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <ClipboardList className="h-5 w-5 text-blue-700" />
+              <h2 className="text-base font-serif font-bold text-slate-900">Pesquisas da Obra</h2>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 text-xs gap-1.5 border-blue-300 text-blue-900 hover:bg-blue-50"
+              onClick={() => navigate(`/pesquisas?obra=${company.id}`)}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Disparar pesquisa
+            </Button>
+          </div>
+          <div className="divide-y divide-slate-100">
+            {applications.map((app) => {
+              const st = APPLICATION_STATUS_LABELS[app.status] || app.status
+              return (
+                <div
+                  key={app.id}
+                  className="flex flex-wrap items-center gap-x-4 gap-y-1 py-2.5 text-sm"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="font-medium text-slate-800 line-clamp-1">{app.title}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {app.instrumentTitle}
+                      {app.ciclo ? ` · ${app.ciclo}` : ''}
+                      {app.periodStart ? ` · ${formatDateBR(app.periodStart)}` : ''}
+                      {app.periodEnd ? ` a ${formatDateBR(app.periodEnd)}` : ''}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <Badge
+                      variant="outline"
+                      className={
+                        app.status === 'coletando'
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : 'bg-slate-100 text-slate-600 border-slate-200'
+                      }
+                    >
+                      {st}
+                    </Badge>
+                    <span className="text-xs text-muted-foreground flex items-center gap-1">
+                      <Users className="h-3 w-3" />
+                      {app.participationsCount} resposta
+                      {app.participationsCount === 1 ? '' : 's'}
+                    </span>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
 
       {/* ÁREA PRINCIPAL — NAVEGAÇÃO DE TRABALHO EM ABAS */}
       <Tabs defaultValue="pessoas" className="space-y-4">

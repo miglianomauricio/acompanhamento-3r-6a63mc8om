@@ -95,7 +95,7 @@ export async function getStructuredInstrument(
     const qs: StructuredQuestionData[] = []
     for (const q of questions) {
       const opts = await pb
-        .collection('structured_options')
+        .collection('structured_question_options')
         .getFullList({ filter: `question_id = "${q.id}"`, sort: 'order' })
       qs.push({
         id: q.id,
@@ -154,10 +154,10 @@ export async function saveStructuredInstrument(payload: SavePayload): Promise<{ 
       .getFullList({ filter: `section_id = "${old.id}"` })
     for (const q of oldQuestions) {
       const opts = await pb
-        .collection('structured_options')
+        .collection('structured_question_options')
         .getFullList({ filter: `question_id = "${q.id}"` })
       for (const o of opts) {
-        await pb.collection('structured_options').delete(o.id)
+        await pb.collection('structured_question_options').delete(o.id)
       }
       await pb.collection('structured_questions').delete(q.id)
     }
@@ -183,7 +183,7 @@ export async function saveStructuredInstrument(payload: SavePayload): Promise<{ 
       })
       let oOrder = 1
       for (const opt of q.options) {
-        await pb.collection('structured_options').create({
+        await pb.collection('structured_question_options').create({
           question_id: createdQuestion.id,
           text: opt.text,
           order: oOrder++,
@@ -215,10 +215,10 @@ export async function deleteStructuredInstrument(id: string): Promise<void> {
       .getFullList({ filter: `section_id = "${sec.id}"` })
     for (const q of questions) {
       const opts = await pb
-        .collection('structured_options')
+        .collection('structured_question_options')
         .getFullList({ filter: `question_id = "${q.id}"` })
       for (const o of opts) {
-        await pb.collection('structured_options').delete(o.id)
+        await pb.collection('structured_question_options').delete(o.id)
       }
       await pb.collection('structured_questions').delete(q.id)
     }
