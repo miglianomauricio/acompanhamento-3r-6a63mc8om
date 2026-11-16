@@ -48,6 +48,9 @@ import BalancosAdmin from './pages/admin/BalancosAdmin'
 import BalancoDetailAdmin from './pages/admin/BalancoDetailAdmin'
 import JourneyBalanco from './pages/journey/JourneyBalanco'
 import BalancoColaborador from './pages/public/BalancoColaborador'
+import PesquisasModuleHome from './pages/surveys/PesquisasModuleHome'
+import InstrumentBuilder from './pages/surveys/InstrumentBuilder'
+import InstrumentPreview from './pages/surveys/InstrumentPreview'
 import NotFound from './pages/NotFound'
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
@@ -135,7 +138,11 @@ const App = () => (
             <Route path="/admin/balancos" element={<BalancosAdmin />} />
             <Route path="/admin/balancos/:id" element={<BalancoDetailAdmin />} />
             <Route path="/balancos" element={<Navigate to="/admin/balancos" replace />} />
-            <Route path="/pesquisas" element={<Navigate to="/admin/pesquisas" replace />} />
+            {/* Módulo Pesquisas (educador) — instrumentos estruturados (Bloco 1) */}
+            <Route path="/pesquisas" element={<PesquisasModuleHome />} />
+            <Route path="/pesquisas/nova" element={<InstrumentBuilder />} />
+            <Route path="/pesquisas/:id/editar" element={<InstrumentBuilder />} />
+            <Route path="/pesquisas/:id/previa" element={<InstrumentPreview />} />
             <Route path="/admin/conteudos" element={<ContentsAdmin />} />
             <Route path="/admin/leads" element={<DonoQuizLeads />} />
             <Route path="/leads" element={<Navigate to="/admin/leads" replace />} />

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-08T18:47:55.949Z",
+  "generatedAt": "2026-11-16T17:15:34.580Z",
   "collections": [
     {
       "name": "users",
@@ -3306,6 +3306,314 @@
       "indexes": [
         "CREATE INDEX idx_chal_inv_balance ON challenge_invites (balance_id)",
         "CREATE INDEX idx_chal_inv_match ON challenge_invites (matched_participation_id)"
+      ]
+    },
+    {
+      "name": "structured_instruments",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "delete": "@request.auth.role = 'admin' || (@request.auth.role = 'educador' && current_version = 0)"
+      },
+      "fields": [
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "welcome_text",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["rascunho", "publicado"]
+        },
+        {
+          "name": "current_version",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created_by",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE INDEX idx_struct_instr_status ON structured_instruments (status)"]
+    },
+    {
+      "name": "structured_sections",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "delete": "@request.auth.role = 'admin' || @request.auth.role = 'educador'"
+      },
+      "fields": [
+        {
+          "name": "instrument_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "structured_instruments"
+        },
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "order",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_struct_sec_instr ON structured_sections (instrument_id, `order`)"
+      ]
+    },
+    {
+      "name": "structured_questions",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "delete": "@request.auth.role = 'admin' || @request.auth.role = 'educador'"
+      },
+      "fields": [
+        {
+          "name": "instrument_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "structured_instruments"
+        },
+        {
+          "name": "section_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "structured_sections"
+        },
+        {
+          "name": "text",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "complementary_text",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "answer_type",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": [
+            "texto_curto",
+            "texto_longo",
+            "escolha_unica",
+            "texto_ou_audio",
+            "ordenacao"
+          ]
+        },
+        {
+          "name": "required",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "order",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_struct_q_instr ON structured_questions (instrument_id, `order`)",
+        "CREATE INDEX idx_struct_q_section ON structured_questions (section_id, `order`)"
+      ]
+    },
+    {
+      "name": "structured_question_options",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "delete": "@request.auth.role = 'admin' || @request.auth.role = 'educador'"
+      },
+      "fields": [
+        {
+          "name": "question_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "structured_questions"
+        },
+        {
+          "name": "text",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "order",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_struct_opt_question ON structured_question_options (question_id, `order`)"
+      ]
+    },
+    {
+      "name": "structured_instrument_versions",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
+        "update": null,
+        "delete": "@request.auth.role = 'admin'"
+      },
+      "fields": [
+        {
+          "name": "instrument_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "structured_instruments"
+        },
+        {
+          "name": "version",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "snapshot",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "published_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "published_by",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_struct_ver_instr_ver ON structured_instrument_versions (instrument_id, version)"
       ]
     }
   ]
