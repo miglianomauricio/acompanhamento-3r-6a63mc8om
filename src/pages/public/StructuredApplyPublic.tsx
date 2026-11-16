@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useParams, Link } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
+import { Loader2, Mic, Square, Upload, X, Play, CheckCircle2 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Textarea } from '@/components/ui/textarea'
+import { Label } from '@/components/ui/label'
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { Progress } from '@/components/ui/progress'
+import { VoiceInputButton } from '@/components/VoiceInputButton'
 import {
   fetchPublicApplication,
   startPublicSession,
@@ -8,668 +17,860 @@ import {
   completePublicSession,
   publicAnswerAudioUrl,
   type PublicApplicationState,
-  type PublicAnswerView,
+  type StartSessionResult,
 } from '@/services/structured-applications'
-import { useSpeechDictation } from '@/hooks/use-speech-dictation'
-import { cn } from '@/lib/utils'
-import { MetanoiaLogo } from '@/components/MetanoiaLogo'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
-import { Progress } from '@/components/ui/progress'
-import { Textarea } from '@/components/ui/textarea'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
-import {
-  ArrowLeft,
-  ArrowRight,
-  CheckCircle2,
-  ListChecks,
-  Mic,
-  PenLine,
-  Send,
-  Square,
-} from 'lucide-react'
 
-// Página pública de resposta (Bloco 2) — sem login, sem cadastro.
-// Cada respondente tem uma sessão independente (session_token no armazenamento
-// local). Nenhuma IA: texto, ditado e gravação de áudio apenas.
+// ------------------------------------------------------------- tipos locais
+type AnswerType = 'texto_curto' | 'texto_longo' | 'escolha_unica' | 'texto_ou_audio' | 'ordenacao'
 
-const LS_KEY = 'metanoia_structured_session'
-
-interface LsEntry {
-  session_token: string
-  completed?: boolean
+interface LocalQuestion {
+  text: string
+  complementary_text: string
+  answer_type: AnswerType
+  required: boolean
+  order: number // ordem global 1-based
+  options: Array<{ text: string; order: number }>
 }
 
-function loadLocalSession(appId: string): LsEntry | null {
-  try {
-    const raw = localStorage.getItem(`${LS_KEY}:${appId}`)
-    return raw ? (JSON.parse(raw) as LsEntry) : null
-  } catch {
-    return null
+interface LocalSection {
+  title: string
+  order: number
+  questions: LocalQuestion[]
+}
+
+interface AudioDraft {
+  blob: Blob
+  filename: string
+  url: string
+  existedBefore?: boolean
+}
+
+const STORAGE_KEY_PREFIX = 'pesquisa_aplicacao_'
+const TOTAL_AUDIO_LIMIT_SECONDS = 300 // 5 minutos por resposta
+
+// ------------------------------------------------------------------ helpers
+function storageKey(applicationId: string) {
+  return STORAGE_KEY_PREFIX + applicationId
+}
+
+function flattenQuestions(sections: LocalSection[]): LocalQuestion[] {
+  const out: LocalQuestion[] = []
+  for (const sec of sections) {
+    for (const q of sec.questions) out.push(q)
   }
+  return out
 }
 
-function storeLocalSession(appId: string, entry: LsEntry) {
-  try {
-    localStorage.setItem(`${LS_KEY}:${appId}`, JSON.stringify(entry))
-    localStorage.setItem(`${LS_KEY}:last`, appId)
-  } catch {
-    /* sem armazenamento local: sessão viva apenas nesta aba */
-  }
+function formatSeconds(total: number): string {
+  const m = Math.floor(total / 60)
+  const s = total % 60
+  return `${m}:${String(s).padStart(2, '0')}`
 }
 
-type AnswerValue = { text: string; choice: string | null; ranking: string[]; audio: Blob | null }
-
-const emptyValue = (): AnswerValue => ({ text: '', choice: null, ranking: [], audio: null })
-
+// ------------------------------------------------------------------ página
 export default function StructuredApplyPublic() {
-  const { token = '' } = useParams()
-  const [state, setState] = useState<PublicApplicationState | null>(null)
-  const [loadError, setLoadError] = useState<string | null>(null)
+  const { token } = useParams<{ token: string }>()
+
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [state, setState] = useState<PublicApplicationState | null>(null)
+  const [session, setSession] = useState<StartSessionResult | null>(null)
 
-  const [started, setStarted] = useState(false)
-  const [sessionToken, setSessionToken] = useState<string>('')
-  const [participationId, setParticipationId] = useState<string>('')
-  const [completed, setCompleted] = useState(false)
-  const [submitting, setSubmitting] = useState(false)
-  const [savedToast, setSavedToast] = useState(false)
+  const [step, setStep] = useState<'welcome' | 'form' | 'review' | 'done'>('welcome')
+  const [sectionIdx, setSectionIdx] = useState(0)
+  const [values, setValues] = useState<Record<number, string>>({}) // ordem -> texto
+  const [choice, setChoice] = useState<Record<number, string>>({}) // ordem -> opção escolhida
+  const [orderSelection, setOrderSelection] = useState<Record<number, string[]>>({})
+  const [audioDrafts, setAudioDrafts] = useState<Record<number, AudioDraft>>({})
+  const [textMode, setTextMode] = useState<Record<number, boolean>>({}) // ordem -> prefere texto
+  const [saving, setSaving] = useState(false)
+  const [completing, setCompleting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
-  const [sectionIdx, setSectionIdx = useState(0)
-  const [values, setValues] = useState<Record<string, AnswerValue>>({})
-  const [savedAudio, setSavedAudio] = useState<Record<string, string>>({})
-  const [confirmOpen, setConfirmOpen] = useState(false)
-  const [reviewMode, setReviewMode] = useState(false)
-  const lastSaveErrRef = useRef<string | null>(null)
+  const questions = useMemo<LocalQuestion[]>(() => {
+    if (!state) return []
+    return flattenQuestions(state.sections as unknown as LocalSection[])
+  }, [state])
 
-  // ------------------------------------------------------------- carregar
+  // Carrega estado público da aplicação
   useEffect(() => {
+    if (!token) return
     let alive = true
-    ;(async () => {
-      try {
-        const s = await fetchPublicApplication(token)
-        if (alive) setState(s)
-      } catch (err) {
-        if (alive) setLoadError(err instanceof Error ? err.message : 'Erro ao abrir a pesquisa.')
-      } finally {
+    setLoading(true)
+    fetchPublicApplication(token)
+      .then((st) => {
+        if (!alive) return
+        setState(st)
+      })
+      .catch((err) => {
+        if (!alive) return
+        setLoadError(String(err?.message ?? err))
+      })
+      .finally(() => {
         if (alive) setLoading(false)
-      }
-    })()
+      })
     return () => {
       alive = false
     }
   }, [token])
 
-  // ---------------------------------------------------------- iniciar/sessão
-  const beginSession = useCallback(
-    async (resumeToken?: string) => {
-      try {
-        const res = await startPublicSession(token, resumeToken)
-        setSessionToken(res.session_token)
-        setParticipationId(res.participation_id)
-        setCompleted(!!res.completed)
-        storeLocalSession(state.application_id, {
-          session_token: res.session_token,
-          completed: !!res.completed,
-        })
-        if (res.resumed) {
-          const st = await fetchPublicSessionState(token, res.session_token)
-          if (st.exists) {
-            setValues((prev) => {
-              const next = { ...prev }
-              for (const a of st.answers) {
-                const q = findQuestion(state, a.question_id)
-                if (!q) continue
-                if (q.answer_type === 'single_choice') next[a.question_id] = { ...emptyValue(), choice: String(a.value_json ?? '') }
-                else if (q.answer_type === 'ranking') next[a.question_id] = { ...emptyValue(), ranking: (a.value_json as string[]) ?? [] }
-                else if (q.answer_type === 'long_text_or_audio') {
-                  next[a.question_id] = {
-                    ...emptyValue(),
-                    text: a.value_text ?? '',
-                    audio: null,
-                  }
-                  if (a.has_audio) setSavedAudio((s) => ({ ...s, [a.question_id]: publicAnswerAudioUrl(token, a) ?? '' }))
-                } else {
-                  next[a.question_id] = { ...emptyValue(), text: a.value_text ?? '' }
-                }
-              }
-              return next
-            })
-          }
+  // Tenta retomar a sessão guardada localmente (independente por respondente)
+  useEffect(() => {
+    if (!token || !state) return
+    let alive = true
+    const stored =
+      typeof localStorage !== 'undefined'
+        ? localStorage.getItem(storageKey(state.application_id))
+        : null
+    startPublicSession(token, stored ?? undefined)
+      .then((s) => {
+        if (!alive) return
+        setSession(s)
+        try {
+          localStorage.setItem(storageKey(state.application_id), s.session_token)
+        } catch {
+          /* noop */
         }
-        setStarted(true)
-      } catch (err) {
-        setLoadError(err instanceof Error ? err.message : 'Erro ao iniciar a participação.')
-      }
-    },
-    [token, state],
-  )
-
-  // ---------------------------------------------------------------- salvar
-  const persistAnswer = useCallback(
-    async (questionId: string, val: AnswerValue, withAudio: boolean) => {
-      if (!sessionToken) return
-      try {
-        await savePublicAnswer(token, {
-          session_token: sessionToken,
-          question_id: questionId,
-          value_text: val.text,
-          value_json: val.choice ?? (val.ranking.length ? val.ranking : null),
-          audio_file: withAudio ? val.audio ?? undefined : undefined,
-          _participation_id: participationId,
-        } as any)
-        lastSaveErrRef.current = null
-        setSavedToast(true)
-        setTimeout(() => setSavedToast(false), 1500)
-      } catch (err) {
-        lastSaveErrRef.current = err instanceof Error ? err.message : 'erro'
-        console.error(err)
-      }
-    },
-    [token, sessionToken, participationId],
-  )
-
-  // ------------------------------------------------------- gravação de áudio
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null)
-  const chunksRef = useRef<Blob[]>([])
-  const [recording, setRecording] = useState(false)
-  const [micError, setMicError] = useState<string | gravação
-
-  const startRecording = async () => {
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-      const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
-        ? 'audio/webm;codecs=opus'
-        : undefined
-      const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined)
-      chunksRef.current = []
-      recorder.ondataavailable = (ev) => {
-        if (ev.data.size > 0) chunksRef.current.push(ev.data)
-      }
-      recorder.onstop = () => {
-        const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' })
-        setValues((prev) => ({ ...parv, ... }))
-      }
-      recorder.start()
-      mediaRecorderRef.current = recorder
-      setRecording(true)
-    } catch {
-      setMicError('Não foi possível acessar o microfone. Verifique as permissões do navegador.')
-    }
-  }
-  const stopRecording = () => {
-    mediaRecorderRef.current?.stop()
-    setRecording(false)
-  }
-
-  // ------------------------------------------------------------- ditado
-  const dictation = useSpeechDictation()
-
-  // ------------------------------------------------------------ navegação
-  const sections = state?.sections ?? []
-  const currentSection = sections[sectionIdx]
-  const totalQuestions = useMemo(() => sections.reduce((n, s) => n + s.questions.length, 0), [sections])
-  const answeredCount = useMemo(
-    () => Object.values(values).filter((v) => isAnswered(v)).length,
-    [values],
-  )
-  const [showProgress, setShowProgress] = useState(false)
-
-  const valueOf = (qid: string): AnswerValue => values[qid] ?? emptyValue()
-
-  const updateValue = (qid: string, patch: Partial<AnswerValue>) =>
-    setValues((prev) => ({ ...prev, [qid]: { ...emptyValue(), ...prev[qid], ...patch } }))
-
-  // respostas obrigatórias faltando (para travar "Continuar"/envio)
-  const missingRequired = useMemo(() => {
-    if (!state) return [] as string[]
-    const missing: string[] = []
-    for (const sec of sections) {
-      for (const q of sec.questions) {
-        if (q.required && !isAnswered(valueOf(q.id))) missing.push(q.id)
-      }
-    }
-    return missing
-  }, [sections, values, state])
-
-  const handleStart = () => {
-    const local = loadLocalSession(state.application_id)
-    beginSession(local?.session_token)
-  }
-
-  const handleContinue = async () => {
-    // salva as respostas da seção atual antes de avançar
-    setSubmitting(true)
-    try {
-      for (const q of currentSection.questions) {
-        const val = valueOf(q.id)
-        if (!isAnswered(val) && q.required) {
-          setSubmitting(false)
+        if (s.completed) {
+          setStep('done')
           return
         }
-      }
-      for (const q of currentSection.questions) {
-        const val = valueOf(q.id)
-        if (isAnswered(val)) await persistAnswer(q.id, val, true)
-      }
-      if (sectionIdx < sections.length - 1) setSectionIdx((i) => i + 1)
-      else setReviewMode(true)
-    } finally {
-      setSubmitting(false)
-   
+        // Busca respostas já gravadas nesta sessão (retomada após refresh)
+        fetchPublicSessionState(token, s.session_token)
+          .then((st2) => {
+            if (!alive) return
+            if (!st2.exists) return
+            const nextValues: Record<number, string> = {}
+            const nextChoice: Record<number, string> = {}
+            const nextOrder: Record<number, string[]> = {}
+            const nextAudio: Record<number, AudioDraft> = {}
+            for (const a of st2.answers ?? []) {
+              const q = questions.find((qq) => qq.order === a.question_order)
+              if (!q) continue
+              if (q.answer_type === 'texto_curto' || q.answer_type === 'texto_longo') {
+                nextValues[q.order] = a.value_text ?? ''
+              } else if (q.answer_type === 'escolha_unica') {
+                nextChoice[q.order] = a.value_text ?? ''
+              } else if (q.answer_type === 'ordenacao') {
+                try {
+                  nextOrder[q.order] = Array.isArray(a.value_json) ? (a.value_json as string[]) : []
+                } catch {
+                  nextOrder[q.order] = []
+                }
+              } else if (q.answer_type === 'texto_ou_audio') {
+                nextValues[q.order] = a.value_text ?? ''
+                if (a.has_audio && a.audio_url && s.session_token) {
+                  nextAudio[q.order] = {
+                    blob: new Blob(),
+                    filename: a.audio_url,
+                    url: publicAnswerAudioUrl(a, s.session_token) ?? '',
+                    existedBefore: true,
+                  }
+                }
+                if (a.value_text) setTextMode((prev) => ({ ...prev, [q.order]: true }))
+              }
+            }
+            setValues(nextValues)
+            setChoice(nextChoice)
+            setOrderSelection(nextOrder)
+            setAudioDrafts(nextAudio)
+          })
+          .catch(() => {
+            /* sessão nova */
+          })
+      })
+      .catch((err) => {
+        if (!alive) return
+        setLoadError(String(err?.message ?? err))
+        setLoading(false)
+      })
+    return () => {
+      alive = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, state])
+
+  if (loading && !state) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-3 bg-stone-50">
+        <Loader2 className="h-7 w-7 animate-spin text-stone-500" />
+        <p className="text-sm text-stone-600">Abrindo pesquisa...</p>
+      </div>
+    )
   }
 
-  const handleConfirmSubmit = async () => {
-    for (const sec of sections) {
-      for (const q of sec.questions) {
-        const val = valueOf(q.id)
-        if (isAnswered(val)) await persistAnswer(q.id, val, true)
-        else if (q.required) return
-      }
-submit
+  if (loadError || !state) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center p-6 bg-stone-50">
+        <Card className="max-w-md w-full border-stone-200">
+          <CardContent className="py-10 px-6 text-center space-y-3">
+            <p className="font-serif text-lg font-semibold text-stone-900">Pesquisa indisponível</p>
+            <p className="text-sm text-stone-600">{loadError ?? 'Link inválido.'}</p>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
+  const totalQuestions = questions.length
+  const answeredCount = questions.filter((q) => {
+    if (q.answer_type === 'texto_curto' || q.answer_type === 'texto_longo') {
+      return (values[q.order] ?? '').trim().length > 0
     }
-    setSubmitting(true)
-    await completePublicSession(token, sessionToken)
-    setCompleted(true)
-    storeLocalSession(state.application_id, { session_token: sessionToken, completed: true })
-    setSubmitting(false)
+    if (q.answer_type === 'escolha_unica') return (choice[q.order] ?? '').length > 0
+    if (q.answer_type === 'ordenacao')
+      return (orderSelection[q.order] ?? []).length === q.options.length
+    if (q.answer_type === 'texto_ou_audio') {
+      return (values[q.order] ?? '').trim().length > 0 || !!audioDrafts[q.order]
+    }
+    return false
+  }).length
+  const progressPercent =
+    totalQuestions === 0 ? 0 : Math.round((answeredCount / totalQuestions) * 100)
+
+  // ------------------------------------------------------------- navegação
+  const currentSection = state.sections[sectionIdx]
+  const currentQuestions = currentSection?.questions ?? []
+
+  const validateSection = (): string | null => {
+    for (const q of currentQuestions) {
+      if (!q.required) continue
+      if (q.answer_type === 'texto_curto' || q.answer_type === 'texto_longo') {
+        if (!(values[q.order] ?? '').trim()) return `A pergunta ${q.order} é obrigatória.`
+      } else if (q.answer_type === 'escolha_unica') {
+        if (!choice[q.order]) return `A pergunta ${q.order} é obrigatória.`
+      } else if (q.answer_type === 'ordenacao') {
+        if ((orderSelection[q.order] ?? []).length !== q.options.length) {
+          return `A pergunta ${q.order} precisa de todas as alternativas ordenadas.`
+        }
+      } else if (q.answer_type === 'texto_ou_audio') {
+        if (!(values[q.order] ?? '').trim() && !audioDrafts[q.order]) {
+          return `A pergunta ${q.order} precisa de texto ou áudio.`
+        }
+      }
+    }
+    return null
+  }
+
+  const persistAnswer = useCallback(
+    async (q: LocalQuestion) => {
+      if (!token || !session) return
+      if (q.answer_type === 'texto_curto' || q.answer_type === 'texto_longo') {
+        const val = (values[q.order] ?? '').trim()
+        if (!val) return
+        await savePublicAnswer(token, {
+          session_token: session.session_token,
+          question_order: q.order,
+          value_text: val,
+        })
+      } else if (q.answer_type === 'escolha_unica') {
+        const val = choice[q.order]
+        if (!val) return
+        await savePublicAnswer(token, {
+          session_token: session.session_token,
+          question_order: q.order,
+          value_text: val,
+        })
+      } else if (q.answer_type === 'ordenacao') {
+        const arr = orderSelection[q.order] ?? []
+        if (arr.length !== q.options.length) return
+        await savePublicAnswer(token, {
+          session_token: session.session_token,
+          question_order: q.order,
+          value_json: arr,
+          value_text: arr.join(' > '),
+        })
+      } else if (q.answer_type === 'texto_ou_audio') {
+        const val = (values[q.order] ?? '').trim()
+        const draft = audioDrafts[q.order]
+        if (!val && !draft) return
+        if (draft && !draft.existedBefore) {
+          await savePublicAnswer(token, {
+            session_token: session.session_token,
+            question_order: q.order,
+            value_text: val,
+            audio_file: draft.blob,
+          })
+        } else {
+          await savePublicAnswer(token, {
+            session_token: session.session_token,
+            question_order: q.order,
+            value_text: val,
+          })
+        }
+      }
+    },
+    [token, session, values, choice, orderSelection, audioDrafts],
+  )
+
+  const handleContinue = async () => {
+    const problem = validateSection()
+    if (problem) {
+      setError(problem)
+      return
+    }
+    setError(null)
+    setSaving(true)
+    try {
+      for (const q of currentQuestions) {
+        await persistAnswer(q)
+      }
+      if (sectionIdx + 1 < state.sections.length) {
+        setSectionIdx(sectionIdx + 1)
+      } else {
+        setStep('review')
+      }
+    } catch (err: any) {
+      setError(String(err?.message ?? err) || 'Não foi possível salvar. Tente novamente.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleBack = () => {
+    setError(null)
+    if (sectionIdx > 0) setSectionIdx(sectionIdx - 1)
+    else setStep('welcome')
+  }
+
+  const handleSubmit = async () => {
+    // Salva tudo antes de concluir (garante fidelidade das últimas seções)
+    setCompleting(true)
+    setError(null)
+    try {
+      for (const sec of state.sections) {
+        for (const q of sec.questions) {
+          await persistAnswer(q)
+        }
+      }
+      await completePublicSession(token!, session!.session_token)
+      setStep('done')
+    } catch (err: any) {
+      setError(String(err?.message ?? err) || 'Não foi possível concluir. Tente novamente.')
+    } finally {
+      setCompleting(false)
+    }
+  }
+
+  // ------------------------------------------------------------- áudio
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null)
+  const chunksRef = useRef<Blob[]>([])
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const [recordingOrder, setRecordingOrder] = useState<number | null>(null)
+  const [recordingSeconds, setRecordingSeconds] = useState(0)
+
+  const startRecording = async (order: number) => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      let mimeType = ''
+      if (typeof MediaRecorder !== 'undefined') {
+        if (MediaRecorder.isTypeSupported('audio/webm;codecs=opus'))
+          mimeType = 'audio/webm;codecs=opus'
+        else if (MediaRecorder.isTypeSupported('audio/webm')) mimeType = 'audio/webm'
+        else if (MediaRecorder.isTypeSupported('audio/mp4')) mimeType = 'audio/mp4'
+      }
+      const rec = new MediaRecorder(stream, mimeType ? { mimeType } : undefined)
+      mediaRecorderRef.current = rec
+      chunksRef.current = []
+      rec.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) chunksRef.current.push(ev.data)
+      }
+      rec.onstop = () => {
+        const blob = new Blob(chunksRef.current, { type: mimeType || 'audio/webm' })
+        const ext = mimeType.indexOf('mp4') >= 0 ? 'm4a' : 'webm'
+        setAudioDrafts((prev) => ({
+          ...prev,
+          [order]: { blob, filename: `resposta.${ext}`, url: URL.createObjectURL(blob) },
+        }))
+        stream.getTracks().forEach((t) => t.stop())
+      }
+      rec.start(1000)
+      setRecordingOrder(order)
+      setRecordingSeconds(0)
+      timerRef.current = setInterval(() => {
+        setRecordingSeconds((prev) => {
+          if (prev >= TOTAL_AUDIO_LIMIT_SECONDS) {
+            stopRecording()
+            return prev
+          }
+          return prev + 1
+        })
+      }, 1000)
+    } catch {
+      setError(
+        'Não foi possível acessar o microfone. Verifique as permissões ou escreva sua resposta.',
+      )
+    }
+  }
+
+  const stopRecording = () => {
+    if (mediaRecorderRef.current && recordingOrder !== null) {
+      try {
+        mediaRecorderRef.current.stop()
+      } catch {
+        /* noop */
+      }
+    }
+    setRecordingOrder(null)
+    if (timerRef.current) {
+      clearInterval(timerRef.current)
+      timerRef.current = null
+    }
+  }
+
+  const removeAudio = (order: number) => {
+    setAudioDrafts((prev) => {
+      const next = { ...prev }
+      delete next[order]
+      return next
+    })
+  }
+
+  const handleAudioUpload = (order: number, file: File) => {
+    if (!file) return
+    setAudioDrafts((prev) => ({
+      ...prev,
+      [order]: { blob: file, filename: file.name, url: URL.createObjectURL(file) },
+    }))
+  }
+
+  // ------------------------------------------------------------- ordenação
+  const moveOption = (q: LocalQuestion, optText: string, dir: -1 | 1) => {
+    setOrderSelection((prev) => {
+      const arr = [...(prev[q.order] ?? [])]
+      // garante que todas as opções estejam na lista (em ordem original)
+      if (arr.length === 0) {
+        arr.push(...q.options.map((o) => o.text))
+      }
+      const idx = arr.indexOf(optText)
+      if (idx < 0) return prev
+      const target = idx + dir
+      if (target < 0 || target >= arr.length) return prev
+      const tmp = arr[idx]
+      arr[idx] = arr[target]
+      arr[target] = tmp
+      return { ...prev, [q.order]: arr }
+    })
   }
 
   // ------------------------------------------------------------- render
-  if (loading) return <PublicShell><p className="text-sm text-muted-foreground">Carregando…</p></PublicShell>
-
-  if (loadError || !state)
+  if (step === 'done') {
     return (
-      <PublicShell>
-        <Card><CardContent className="pt-6 text-center space-y-3">
-          <p className="text-sm text-destructive">{loadError || 'Pesquisa indisponível.'}</p>
-          <Button variant="outline" onClick={() => window.location.reload()}>Tentar novamente</Button>
-        </CardContent></Card>
-      </PublicShell>
-    )
-
-  if (completed)
-    return (
-      <PublicShell>
-        <CompletionCard applicationTitle={state.title} companyName={state.company_name} />
-      </PublicShell>
-    )
-
-  // ----------------------------------------------------------- acolhimento
-  if (!started)
-    return (
-      <PublicShell>
-        <div className="space-y-6">
-          <header className="text-center space-y-2">
-            <div className="flex justify-center"><MetanoiaLogo /></div>
-            <h1 className="text-2xl font-semibold tracking-tight">{state.title}</h1>
-            <p className="text-sm text-muted-foreground">
-              {state.company_name}
-              {state.ciclo_periodo ? ` · ${state.ciclo_periodo}` : ''}
+      <div className="min-h-screen flex flex-col items-center justify-center p-6 bg-stone-50">
+        <Card className="max-w-lg w-full border-emerald-200 bg-emerald-50/40">
+          <CardContent className="py-12 px-6 text-center space-y-4">
+            <CheckCircle2 className="w-12 h-12 text-emerald-600 mx-auto" />
+            <h1 className="font-serif text-2xl font-bold text-stone-900">Pesquisa concluída</h1>
+            <p className="text-sm text-stone-600">
+              Agradecemos a sua participação. Suas respostas foram registradas com segurança.
             </p>
-          </header>
-          <Card>
-            <CardContent className="pt-6 space-y-4">
-              <p className="whitespace-pre-line text-sm leading-relaxed text-foreground/90">
-                {state.welcome_text || 'Este espaço é seu para refletir com calma. Suas respostas são individuais e confidenciais.'}
-                {state.welcome_text && (
-                  <span className="block mt-3 text-xs text-muted-foreground">
-                    Suas respostas são individuais e confidenciais.
-                  </span>
-                )}
-              </p>
-              <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
-                <ListChecks className="h-4 w-4" />
-                <span>
-                  {sections.length} seções · {totalQuestions} perguntas · texto, ditado ou áudio
-                </span>
-              </div>
-              <Button size="lg" className="w-full" onClick={handleStart}>
-                Iniciar participação
-              </Question>
-              <p className="text-xs text-center text-muted-foreground">
-                Ao iniciar, você pode voltar mais tarde neste mesmo dispositivo e continuar de onde parou.
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-      </PublicShell>
+          </CardContent>
+        </Card>
+      </div>
     )
+  }
 
-  // -------------------------------------------------------------- revisão
-  if (reviewMode)
+  if (step === 'welcome') {
     return (
-      <PublicShell>
-        <ReviewPanel
-          state={state}
-          values={values}
-          savedAudio={savedAudio}
-          onBack={() => setReviewMode(false)}
-          onEditSection={(i) => {
-            setSectionIdx(i)
-            setReviewMode(false)
-          }}
-          onSubmit={() => setConfirmOpen(true)}
-          submitting={submitting}
-          missingRequired={missingRequired}
-        />
-      </PublicShell>
+      <div className="min-h-screen flex flex-col items-center justify-center p-4 sm:p-6 bg-stone-50">
+        <Card className="max-w-xl w-full border-stone-200 bg-white shadow-sm">
+          <CardContent className="py-10 px-6 sm:px-10 text-center space-y-5">
+            <p className="text-xs uppercase tracking-wider text-stone-400 font-medium">
+              {state.company_name || 'Pesquisa'}
+            </p>
+            <h1 className="font-serif text-2xl sm:text-3xl font-bold text-stone-900 leading-snug">
+              {state.title}
+            </h1>
+            {state.ciclo_periodo ? (
+              <p className="text-sm text-stone-500">{state.ciclo_periodo}</p>
+            ) : null}
+            <div className="pt-2 border-t border-stone-100">
+              <p className="text-sm text-stone-700 whitespace-pre-line leading-relaxed">
+                {state.welcome_text || state.instrument_title}
+              </p>
+            </div>
+            <p className="text-xs text-stone-500">
+              {totalQuestions} perguntas em {state.sections.length} seções · tempo estimado de 5 a
+              10 minutos · você pode responder por texto ou áudio.
+            </p>
+            <Button
+              size="lg"
+              className="w-full sm:w-auto bg-primary hover:bg-primary/90 text-white"
+              onClick={() => setStep('form')}
+              disabled={!session}
+            >
+              {session ? 'Começar' : 'Preparando...'}
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
     )
+  }
 
-  // -------------------------------------------------------- seção atual
-  const qMissing = missingRequired.length > 0
-
-  return (
-    <PublicShell>
-      <div className="space-y-5">
-        <header className="space-y-1">
-          <p className="text-xs uppercase tracking-wide text-muted-foreground">{state.company_name}</p>
-          <h1 className="text-lg font-semibold">{state.title}</h1>
-          <div className="flex items-center gap-3 pt-1">
-            <Progress value={(answeredCount / Math.max(1, totalQuestions)) % 100} />
-            <span className="text-xs text-muted-foreground whitespace-nowrap">
-              {answeredCount}/{totalQuestions}
-            </span>
+  if (step === 'review') {
+    return (
+      <div className="min-h-screen bg-stone-50 py-8 px-4 sm:px-6">
+        <div className="max-w-2xl mx-auto space-y-5">
+          <div>
+            <h1 className="font-serif text-2xl font-bold text-stone-900">Revisão</h1>
+            <p className="text-sm text-stone-600 mt-1">
+              Confira suas respostas antes de enviar. Você pode voltar e ajustar qualquer seção.
+            </p>
           </div>
-          <p className="text-xs text-muted-foreground">
-            Seção {sectionIdx + 1} de {sections.length} · {currentSection.title}
-          </p>
-        </header>
-
-        <div className="space-y-4">
-          {currentSection.questions.map((q, qi) => (
-            <QuestionCard
-              key={q.id}
-              index={qi + 1}
-              question={q}
-              value={valueOf(q.id)}
-              savedAudioUrl={savedAudio[q.id] ?? null}
-              recording={recording}
-              micError={micError}
-              dictation={dictation}
-              onStartRec={() => startRecording(q.id)}
-              onStopRec={stopRecording}
-              onChange={(patch) => updateValue(q.id, patch)}
-              onCommit={() => persistAnswer(q.id, valueOf(q.id), true)}
-            />
-          ))}
-        </div>
-
-        <div className="flex items-center justify-between gap-2 pt-2">
-          <Button variant="ghost" disabled={sectionIdx === 0 || submitting} onClick={() => setSectionIdx((i) => i - 1)}>
-            <ArrowLeft className="mr-1 h-4 w-4" /> Voltar
-            <Button>
-          </Button>
-          {sectionIdx < sections.length - 1 ? (
-            <Button onClick={handleContinue} disabled={submitting}>
-              Continuar <ArrowRight className="ml-1 h-4 w-4" />
-            </Button>
-          ) última seção → revisão
-          : (
-            <Button onClick={() => setReviewMode(true)} disabled={submitting}>
-              Revisar respostas <ListChecks className="ml-1 h-4 w-4" />
-            </Button>
+          {error && (
+            <p className="text-sm text-destructive bg-destructive/10 rounded-md p-3">{error}</p>
           )}
-        </div>
-
-        <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Enviar respostas?</AlertDialogTitle>
-              <AlertDialogDescription>
-                Depois de enviar, você poderá ler suas respostas nesta página, mas não poderá alterá-las.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel disabled={submitting}>Voltar</AlertDialogCancel>
-              <AlertDialogAction onClick={handleConfirmSubmit} disabled={submitting}>
-                {submitting ? 'Enviando…' : 'Enviar respostas'}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-
-        {savedToast && (
-          <div className="fixed bottom-4 left-1/2 -translate-x-1/2 rounded-full bg-foreground text-background text-xs px-3 py-1.5 shadow">
-            Resposta salva
-          </p>
+          <div className="space-y-4">
+            {state.sections.map((sec, si) => (
+              <Card key={si} className="border-stone-200 bg-white">
+                <CardContent className="py-4 px-5 space-y-3">
+                  <p className="font-serif font-semibold text-stone-900 text-sm">{sec.title}</p>
+                  {sec.questions.map((q) => {
+                    const question = q as unknown as LocalQuestion
+                    const text = values[question.order] ?? ''
+                    const ch = choice[question.order] ?? ''
+                    const ord = orderSelection[question.order] ?? []
+                    const ad = audioDrafts[question.order]
+                    let preview = ''
+                    if (
+                      question.answer_type === 'texto_curto' ||
+                      question.answer_type === 'texto_longo'
+                    ) {
+                      preview = text || '—'
+                    } else if (question.answer_type === 'escolha_unica') {
+                      preview = ch || '—'
+                    } else if (question.answer_type === 'ordenacao') {
+                      preview = ord.length === question.options.length ? ord.join(' > ') : '—'
+                    } else if (question.answer_type === 'texto_ou_audio') {
+                      const parts: string[] = []
+                      if (text) parts.push(text)
+                      if (ad) parts.push('🎙️ áudio anexado')
+                      preview = parts.length > 0 ? parts.join(' · ') : '—'
+                    }
+                    return (
+                      <div
+                        key={question.order}
+                        className="text-sm border-t border-stone-100 pt-2.5 first:border-0 first:pt-0"
+                      >
+                        <p className="text-stone-500 text-xs">
+                          {question.order}. {question.text}
+                        </p>
+                        <p className="text-stone-900 mt-0.5 whitespace-pre-line">{preview}</p>
+                      </div>
+                    )
+                  })}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-xs text-primary"
+                    onClick={() => {
+                      setSectionIdx(si)
+                      setStep('form')
+                    }}
+                  >
+                    Editar esta seção
+                  </Button>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+          <div className="flex items-center justify-between gap-3 pt-2">
+            <Button variant="outline" onClick={() => setStep('form')} disabled={completing}>
+              Voltar
+            </Button>
+            <Button
+              onClick={handleSubmit}
+              disabled={completing}
+              className="bg-primary hover:bg-primary/90 text-white"
+            >
+              {completing ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Enviando...
+                </>
+              ) : (
+                'Enviar respostas'
+              )}
+            </Button>
+          </div>
         </div>
       </div>
-    </PublicShell>
-  )
-}
-
-// ------------------------------------------------------------------ helpers
-
-function findQuestion(state: PublicApplicationState, qid: string) {
-  for (const sec of state.sections) {
-    const q = sec.questions.find((x) => x.id === qid)
-    if (q) return q
+    )
   }
-  return null
-}
 
-function isAnswered(v: AnswerValue | undefined): boolean {
-  if (!v) return false
+  // -------- formulário (uma seção por vez)
   return (
-    v.text.trim().length > 0 ||
-    !!v.choice ||
-    v.ranking.length > 0 ||
-    !!v.audio ||
-    // áudio já gravado em sessão anterior e reidratado via URL
-    (Object.keys(savedAudioRef ?? {}).length > 0 && false)
-  )
-}
-
-function PublicShell({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="min-h-screen bg-gradient-to-b from-background to-muted/40">
-      <div className="mx-auto w-full max-w-2xl px-4 py-8 sm:py-12">{children}</div>
-    </div>
-  )
-}
-
-function CompletionCard({ applicationTitle, companyName }: { applicationTitle: string; companyName: string }) {
-  return (
-    <Card>
-      <CardContent className="pt-6 text-center space-y-3">
-        <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-600" />
-        <h2 className="text-xl font-semibold">Participação concluída</h2>
-        <p className="text-sm text-muted-foreground">
-          Obrigado por responder “{applicationTitle}”
-          {companyName ? ` da Obra ${companyName}` : ''}. Suas respostas foram registradas.
-        </p>
-      </CardContent>
-    </Card>
-  )
-}
-
-interface QuestionCardProps {
-  index: number
-  question: any
-  value: AnswerValue
-  savedAudioUrl: string | null
-  recording: boolean
-  micError: string | null
-  dictation: ReturnType<typeof useSpeechDictation>
-  onStartRec: () => void
-  onStopRec: () => void
-  onChange: (patch: Partial<AnswerValue>) => void
-  onCommit: () => void
-}
-
-function QuestionCard({
-  index,
-  question: q,
-  value,
-  savedAudioUrl,
-  recording,
-  micError,
-  dictation,
-  onStartRec,
-  onStopRec,
-  onChange,
-  onCommit,
-}: QuestionCardProps) {
-  const longOrAudio = q.answer_type === 'long_text_or_audio'
-  const mode = value.mode // 'text' | 'audio' (só p/ long_text_or_audio)
-  const isRecThis = recording && recordingQid === q.id
-
-  return (
-    <Card>
-      <CardContent className="pt-5 space-y-3">
-        <div className="flex items-start gap-2">
-          <span className="text-xs font-medium text-muted-foreground mt-1">{index}.</span>
-          <div className="flex-1 space-y-1">
-            <p className="text-sm font-medium leading-snug">{q.text}</p>
-            {q.complementary_text && (
-              <p className="text-xs text-muted-foreground">{q.complementary_text}</p>
-            )}
+    <div className="min-h-screen bg-stone-50">
+      {/* Barra de progresso fixa */}
+      <div className="sticky top-0 z-10 bg-white/95 backdrop-blur border-b border-stone-200 px-4 sm:px-6 py-3">
+        <div className="max-w-2xl mx-auto space-y-1.5">
+          <div className="flex items-center justify-between text-xs text-stone-500">
+            <span>
+              Seção {sectionIdx + 1} de {state.sections.length} ·{' '}
+              {state.sections[sectionIdx]?.title}
+            </span>
+            <span>
+              {answeredCount}/{totalQuestions} respondidas
+            </span>
           </div>
-          {q.required && <span className="text-xs text-destructive">*</span>}
+          <Progress value={progressPercent} className="h-1.5" />
         </div>
+      </div>
 
-        {q.answer_type === 'single_choice' && (
-          <RadioGroup
-            value={value.choice ?? ''}
-            onValueChange={(v) => {
-              onChange({ choice: v })
-              onCommit()
-            }}
-            className="gap-2"
+      <div className="max-w-2xl mx-auto px-4 sm:px-6 py-6 pb-28 space-y-5">
+        {currentQuestions.map((q) => {
+          const isTextual = q.answer_type === 'texto_curto' || q.answer_type === 'texto_longo'
+          const isChoice = q.answer_type === 'escolha_unica'
+          const isOrder = q.answer_type === 'ordenacao'
+          const isTextOrAudio = q.answer_type === 'texto_ou_audio'
+          const preferText = textMode[q.order] ?? false
+          return (
+            <Card key={q.order} className="border-stone-200 bg-white shadow-2xs">
+              <CardContent className="py-5 px-5 space-y-3">
+                <div className="flex items-start gap-2">
+                  <span className="text-xs font-semibold text-stone-400 mt-1 shrink-0">
+                    {q.order}.
+                  </span>
+                  <div className="space-y-1">
+                    <p className="text-sm font-medium text-stone-900 leading-relaxed">{q.text}</p>
+                    {q.complementary_text ? (
+                      <p className="text-xs text-stone-500">{q.complementary_text}</p>
+                    ) : null}
+                    {q.required ? (
+                      <p className="text-[11px] text-amber-700">Obrigatória</p>
+                    ) : (
+                      <p className="text-[11px] text-stone-400">Opcional</p>
+                    )}
+                  </div>
+                </div>
+
+                {isTextual && (
+                  <div className="space-y-2 pl-6">
+                    {q.answer_type === 'texto_longo' ? (
+                      <Textarea
+                        value={values[q.order] ?? ''}
+                        onChange={(e) => setValues((p) => ({ ...p, [q.order]: e.target.value }))}
+                        placeholder="Escreva aqui a sua resposta..."
+                        rows={4}
+                        className="resize-y"
+                      />
+                    ) : (
+                      <Input
+                        value={values[q.order] ?? ''}
+                        onChange={(e) => setValues((p) => ({ ...p, [q.order]: e.target.value }))}
+                        placeholder="Resposta curta..."
+                      />
+                    )}
+                    {q.answer_type === 'texto_longo' && (
+                      <div className="flex items-center gap-1">
+                        <VoiceInputButton
+                          onValueChange={(v) => setValues((p) => ({ ...p, [q.order]: v }))}
+                          currentValue={values[q.order] ?? ''}
+                          showLabel
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {isChoice && (
+                  <RadioGroup
+                    value={choice[q.order] ?? ''}
+                    onValueChange={(v) => setChoice((p) => ({ ...p, [q.order]: v }))}
+                    className="pl-6 space-y-2"
+                  >
+                    {q.options.map((opt) => (
+                      <div key={opt.order} className="flex items-center gap-2">
+                        <RadioGroupItem value={opt.text} id={`q${q.order}_o${opt.order}`} />
+                        <Label
+                          htmlFor={`q${q.order}_o${opt.order}`}
+                          className="text-sm font-normal text-stone-800 cursor-pointer"
+                        >
+                          {opt.text}
+                        </Label>
+                      </div>
+                    ))}
+                  </RadioGroup>
+                )}
+
+                {isOrder && (
+                  <div className="pl-6 space-y-2">
+                    <p className="text-xs text-stone-500">
+                      Ordene todas as alternativas (1 = mais importante).
+                    </p>
+                    {(orderSelection[q.order] ?? q.options.map((o) => o.text)).map(
+                      (optText, idx) => (
+                        <div
+                          key={optText}
+                          className="flex items-center gap-2 bg-stone-50 rounded-md border border-stone-200 px-3 py-2"
+                        >
+                          <span className="text-xs font-semibold text-stone-500 w-5">
+                            {idx + 1}.
+                          </span>
+                          <span className="text-sm text-stone-800 flex-1">{optText}</span>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-6 px-1"
+                            disabled={idx === 0}
+                            onClick={() => moveOption(q, optText, -1)}
+                          >
+                            ↑
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-6 px-1"
+                            disabled={
+                              idx ===
+                              (orderSelection[q.order] ?? q.options.map((o) => o.text)).length - 1
+                            }
+                            onClick={() => moveOption(q, optText, 1)}
+                          >
+                            ↓
+                          </Button>
+                        </div>
+                      ),
+                    )}
+                  </div>
+                )}
+
+                {isTextOrAudio && (
+                  <div className="pl-6 space-y-3">
+                    {!preferText && !audioDrafts[q.order] && (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setTextMode((p) => ({ ...p, [q.order]: true }))}
+                        >
+                          Prefiro escrever
+                        </Button>
+                        {recordingOrder === q.order ? (
+                          <Button
+                            type="button"
+                            variant="destructive"
+                            size="sm"
+                            onClick={stopRecording}
+                          >
+                            <Square className="w-3.5 h-3.5 mr-1" />
+                            Parar ({formatSeconds(recordingSeconds)})
+                          </Button>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => startRecording(q.order)}
+                          >
+                            <Mic className="w-3.5 h-3.5 mr-1" />
+                            Gravar áudio
+                          </Button>
+                        )}
+                        <label className="cursor-pointer">
+                          <input
+                            type="file"
+                            accept="audio/*"
+                            className="hidden"
+                            onChange={(e) => {
+                              const f = e.target.files?.[0]
+                              if (f) handleAudioUpload(q.order, f)
+                              e.target.value = ''
+                            }}
+                          />
+                          <span className="inline-flex items-center gap-1 text-xs text-stone-600 border border-stone-200 rounded-md px-2.5 py-1.5 hover:bg-stone-50">
+                            <Upload className="w-3.5 h-3.5" />
+                            Enviar arquivo de áudio
+                          </span>
+                        </label>
+                      </div>
+                    )}
+
+                    {preferText && (
+                      <div className="space-y-2">
+                        <Textarea
+                          value={values[q.order] ?? ''}
+                          onChange={(e) => setValues((p) => ({ ...p, [q.order]: e.target.value }))}
+                          placeholder="Escreva aqui a sua resposta..."
+                          rows={4}
+                        />
+                        <VoiceInputButton
+                          onValueChange={(v) => setValues((p) => ({ ...p, [q.order]: v }))}
+                          currentValue={values[q.order] ?? ''}
+                          showLabel
+                        />
+                      </div>
+                    )}
+
+                    {audioDrafts[q.order] && (
+                      <div className="flex flex-wrap items-center gap-2 bg-stone-50 border border-stone-200 rounded-md px-3 py-2">
+                        <Play className="w-4 h-4 text-stone-600 shrink-0" />
+                        <audio
+                          controls
+                          src={audioDrafts[q.order].url}
+                          className="h-8 flex-1 min-w-[180px]"
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 w-6 p-0 text-red-600"
+                          onClick={() => removeAudio(q.order)}
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </Button>
+                      </div>
+                    )}
+
+                    {!preferText && audioDrafts[q.order] && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="text-xs text-primary"
+                        onClick={() => setTextMode((p) => ({ ...p, [q.order]: true }))}
+                      >
+                        Também quero escrever
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )
+        })}
+      </div>
+
+      {/* Rodapé fixo de navegação */}
+      <div className="fixed bottom-0 inset-x-0 bg-white/95 backdrop-blur border-t border-stone-200 px-4 sm:px-6 py-3 z-10">
+        <div className="max-w-2xl mx-auto flex items-center justify-between gap-3">
+          <Button variant="outline" onClick={handleBack} disabled={saving}>
+            Voltar
+          </Button>
+          {error && (
+            <p className="text-xs text-destructive flex-1 text-center leading-tight">{error}</p>
+          )}
+          <Button
+            onClick={handleContinue}
+            disabled={saving}
+            className="bg-primary hover:bg-primary/90 text-white"
           >
-            {q.options.map((opt) => (
-              <Label
-                key={opt.id}
-                className={cn(
-                  'flex cursor-pointer items-center gap-2 rounded-md border p-3 text-sm',
-                  value.choice === opt.id && 'border-primary bg-primary/5',
-                )}
-              >
-                <RadioGroupItem value={opt.id} />
-                {opt.text}
-              </Label>
-            ))}
-          </RadioGroup>
-        )}
-
-        {q.answer_type === 'ranking' && (
-          <RankingEditor options={q.options} value={value.ranking} onChange={(rk) => { onChange({ ranking: rk }); onCommit() }} />
-        )}
-
-        {(q.answer_type === 'short_text' || q.answer_type === 'long_text') && (
-          <div className="space-y-2">
-            {q.answer_type === 'short_text' ? (
-              <Input
-                value={value.text}
-                onChange={(e) => onChange({ text: e.target.value })}
-                onBlur={onCommit}
-                placeholder="Escreva aqui…"
-              />
+            {saving ? (
+              <>
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                Salvando...
+              </>
+            ) : sectionIdx + 1 < state.sections.length ? (
+              'Continuar'
             ) : (
-              <Textarea rows={4} value={value.text} onChange={(e) => onChange({ text: e.target.value })} onBlur={onCommit} placeholder="Escreva aqui…" />
+              'Revisar'
             )}
-            <DictationButton dictation={dictation} onText={(t) => onChange({ text: t })} />
-          </div>
-        )}
-
-        {longOrAudio && (
-          <div className="space-y-3">
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                size="sm"
-                variant={mode === 'text' ? 'default' : 'outline'}
-                onClick={() => onChange({ mode: 'text' })}
-              >
-                <PenLine className="mr-1 h-4 w-4" /> Escrever
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant={mode === 'audio' ? 'default' : 'outline'}
-                onClick={() => onChange({ mode: 'audio' } as any)}
-              >
-                <Mic className="mr-1 h-4 w-4" /> Gravar áudio
-              </Button>
- Escrever / gravar — o participante escolhe
-            </div>
-            {mode === 'text' && (
-              <div className="space-y-2">
-                <Textarea rows={4} value={value.text} onChange={(e) => onChange({ text: e.target.value })} onBlur={onCommit} placeholder="Escreva aqui…" />
-                <DictationButton dictation={dictation também} onText={(t) => onChange({ text: t })} />
-              </div>
-            )}
-            {mode === 'audio' && (
-              <div className="space-y-2">
-                {isRecThis ? (
-                  <Button type="button" size="sm" variant="destructive" onClick={onStopRec}>
-                    <Square className="mr-1 h-4 w-4" /> Parar gravação
-                  </Button>
-                ) : (
-                  <Button type="button" size="sm" variant="outline" onClick={onStartRec}>
-                    <Mic className="mr-1 h-4 w-4" /> {savedAudioUrl ? 'Gravar novamente' : 'Gravar'}
-                  </Button>
-                )}
-                {savedAudioUrl && !value.audio && <audio controls src={savedAudioUrl} className="w-full" />}
-                {value.audio && (
-                  <audio controls src={URL.createObjectURL(value.audio)} className="w-full" />
-                )}
-              </div>
-            )}
-          </div>
-        )}
-      </CardContent>
-    </Card>
-  )
-}
-
-function DictationButton({ dictation, onText }: { dictation: any; onText: (t: string) => void }) {
-  const { supported, listening, start, stop } = dictation
-  if (!supported) return null
-  return (
-    <Button type="button" size="sm" variant="ghost" onClick={listening ? stop : start}>
-      <Mic className={cn('mr-1 h-4 w-4', listening && 'text-destructive animate-pulse')} />
-      {listening ? 'Parar ditado' : 'Ditar'}
-    </Button>
-  )
-}
-
-function RankingEditor({ options, value, onChange }: { options: any[]; value: string[]; onChange: (v: string[] ) => void }) {
-  const move = (idx: number, dir: -1 | 1) => {
-    const next = [...value]
-    ...
-  }
-  return (
-    <div className="space-y-2">
-      {ordered.map((id, i) => {
-        const opt = options.find((o) => o.id === id)
-        if (!opt) return null
-        return (
-          <div key={id} className="flex items-center gap-2 rounded-md border p-2">
-            <span className="text-xs text-muted-foreground w-5">{i + 1}º</span>
-            <span className="flex-1 text-sm">{opt.text}</span>
-            <Button type="button" size="icon" variant="ghost" onClick={() => move(i, -1)} disabled={i === 0}>
-              <ArrowLeft ... />
-            </Button>
-            <Button type="button" size="icon" variant="ghost" onClick={() => move(i, 1)} disabled={i === value.length - 1}>
-              <ArrowRight ... />
-            </Button>
-          </div>
-        )
-      })}
+          </Button>
+        </div>
+      </div>
     </div>
   )
 }

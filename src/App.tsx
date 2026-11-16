@@ -48,6 +48,8 @@ import BalancosAdmin from './pages/admin/BalancosAdmin'
 import BalancoDetailAdmin from './pages/admin/BalancoDetailAdmin'
 import JourneyBalanco from './pages/journey/JourneyBalanco'
 import BalancoColaborador from './pages/public/BalancoColaborador'
+import StructuredApplyPublic from './pages/public/StructuredApplyPublic'
+import { ApplicationsManager } from './pages/surveys/ApplicationsManager'
 import PesquisasModuleHome from './pages/surveys/PesquisasModuleHome'
 import InstrumentBuilder from './pages/surveys/InstrumentBuilder'
 import InstrumentPreview from './pages/surveys/InstrumentPreview'
@@ -84,6 +86,8 @@ const App = () => (
           <Route path="/balanco/" element={<BalancoColaborador />} />
           <Route path="/balanco/:token" element={<BalancoColaborador />} />
           <Route path="/balanco-lider-link/:id" element={<BalancoColaborador />} />
+          {/* Pesquisas Estruturadas — página pública de resposta (sem login) */}
+          <Route path="/p/pesquisa/:token" element={<StructuredApplyPublic />} />
           <Route path="/esqueci-minha-senha" element={<Login initialForgotPassword={true} />} />
           <Route path="/recuperar-senha" element={<Login initialForgotPassword={true} />} />
           <Route path="/reset-password" element={<ResetPassword />} />
@@ -143,6 +147,9 @@ const App = () => (
             <Route path="/pesquisas/nova" element={<InstrumentBuilder />} />
             <Route path="/pesquisas/:id/editar" element={<InstrumentBuilder />} />
             <Route path="/pesquisas/:id/previa" element={<InstrumentPreview />} />
+            <Route path="/pesquisas/aplicacoes" element={<ApplicationsManager />} />
+            <Route path="/pesquisas/aplicacoes/nova" element={<ApplicationsManager />} />
+            <Route path="/pesquisas/aplicacoes/:id" element={<ApplicationsManager />} />
             <Route path="/admin/conteudos" element={<ContentsAdmin />} />
             <Route path="/admin/leads" element={<DonoQuizLeads />} />
             <Route path="/leads" element={<Navigate to="/admin/leads" replace />} />
