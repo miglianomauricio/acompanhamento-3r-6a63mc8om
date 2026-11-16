@@ -422,17 +422,15 @@ export default function MesaEmpresa() {
                   <div className="min-w-0 flex-1">
                     <p className="font-medium text-slate-800 line-clamp-1">{app.title}</p>
                     <p className="text-xs text-muted-foreground">
-                      {app.instrumentTitle}
-                      {app.ciclo ? ` · ${app.ciclo}` : ''}
-                      {app.periodStart ? ` · ${formatDateBR(app.periodStart)}` : ''}
-                      {app.periodEnd ? ` a ${formatDateBR(app.periodEnd)}` : ''}
+                      {app.instrument_title}
+                      {app.ciclo_periodo ? ` · ${app.ciclo_periodo}` : ''}
                     </p>
                   </div>
                   <div className="flex items-center gap-3">
                     <Badge
                       variant="outline"
                       className={
-                        app.status === 'coletando'
+                        app.status === 'coleta_aberta'
                           ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                           : 'bg-slate-100 text-slate-600 border-slate-200'
                       }
@@ -441,8 +439,8 @@ export default function MesaEmpresa() {
                     </Badge>
                     <span className="text-xs text-muted-foreground flex items-center gap-1">
                       <Users className="h-3 w-3" />
-                      {app.participationsCount} resposta
-                      {app.participationsCount === 1 ? '' : 's'}
+                      {app.participations_count ?? 0} resposta
+                      {(app.participations_count ?? 0) === 1 ? '' : 's'}
                     </span>
                   </div>
                 </div>
