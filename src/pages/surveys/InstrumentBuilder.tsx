@@ -17,6 +17,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/hooks/use-toast'
+import { extractFieldErrors } from '@/lib/pocketbase/errors'
 import {
   Dialog,
   DialogContent,
@@ -39,6 +40,35 @@ import {
 } from 'lucide-react'
 
 const ANSWER_TYPES = Object.keys(STRUCTURED_ANSWER_TYPE_LABELS) as StructuredAnswerType[]
+
+/** Validação client-side espelhando os campos required do banco (evita 400 genérico). */
+function validateStructure(sections: StructuredSectionData[]): string | null {
+  let globalQ = 1
+  for (let s = 0; s < sections.length; s++) {
+    const sec = sections[s]
+    if (!sec.title.trim()) return `Informe o título da Seção ${s + 1}.`
+    for (const q of sec.questions) {
+      if (!q.text.trim()) return `Informe o enunciado da pergunta ${globalQ}.`
+      if (q.answer_type === 'escolha_unica') {
+        if (q.options.length === 0)
+          return `A pergunta ${globalQ} (escolha única) precisa de pelo menos uma alternativa.`
+        for (let o = 0; o < q.options.length; o++) {
+          if (!q.options[o].text.trim())
+            return `Informe o texto da alternativa ${o + 1} da pergunta ${globalQ}.`
+        }
+      }
+      globalQ++
+    }
+  }
+  return null
+}
+
+function describeError(err: any): string {
+  const fieldErrors = extractFieldErrors(err)
+  const first = Object.values(fieldErrors)[0]
+  if (first) return String(first)
+  return String(err?.message ?? err)
+}
 
 function emptyQuestion(): StructuredSectionData['questions'][number] {
   return {
@@ -164,6 +194,11 @@ export default function InstrumentBuilder() {
       })
       return
     }
+    const structureError = validateStructure(sections)
+    if (structureError) {
+      toast({ title: structureError, variant: 'destructive' })
+      return
+    }
     setSaving(true)
     try {
       const res = await saveStructuredInstrument({
@@ -181,7 +216,7 @@ export default function InstrumentBuilder() {
     } catch (err: any) {
       toast({
         title: 'Erro ao salvar',
-        description: String(err?.message ?? err),
+        description: describeError(err),
         variant: 'destructive',
       })
     } finally {
@@ -190,29 +225,47 @@ export default function InstrumentBuilder() {
   }
 
   const handlePublish = async () => {
-    let instrumentId = id
-    if (!instrumentId) {
-      try {
-        const res = await saveStructuredInstrument({
-          title: title.trim(),
-          description: description.trim(),
-          welcome_text: welcomeText,
-          status: 'rascunho',
-          current_version: 0,
-          sections,
-        })
-        instrumentId = res.id
-      } catch (err: any) {
-        toast({
-          title: 'Erro ao salvar antes de publicar',
-          description: String(err?.message ?? err),
-          variant: 'destructive',
-        })
-        setSaving(false)
-        return
-      }
+    let instrumentId: string | undefined = id
+    if (!title.trim()) {
+      toast({ title: 'Informe o título do instrumento', variant: 'destructive' })
+      return
     }
+    if (totalQuestions === 0) {
+      toast({
+        title: 'Adicione pelo menos uma pergunta',
+        description: 'Crie uma seção e inclua perguntas nela.',
+        variant: 'destructive',
+      })
+      return
+    }
+    const structureError = validateStructure(sections)
+    if (structureError) {
+      toast({ title: structureError, variant: 'destructive' })
+      return
+    }
+    // Sempre grava a estrutura corrente antes de congelar o snapshot: sem isso,
+    // editar um rascunho e publicar direto publicaria a versão antiga do banco.
     setSaving(true)
+    try {
+      const res = await saveStructuredInstrument({
+        id,
+        title: title.trim(),
+        description: description.trim(),
+        welcome_text: welcomeText,
+        status: 'rascunho',
+        current_version: 0,
+        sections,
+      })
+      instrumentId = res.id
+    } catch (err: any) {
+      toast({
+        title: 'Erro ao salvar antes de publicar',
+        description: describeError(err),
+        variant: 'destructive',
+      })
+      setSaving(false)
+      return
+    }
     try {
       const ver = await publishStructuredInstrument(instrumentId!)
       setCurrentVersion(ver)
@@ -224,7 +277,7 @@ export default function InstrumentBuilder() {
     } catch (err: any) {
       toast({
         title: 'Erro ao publicar',
-        description: String(err?.message ?? err),
+        description: describeError(err),
         variant: 'destructive',
       })
     } finally {

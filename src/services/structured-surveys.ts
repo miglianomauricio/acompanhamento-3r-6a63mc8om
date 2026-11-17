@@ -140,7 +140,10 @@ export async function saveStructuredInstrument(payload: SavePayload): Promise<{ 
   if (instrumentId) {
     await pb.collection(COLLECTION).update(instrumentId, body)
   } else {
-    const created = await pb.collection(COLLECTION).create(body)
+    const created = await pb.collection(COLLECTION).create({
+      ...body,
+      created_by: pb.authStore.model?.id ?? '',
+    })
     instrumentId = created.id
   }
 
@@ -164,23 +167,37 @@ export async function saveStructuredInstrument(payload: SavePayload): Promise<{ 
     await pb.collection('structured_sections').delete(old.id)
   }
 
+  // A pergunta referencia a seção por section_id E o instrumento por instrument_id
+  // (ambos required na coleção). A ordem é GLOBAL 1-based entre todas as seções —
+  // é essa numeração que a aplicação pública e o Bloco 2 usam para referenciar
+  // perguntas (contrato question_order global).
+  const sectionIdByIndex: Record<number, string> = {}
   let sOrder = 1
   for (const sec of payload.sections) {
     const createdSection = await pb.collection('structured_sections').create({
       instrument_id: instrumentId,
       title: sec.title,
-      order: sOrder++,
+      order: sOrder,
     })
+    sectionIdByIndex[sOrder - 1] = createdSection.id
+    sOrder++
+  }
+
+  let globalOrder = 1
+  for (let sIdx = 0; sIdx < payload.sections.length; sIdx++) {
+    const sec = payload.sections[sIdx]
     let qOrder = 1
     for (const q of sec.questions) {
       const createdQuestion = await pb.collection('structured_questions').create({
-        section_id: createdSection.id,
+        instrument_id: instrumentId,
+        section_id: sectionIdByIndex[sIdx] ?? '',
         text: q.text,
         complementary_text: q.complementary_text,
         answer_type: q.answer_type,
         required: q.required,
-        order: qOrder++,
+        order: globalOrder,
       })
+      globalOrder++
       let oOrder = 1
       for (const opt of q.options) {
         await pb.collection('structured_question_options').create({
@@ -194,10 +211,43 @@ export async function saveStructuredInstrument(payload: SavePayload): Promise<{ 
   return { id: instrumentId }
 }
 
-/** Publica a próxima versão: incrementa current_version e congela a estrutura. */
+/** Publica a próxima versão: incrementa current_version, grava o snapshot imutável
+ *  em structured_instrument_versions e marca o instrumento como publicado. */
 export async function publishStructuredInstrument(id: string): Promise<number> {
-  const r = await pb.collection(COLLECTION).getOne(id)
-  const nextVersion = (r.current_version ?? 0) + 1
+  const full = await getStructuredInstrument(id)
+  if (!full) throw new Error('Instrumento não encontrado.')
+  const nextVersion = (full.current_version ?? 0) + 1
+
+  // Contrato do Bloco 2: as perguntas no snapshot carregam a ORDEM GLOBAL
+  // 1-based (mesma numeração de structured_questions.order), é por ela que
+  // as rotas públicas referenciam respostas — nunca por índice de seção.
+  let globalQuestionOrder = 1
+  const snapshotSections = full.sections.map((s, sIdx) => ({
+    title: s.title,
+    order: sIdx + 1,
+    questions: s.questions.map((q) => ({
+      text: q.text,
+      complementary_text: q.complementary_text,
+      answer_type: q.answer_type,
+      required: q.required,
+      order: globalQuestionOrder++,
+      options: q.options.map((o, oIdx) => ({ text: o.text, order: oIdx + 1 })),
+    })),
+  }))
+
+  await pb.collection('structured_instrument_versions').create({
+    instrument_id: id,
+    version: nextVersion,
+    snapshot: {
+      title: full.title,
+      description: full.description,
+      welcome_text: full.welcome_text,
+      sections: snapshotSections,
+    },
+    published_at: new Date().toISOString(),
+    published_by: pb.authStore.model?.id ?? '',
+  })
+
   await pb.collection(COLLECTION).update(id, {
     status: 'publicado',
     current_version: nextVersion,
