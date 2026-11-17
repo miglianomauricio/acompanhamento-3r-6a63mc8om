@@ -30,6 +30,7 @@ import {
   Eye,
   Trash2,
   ShieldCheck,
+  Send,
 } from 'lucide-react'
 import {
   Dialog,
@@ -43,7 +44,7 @@ import {
 const SURVEY_TRACK = [
   { label: 'Pesquisas', href: '/pesquisas', active: true },
   { label: 'Biblioteca de instrumentos', href: '/pesquisas', active: true },
-  { label: 'Aplicações por Obra', href: null, active: false },
+  { label: 'Aplicações por Obra', href: '/pesquisas/aplicacoes', active: true },
   { label: 'Respostas', href: null, active: false },
 ]
 
@@ -150,12 +151,20 @@ export default function PesquisasModuleHome() {
             </BreadcrumbList>
           </Breadcrumb>
         </div>
-        <Button asChild className="bg-primary hover:bg-primary/90 text-white gap-1.5">
-          <Link to="/pesquisas/nova">
-            <Plus className="w-4 h-4" />
-            Nova pesquisa
-          </Link>
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button asChild variant="outline" className="gap-1.5 border-stone-300 text-stone-700">
+            <Link to="/pesquisas/aplicacoes">
+              <Send className="w-4 h-4" />
+              Aplicações por Obra
+            </Link>
+          </Button>
+          <Button asChild className="bg-primary hover:bg-primary/90 text-white gap-1.5">
+            <Link to="/pesquisas/nova">
+              <Plus className="w-4 h-4" />
+              Nova pesquisa
+            </Link>
+          </Button>
+        </div>
       </div>
 
       {/* Biblioteca de instrumentos */}

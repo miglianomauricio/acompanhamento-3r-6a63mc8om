@@ -261,8 +261,8 @@ export default function MesaEmpresa() {
               variant="outline"
               size="sm"
               className="h-8 text-xs gap-1.5 border-slate-200 hover:border-blue-300 hover:bg-blue-50/60 text-slate-700 hover:text-blue-950 transition-colors shadow-2xs"
-              onClick={() => navigate(`/admin/surveys?company_id=${company.id}`)}
-              title="Abrir pesquisas no contexto desta Obra para selecionar e enviar"
+              onClick={() => navigate(`/pesquisas/aplicacoes/nova?obra=${company.id}`)}
+              title="Criar/gerenciar aplicações de pesquisa estruturada desta Obra"
             >
               <ClipboardList className="h-3.5 w-3.5 text-blue-600" />
               <span>Disparar pesquisa</span>
@@ -358,7 +358,7 @@ export default function MesaEmpresa() {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => navigate(`/pesquisas?obra=${company.id}`)}
+                    onClick={() => navigate(`/pesquisas/aplicacoes/nova?obra=${company.id}`)}
                     className="h-7 text-xs gap-1 border-blue-300 bg-blue-50 text-blue-900 hover:bg-blue-100"
                   >
                     <ClipboardList className="h-3.5 w-3.5" />
@@ -405,7 +405,7 @@ export default function MesaEmpresa() {
               variant="outline"
               size="sm"
               className="h-8 text-xs gap-1.5 border-blue-300 text-blue-900 hover:bg-blue-50"
-              onClick={() => navigate(`/pesquisas?obra=${company.id}`)}
+              onClick={() => navigate(`/pesquisas/aplicacoes?obra=${company.id}`)}
             >
               <Plus className="h-3.5 w-3.5" />
               Disparar pesquisa
