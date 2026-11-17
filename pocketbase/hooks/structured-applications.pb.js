@@ -12,6 +12,8 @@
  * utilitário é EMBUTIDO (duplicado) dentro de cada callback. Campos json são
  * lidos com getString() + JSON.parse (nunca record.get()). Nenhuma IA nesta
  * experiência; áudio nunca é transcrito/interpretado aqui.
+ * Dentro de handlers usar $app (o identificador global do runtime) e terminar
+ * com return e.json(...)/write direto — e.nextHandlerCopy() não existe aqui.
  *
  * Perguntas referenciadas por ORDEM GLOBAL 1-based dentro da versão congelada
  * (mesma numeração exibida na página pública) — não por id de registro.
@@ -20,10 +22,10 @@
 // ------------------------------------------------------- GET /apply/:token
 // Estado público da aplicação (acolhimento + estrutura congelada). Sem auth.
 routerAdd('GET', '/backend/v1/structured/apply/{token}', (e) => {
+  var app = $app
   var token = e.request.pathValue('token')
   if (!token) {
-    e.json(400, JSON.stringify({ error: 'Link inválido.' }))
-    return e.nextHandlerCopy()
+    return e.json(400, JSON.stringify({ error: 'Link inválido.' }))
   }
 
   var application = null
@@ -36,12 +38,14 @@ routerAdd('GET', '/backend/v1/structured/apply/{token}', (e) => {
     application = null
   }
   if (!application) {
-    e.json(404, JSON.stringify({ error: 'Aplicação não encontrada. Confirme o link recebido.' }))
-    return e.nextHandlerCopy()
+    return e.json(
+      404,
+      JSON.stringify({ error: 'Aplicação não encontrada. Confirme o link recebido.' }),
+    )
   }
   var status = application.getString('status')
   if (status !== 'coleta_aberta') {
-    e.json(
+    return e.json(
       410,
       JSON.stringify({
         error:
@@ -50,7 +54,6 @@ routerAdd('GET', '/backend/v1/structured/apply/{token}', (e) => {
             : 'Esta pesquisa ainda não está aberta para respostas.',
       }),
     )
-    return e.nextHandlerCopy()
   }
 
   var instrumentId = application.getString('instrument_id')
@@ -72,8 +75,7 @@ routerAdd('GET', '/backend/v1/structured/apply/{token}', (e) => {
     snapshot = null
   }
   if (!snapshot) {
-    e.json(500, JSON.stringify({ error: 'Versão do instrumento indisponível.' }))
-    return e.nextHandlerCopy()
+    return e.json(500, JSON.stringify({ error: 'Versão do instrumento indisponível.' }))
   }
 
   var companyName = ''
@@ -84,7 +86,7 @@ routerAdd('GET', '/backend/v1/structured/apply/{token}', (e) => {
     companyName = ''
   }
 
-  e.json(
+  return e.json(
     200,
     JSON.stringify({
       application_id: application.id,
@@ -96,12 +98,12 @@ routerAdd('GET', '/backend/v1/structured/apply/{token}', (e) => {
       sections: snapshot.sections || [],
     }),
   )
-  return e.nextHandlerCopy()
 })
 
 // -------------------------------------------------- POST /apply/:token/start
 // Cria (ou retoma) uma participação independente para o respondente.
 routerAdd('POST', '/backend/v1/structured/apply/{token}/start', (e) => {
+  var app = $app
   var token = e.request.pathValue('token')
 
   var application = null
@@ -114,8 +116,7 @@ routerAdd('POST', '/backend/v1/structured/apply/{token}/start', (e) => {
     application = null
   }
   if (!application || application.getString('status') !== 'coleta_aberta') {
-    e.json(410, JSON.stringify({ error: 'Esta coleta não está aberta para respostas.' }))
-    return e.nextHandlerCopy()
+    return e.json(410, JSON.stringify({ error: 'Esta coleta não está aberta para respostas.' }))
   }
 
   var payload = e.requestInfo().body
@@ -138,7 +139,7 @@ routerAdd('POST', '/backend/v1/structured/apply/{token}/start', (e) => {
       existing = null
     }
     if (existing) {
-      e.json(
+      return e.json(
         200,
         JSON.stringify({
           participation_id: existing.id,
@@ -147,18 +148,11 @@ routerAdd('POST', '/backend/v1/structured/apply/{token}/start', (e) => {
           resumed: true,
         }),
       )
-      return e.nextHandlerCopy()
     }
     // Token local desconhecido: gera uma sessão nova (nunca vaza dados de terceiros).
   }
 
-  var bytes = new Uint8Array(24)
-  crypto.random.fill(bytes)
-  var hex = ''
-  for (var i = 0; i < bytes.length; i++) {
-    hex += ('0' + bytes[i].toString(16)).slice(-2)
-  }
-  var newToken = 'sp_' + hex
+  var newToken = 'sp_' + $security.randomString(32)
 
   var part = new Record(app.findCollectionByNameOrId('structured_participations'))
   part.set('application_id', application.id)
@@ -166,7 +160,7 @@ routerAdd('POST', '/backend/v1/structured/apply/{token}/start', (e) => {
   part.set('completed', false)
   app.save(part)
 
-  e.json(
+  return e.json(
     201,
     JSON.stringify({
       participation_id: part.id,
@@ -175,12 +169,12 @@ routerAdd('POST', '/backend/v1/structured/apply/{token}/start', (e) => {
       resumed: false,
     }),
   )
-  return e.nextHandlerCopy()
 })
 
 // ------------------------------------------------------ GET /apply/:token/state
 // Retomada: devolve as respostas já gravadas DESTA sessão (nenhuma de terceiros).
 routerAdd('GET', '/backend/v1/structured/apply/{token}/state', (e) => {
+  var app = $app
   var token = e.request.pathValue('token')
   var sessionToken = e.request.url().query().get('session_token') || ''
 
@@ -194,8 +188,7 @@ routerAdd('GET', '/backend/v1/structured/apply/{token}/state', (e) => {
     application = null
   }
   if (!application) {
-    e.json(404, JSON.stringify({ error: 'Aplicação não encontrada.' }))
-    return e.nextHandlerCopy()
+    return e.json(404, JSON.stringify({ error: 'Aplicação não encontrada.' }))
   }
 
   var part = null
@@ -208,8 +201,7 @@ routerAdd('GET', '/backend/v1/structured/apply/{token}/state', (e) => {
     part = null
   }
   if (!part) {
-    e.json(200, JSON.stringify({ exists: false, answers: [] }))
-    return e.nextHandlerCopy()
+    return e.json(200, JSON.stringify({ exists: false, answers: [] }))
   }
 
   var answers = []
@@ -253,7 +245,7 @@ routerAdd('GET', '/backend/v1/structured/apply/{token}/state', (e) => {
     answers = []
   }
 
-  e.json(
+  return e.json(
     200,
     JSON.stringify({
       exists: true,
@@ -262,12 +254,12 @@ routerAdd('GET', '/backend/v1/structured/apply/{token}/state', (e) => {
       answers: answers,
     }),
   )
-  return e.nextHandlerCopy()
 })
 
 // ------------------------------------------------ POST /apply/:token/answers
 // Grava/atualiza UMA resposta (texto, escolha/ordenação ou áudio) da sessão.
 routerAdd('POST', '/backend/v1/structured/apply/{token}/answers', (e) => {
+  var app = $app
   var token = e.request.pathValue('token')
 
   var application = null
@@ -280,8 +272,7 @@ routerAdd('POST', '/backend/v1/structured/apply/{token}/answers', (e) => {
     application = null
   }
   if (!application || application.getString('status') !== 'coleta_aberta') {
-    e.json(410, JSON.stringify({ error: 'Esta coleta não está aberta para respostas.' }))
-    return e.nextHandlerCopy()
+    return e.json(410, JSON.stringify({ error: 'Esta coleta não está aberta para respostas.' }))
   }
 
   var form = e.requestInfo().body
@@ -297,12 +288,10 @@ routerAdd('POST', '/backend/v1/structured/apply/{token}/answers', (e) => {
     valueJsonRaw = String(form.value_json || '')
     if (form.audio_file) audioFile = form.audio_file
   } catch (_) {
-    e.json(400, JSON.stringify({ error: 'Dados inválidos.' }))
-    return e.nextHandlerCopy()
+    return e.json(400, JSON.stringify({ error: 'Dados inválidos.' }))
   }
   if (!sessionToken || !questionOrder || questionOrder < 1) {
-    e.json(400, JSON.stringify({ error: 'Sessão ou pergunta inválida.' }))
-    return e.nextHandlerCopy()
+    return e.json(400, JSON.stringify({ error: 'Sessão ou pergunta inválida.' }))
   }
 
   var part = null
@@ -315,8 +304,10 @@ routerAdd('POST', '/backend/v1/structured/apply/{token}/answers', (e) => {
     part = null
   }
   if (!part) {
-    e.json(404, JSON.stringify({ error: 'Sessão não encontrada. Recomece pelo link da pesquisa.' }))
-    return e.nextHandlerCopy()
+    return e.json(
+      404,
+      JSON.stringify({ error: 'Sessão não encontrada. Recomece pelo link da pesquisa.' }),
+    )
   }
 
   // A pergunta deve pertencer ao instrumento da aplicação, localizada pela
@@ -334,8 +325,7 @@ routerAdd('POST', '/backend/v1/structured/apply/{token}/answers', (e) => {
     question = null
   }
   if (!question) {
-    e.json(400, JSON.stringify({ error: 'Pergunta não pertence a esta pesquisa.' }))
-    return e.nextHandlerCopy()
+    return e.json(400, JSON.stringify({ error: 'Pergunta não pertence a esta pesquisa.' }))
   }
 
   var answer = null
@@ -364,13 +354,13 @@ routerAdd('POST', '/backend/v1/structured/apply/{token}/answers', (e) => {
   }
   app.save(answer)
 
-  e.json(200, JSON.stringify({ ok: true, answer_id: answer.id }))
-  return e.nextHandlerCopy()
+  return e.json(200, JSON.stringify({ ok: true, answer_id: answer.id }))
 })
 
 // ------------------------------------------- POST /apply/:token/complete
 // Encerra a participação do respondente (revisão confirmada).
 routerAdd('POST', '/backend/v1/structured/apply/{token}/complete', (e) => {
+  var app = $app
   var token = e.request.pathValue('token')
 
   var application = null
@@ -383,8 +373,7 @@ routerAdd('POST', '/backend/v1/structured/apply/{token}/complete', (e) => {
     application = null
   }
   if (!application) {
-    e.json(404, JSON.stringify({ error: 'Aplicação não encontrada.' }))
-    return e.nextHandlerCopy()
+    return e.json(404, JSON.stringify({ error: 'Aplicação não encontrada.' }))
   }
 
   var form = e.requestInfo().body
@@ -405,22 +394,21 @@ routerAdd('POST', '/backend/v1/structured/apply/{token}/complete', (e) => {
     part = null
   }
   if (!part) {
-    e.json(404, JSON.stringify({ error: 'Sessão não encontrada.' }))
-    return e.nextHandlerCopy()
+    return e.json(404, JSON.stringify({ error: 'Sessão não encontrada.' }))
   }
   if (!part.getBool('completed')) {
     part.set('completed', true)
     part.set('completed_at', new Date().toISOString())
     app.save(part)
   }
-  e.json(200, JSON.stringify({ ok: true, completed: true }))
-  return e.nextHandlerCopy()
+  return e.json(200, JSON.stringify({ ok: true, completed: true }))
 })
 
 // ---------------------------------------------- GET /answer-audio/:answerId
 // Player de áudio do próprio respondente (sem login): só com o session_token
 // da participação dona da resposta. Educadores acessam pelo painel (Bloco 3).
 routerAdd('GET', '/backend/v1/structured/answer-audio/{answerId}', (e) => {
+  var app = $app
   var answerId = e.request.pathValue('answerId')
   var sessionToken = e.request.url().query().get('session_token') || ''
 
@@ -431,20 +419,38 @@ routerAdd('GET', '/backend/v1/structured/answer-audio/{answerId}', (e) => {
     answer = null
   }
   if (!answer || answer.getString('session_token') !== sessionToken) {
-    e.json(403, JSON.stringify({ error: 'Acesso restrito ao autor da resposta.' }))
-    return e.nextHandlerCopy()
+    return e.json(403, JSON.stringify({ error: 'Acesso restrito ao autor da resposta.' }))
   }
   var file = answer.getString('audio_file')
   if (!file) {
-    e.json(404, JSON.stringify({ error: 'Nenhum áudio nesta resposta.' }))
-    return e.nextHandlerCopy()
+    return e.json(404, JSON.stringify({ error: 'Nenhum áudio nesta resposta.' }))
   }
-  var fs = $filesystem.newFilesystem()
-  var blobKey = 'structured_answers/' + answer.id + '/' + file
-  var fileBytes = fs.get(blobKey)
-  if (!fileBytes || fileBytes.length === 0) {
-    e.json(404, JSON.stringify({ error: 'Arquivo indisponível.' }))
-    return e.nextHandlerCopy()
+  // $filesystem é a instância direta do storage; a chave do blob segue o
+  // caminho base dos arquivos do registro (collectionId/recordId/filename).
+  var blobKey = answer.baseFilesPath() + '/' + file
+  var fileBytes = null
+  try {
+    var reader = $filesystem.getReader(blobKey)
+    try {
+      fileBytes = toBytes(reader)
+    } catch (_) {
+      fileBytes = null
+    }
+    if (!fileBytes) {
+      try {
+        fileBytes = toString(reader)
+      } catch (_) {
+        fileBytes = null
+      }
+    }
+    try {
+      reader.close()
+    } catch (_) {}
+  } catch (_) {
+    fileBytes = null
+  }
+  if (!fileBytes || (fileBytes.length && fileBytes.length === 0)) {
+    return e.json(404, JSON.stringify({ error: 'Arquivo indisponível.' }))
   }
   var contentType = 'audio/webm'
   if (file.indexOf('.mp4') >= 0 || file.indexOf('.m4a') >= 0) contentType = 'audio/mp4'
@@ -454,5 +460,4 @@ routerAdd('GET', '/backend/v1/structured/answer-audio/{answerId}', (e) => {
   e.response.header().set('Content-Type', contentType)
   e.response.header().set('Content-Disposition', 'inline; filename="' + file + '"')
   e.response.write(fileBytes)
-  return e.nextHandlerCopy()
 })
