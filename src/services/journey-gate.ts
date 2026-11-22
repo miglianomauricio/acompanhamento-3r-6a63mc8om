@@ -10,18 +10,21 @@ import { findActiveAltaPotenciaLink } from '@/services/alta-potencia-gate'
 /**
  * Caminho B — "Só Raio-X" (onboarding do participante)
  *
- * Enquanto o participante não tiver um Raio-X concluído/validado (Ponto A vigente),
- * a jornada dele mostra APENAS o Raio-X: sem Planner, Caderno, histórico,
- * compromissos, pesquisas ou qualquer outro módulo do ambiente.
+ * Participante recém-cadastrado com vínculo ATIVO no Alta Potência e sem
+ * Raio-X concluído/validado vê APENAS o Raio-X na jornada: sem Planner,
+ * Caderno, histórico, compromissos, pesquisas ou qualquer outro módulo.
+ * Depois que o Raio-X é concluído e validado (Ponto A vigente), a jornada
+ * completa é liberada.
  *
  * Fonte canônica: participant_programs (vínculos ativos) — a mesma usada pelo
  * gate de elegibilidade do Raio-X (v0.0.170). A condição é por participante e
  * por vínculo de programa, nunca global.
  *
  * Regras:
- * - Ponto A vigente ⇒ Raio-X concluído e validado ⇒ jornada normal (nunca enxuta).
- * - Sessão em andamento (sem Ponto A vigente) ⇒ volta ao estado enxuto "só Raio-X".
- * - Participante sem ficha/vínculo ⇒ enxuto (nada do ambiente é divulgado).
+ * - Vínculo AP ativo + Ponto A vigente ⇒ jornada normal (nunca enxuta).
+ * - Vínculo AP ativo sem Ponto A vigente ⇒ estado enxuto "só Raio-X".
+ * - Participante SEM vínculo AP ativo ⇒ jornada normal como antes (a condição
+ *   é específica do caminho B; nada muda para quem não está no Alta Potência).
  * - Educadores/administradores nunca entram no modo enxuto (checagem só para
  *   papéis de cliente — decidida no JourneyLayout).
  */
@@ -34,15 +37,15 @@ export interface RaioxGateState {
    * false ⇒ jornada normal (módulos existentes liberados como hoje).
    */
   raioxOnly: boolean
-  /** Ponto A vigente, quando existir (Raio-X concluído/validado) */
+  /** Ponto A vigente no programa AP, quando existir (Raio-X concluído/validado) */
   pointA: PointARecord | null
   /** Sessão de anamnese ativa (em andamento ou aguardando validação) */
   activeSession: AnamnesisSession | null
   /** Elegibilidade Alta Potência carregada pela checagem (evita reconsulta) */
   activeLink: import('@/services/alta-potencia-gate').AltaPotenciaLinkInfo | null
-  /** Programa do vínculo que comanda o Raio-X (AP prioritário; fallback legado) */
+  /** Programa AP do vínculo ativo (null quando não elegível) */
   programId: string | null
-  /** Nome do programa que comanda o Raio-X (para o cabeçalho da conversa) */
+  /** Nome do programa AP (para o cabeçalho da conversa) */
   programName: string | null
 }
 
@@ -57,14 +60,18 @@ const INITIAL_STATE: RaioxGateState = {
 }
 
 /**
- * Decide o modo enxuto a partir do Ponto A vigente. Função PURA — testável
- * isoladamente. Ponto A vigente é o único estado que libera a jornada normal.
+ * Decide o modo enxuto a partir do vínculo AP ativo e do Ponto A vigente.
+ * Função PURA — testável isoladamente. Somente participantes com vínculo
+ * ativo no Alta Potência entram no modo enxuto; Ponto A vigente é o único
+ * estado que libera a jornada normal.
  */
 export function evaluateRaioxOnlyMode(params: {
   hasParticipant: boolean
+  apEligible: boolean
   pointA: PointARecord | null
 }): boolean {
-  if (!params.hasParticipant) return true
+  if (!params.hasParticipant) return false
+  if (!params.apEligible) return false
   return !params.pointA
 }
 
@@ -73,7 +80,7 @@ export function evaluateRaioxOnlyMode(params: {
  * usada pelo gate existente (participant_programs ativos + point_a vigente).
  */
 export async function checkRaioxOnlyMode(participant?: any | null): Promise<RaioxGateState> {
-  if (!participant?.id) return { ...INITIAL_STATE, loading: false, raioxOnly: true }
+  if (!participant?.id) return { ...INITIAL_STATE, loading: false, raioxOnly: false }
 
   try {
     // 1. Vínculos ativos (fonte canônica — mesma do gate de elegibilidade)
@@ -81,55 +88,26 @@ export async function checkRaioxOnlyMode(participant?: any | null): Promise<Raio
 
     // Prioriza o vínculo Alta Potência (mesma prioridade do JourneyHome)
     const apLink = findActiveAltaPotenciaLink(programs)
+    const apEligible = Boolean(apLink.isEligible && apLink.programId)
+    const programId = apEligible ? apLink.programId : null
 
-    // Programas candidatos na ordem: AP → demais vínculos ativos → fallback
-    // legado (programa da ficha, apenas se houver) — nunca um estado global
-    const candidateIds: string[] = []
-    if (apLink.isEligible && apLink.programId) candidateIds.push(apLink.programId)
-    for (const p of programs || []) {
-      if (p.status !== 'ativo') continue
-      const pid = p.program_id || p.expand?.program_id?.id
-      if (pid && !candidateIds.includes(pid)) candidateIds.push(pid)
-    }
-    const legacyId = participant.program_id || participant.expand?.program_id?.id || null
-    if (legacyId && !candidateIds.includes(legacyId)) candidateIds.push(legacyId)
-
-    // 2. Ponto A vigente em algum vínculo candidato (Raio-X concluído/validado)
+    // 2. Ponto A vigente no programa AP (Raio-X concluído/validado)
     let pointA: PointARecord | null = null
-    let programId: string | null = null
-    for (const pid of candidateIds) {
-      const ptA = await getVigentePointA(participant.id, pid)
-      if (ptA) {
-        pointA = ptA
-        programId = pid
-        break
-      }
+    if (programId) {
+      pointA = await getVigentePointA(participant.id, programId)
     }
 
     // 3. Sessão de anamnese ativa (para retomada do Raio-X no estado enxuto)
     let activeSession: AnamnesisSession | null = null
-    for (const pid of candidateIds) {
-      if (programId && pid !== programId) continue
-      const s = await getActiveAnamnesisSession(participant.id, pid)
-      if (s) {
-        activeSession = s
-        if (!programId) programId = pid
-        break
-      }
+    if (programId && !pointA) {
+      activeSession = await getActiveAnamnesisSession(participant.id, programId)
     }
 
-    // Nome do programa que comanda o Raio-X
-    let programName: string | null = null
-    if (apLink.isEligible && apLink.programId === programId) {
-      programName = apLink.programName
-    } else {
-      const link = (programs || []).find(
-        (p) => (p.program_id || p.expand?.program_id?.id) === programId,
-      )
-      programName = link?.expand?.program_id?.name || participant.expand?.program_id?.name || null
-    }
-
-    const raioxOnly = evaluateRaioxOnlyMode({ hasParticipant: true, pointA })
+    const raioxOnly = evaluateRaioxOnlyMode({
+      hasParticipant: true,
+      apEligible,
+      pointA,
+    })
 
     return {
       loading: false,
@@ -138,12 +116,13 @@ export async function checkRaioxOnlyMode(participant?: any | null): Promise<Raio
       activeSession,
       activeLink: apLink,
       programId,
-      programName,
+      programName: apEligible ? apLink.programName : null,
     }
   } catch (err) {
-    // Em caso de erro na checagem: fail-closed — jornada enxuta, nada do
-    // ambiente é divulgado
+    // Falha na checagem do layout NUNCA esconde a jornada (fail-open): o
+    // próprio Raio-X continua aplicado na home pelo AltaPotenciaEntryGate,
+    // que faz sua própria consulta.
     console.error('[checkRaioxOnlyMode]', err)
-    return { ...INITIAL_STATE, loading: false, raioxOnly: true }
+    return { ...INITIAL_STATE, loading: false, raioxOnly: false }
   }
 }

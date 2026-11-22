@@ -1,10 +1,14 @@
 import { useState, useEffect } from 'react'
-import { CheckCircle2, Loader2 } from 'lucide-react'
+import { CheckCircle2, Loader2, Sparkles } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { AnamnesisSession, PointARecord, getAnamnesisMessages } from '@/services/anamnesis'
+import {
+  AnamnesisSession,
+  PointARecord,
+  getAnamnesisMessages,
+  getOrCreateAnamnesisSession,
+} from '@/services/anamnesis'
 import { checkAltaPotenciaEligibility, AltaPotenciaLinkInfo } from '@/services/alta-potencia-gate'
 import { RaioxGateState } from '@/services/journey-gate'
-import { raioxOpeningText } from '@/services/raiox-guided'
 import { InitialConversation } from '@/components/journey/InitialConversation'
 import { PointADialog } from '@/components/journey/PointADialog'
 
@@ -112,6 +116,44 @@ export function AltaPotenciaEntryGate({
     name: activeLink?.programName || 'METANOIA ALTA POTÊNCIA',
   }
 
+  // Caminho B: início do Raio-X a partir do cartão de entrada — cria (ou recupera)
+  // a sessão de anamnese e entra direto no modo conversa
+  const handleStart = async () => {
+    if (!participant?.id || !effectiveProgramId || isStarting) return
+    setIsStarting(true)
+    try {
+      const created = await getOrCreateAnamnesisSession(participant.id, effectiveProgramId, userId)
+      const msgs = await getAnamnesisMessages(created.id)
+      setSession(created)
+      setMessages(msgs)
+      setInConversationMode(true)
+    } catch (err) {
+      console.error('[AltaPotenciaEntryGate start]', err)
+    } finally {
+      setIsStarting(false)
+    }
+  }
+
+  // Conclusão do Raio-X (retorno do InitialConversation): com Ponto A validado,
+  // ou com o percurso guiado concluído (completed_guided) — em ambos os casos a
+  // jornada deixa o modo enxuto
+  const handleCompleted = (newPointA: any) => {
+    if (newPointA) {
+      setPointA(newPointA)
+      setArrivalMessage('Seu Ponto A foi registrado com sucesso!')
+    } else {
+      setSession((prev) => (prev ? { ...prev, completed_guided: true } : prev))
+      setArrivalMessage('Raio-X concluído! Sua jornada está sendo liberada.')
+    }
+    setInConversationMode(false)
+    // Avisa a Jornada (JourneyLayout) para reavaliar o modo enxuto sem recarregar a página
+    try {
+      window.dispatchEvent(new Event('raiox-gate-updated'))
+    } catch {
+      /* ambiente sem window — ignora */
+    }
+  }
+
   // Se não for elegível para o Alta Potência via participant_programs ativo, segue o fluxo normal
   if (!loading && !isAltaPotencia) {
     return raioxOnly ? null : <>{children}</>
@@ -165,7 +207,6 @@ export function AltaPotenciaEntryGate({
             open={showPointAOnArrival}
             onOpenChange={setShowPointAOnArrival}
             pointA={pointA}
-            mode="point_a"
           />
         )}
       </>
@@ -226,7 +267,13 @@ export function AltaPotenciaEntryGate({
               </p>
             </div>
             <div className="flex items-start gap-3">
-              <div className="div-circle-placeholder" />
+              <div className="w-8 h-8 rounded-full bg-metanoia-orange-100 text-metanoia-orange-700 flex items-center justify-center font-bold text-sm shrink-0">
+                3
+              </div>
+              <p className="text-stone-700 text-sm leading-relaxed pt-1">
+                Enquanto o Raio-X não é concluído, sua jornada fica focada nele — depois disso, todo
+                o resto é liberado.
+              </p>
             </div>
           </div>
 
@@ -250,5 +297,66 @@ export function AltaPotenciaEntryGate({
         </div>
       </div>
     </div>
+  )
+}
+
+/**
+ * Caminho B: carrega as mensagens da sessão (quando ainda não carregadas) e
+ * monta a conversa do Raio-X.
+ */
+function ConversationLoader({
+  session,
+  participant,
+  program,
+  messages,
+  onMessagesLoaded,
+  onCompleted,
+}: {
+  session: AnamnesisSession
+  participant: any
+  program: any
+  messages: any[]
+  onMessagesLoaded: (msgs: any[]) => void
+  onCompleted: (pointA: any) => void
+}) {
+  const [isLoading, setIsLoading] = useState(messages.length === 0)
+
+  useEffect(() => {
+    let cancelled = false
+    const load = async () => {
+      if (messages.length > 0) return
+      setIsLoading(true)
+      try {
+        const msgs = await getAnamnesisMessages(session.id)
+        if (!cancelled) onMessagesLoaded(msgs)
+      } catch (err) {
+        console.error('[AltaPotenciaEntryGate ConversationLoader]', err)
+      } finally {
+        if (!cancelled) setIsLoading(false)
+      }
+    }
+    load()
+    return () => {
+      cancelled = true
+    }
+  }, [session.id, messages.length])
+
+  if (isLoading && messages.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center py-20 text-muted-foreground gap-3">
+        <Loader2 className="w-8 h-8 animate-spin text-metanoia-orange-500" />
+        <p className="font-serif text-sm">Preparando a conversa...</p>
+      </div>
+    )
+  }
+
+  return (
+    <InitialConversation
+      session={session}
+      participant={participant}
+      program={program}
+      initialMessages={messages}
+      onCompleted={onCompleted}
+    />
   )
 }

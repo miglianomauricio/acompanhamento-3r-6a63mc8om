@@ -6,6 +6,8 @@ import { getCurrentParticipant } from '@/services/journey'
 import { trackClientActivitySilently } from '@/services/participants'
 import { ProgramName } from '@/components/ProgramName'
 import { ParticipantAvatar } from '@/components/ParticipantAvatar'
+import { checkRaioxOnlyMode, RaioxGateState } from '@/services/journey-gate'
+import { AltaPotenciaEntryGate } from '@/components/journey/AltaPotenciaEntryGate'
 import {
   Compass,
   MessageSquare,
@@ -40,6 +42,7 @@ export default function JourneyLayout() {
   const [participant, setParticipant] = useState<any>(null)
   const [loadingParticipant, setLoadingParticipant] = useState(true)
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [raioxGate, setRaioxGate] = useState<RaioxGateState | null>(null)
 
   useEffect(() => {
     async function load() {
@@ -55,6 +58,36 @@ export default function JourneyLayout() {
     }
     load()
   }, [user])
+
+  // Caminho B: checa se o participante está no modo "só Raio-X" (vínculo AP ativo
+  // sem Ponto A vigente). Uma única checagem por login; reavaliada quando o
+  // Raio-X é concluído no gate (evento raiox-gate-updated) ou ao trocar de usuário.
+  useEffect(() => {
+    const isClientRole = user?.role === 'cliente' || user?.role === 'participante'
+    if (!isClientRole || !participant?.id) {
+      setRaioxGate(null)
+      return
+    }
+    let cancelled = false
+    checkRaioxOnlyMode(participant).then((state) => {
+      if (!cancelled) setRaioxGate(state)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [user, participant?.id])
+
+  // Reavalia o modo enxuto quando o Raio-X é concluído dentro do gate
+  useEffect(() => {
+    const reevaluate = () => {
+      if (!participant?.id) return
+      checkRaioxOnlyMode(participant).then((state) => {
+        setRaioxGate(state)
+      })
+    }
+    window.addEventListener('raiox-gate-updated', reevaluate)
+    return () => window.removeEventListener('raiox-gate-updated', reevaluate)
+  }, [participant?.id])
 
   const handleLogout = () => {
     signOut()
@@ -86,52 +119,58 @@ export default function JourneyLayout() {
   // No piloto de pesquisas, participantes contam com o item "Pesquisas" na Jornada (desktop e mobile)
   const isClientRole = user?.role === 'cliente' || user?.role === 'participante'
 
-  const navLinks: JourneyNavLink[] = isClientRole
-    ? [
-        { label: 'Minha Jornada', path: '/jornada', exact: true, icon: Compass },
-        { label: 'Meu percurso', path: '/jornada/meu-percurso', exact: true, icon: Milestone },
-        { label: 'Para aprofundar', path: '/jornada/aprofundar', icon: Sparkles },
-        { label: 'Pesquisas', path: '/jornada/pesquisas', icon: ClipboardList },
-        { label: 'Balanço do Desafio', path: '/jornada/balanco', icon: Scale },
-        ...(whatsappUrl
-          ? [
-              {
-                label: 'Fale com seu educador',
-                path: whatsappUrl,
-                icon: MessageCircle,
-                external: true,
-              },
-            ]
-          : []),
-      ]
-    : [
-        { label: 'Minha Jornada', path: '/jornada', exact: true, icon: Compass },
-        { label: 'Meu percurso', path: '/jornada/meu-percurso', exact: true, icon: Milestone },
-        { label: 'Minhas Conversas', path: '/jornada/conversas', icon: MessageSquare },
-        { label: 'Para Aprofundar', path: '/jornada/aprofundar', icon: Sparkles },
-        { label: 'Pesquisas', path: '/jornada/pesquisas', icon: ClipboardList },
-        { label: 'Minhas Realizações', path: '/jornada/realizacoes', icon: Trophy },
-        { label: 'Indicador 3R', path: '/jornada/historia', icon: Compass },
-        ...(whatsappUrl
-          ? [
-              {
-                label: 'Fale com seu educador',
-                path: whatsappUrl,
-                icon: MessageCircle,
-                external: true,
-              },
-            ]
-          : []),
-        ...(participant?.id
-          ? [
-              {
-                label: 'Relatório da Jornada',
-                path: `/participants/${participant.id}/relatorio`,
-                icon: BookOpen,
-              },
-            ]
-          : []),
-      ]
+  // Caminho B: enquanto o Raio-X não é concluído/validado, a jornada mostra
+  // APENAS o Raio-X — nenhum outro módulo aparece na navegação.
+  const raioxOnly = isClientRole && raioxGate?.raioxOnly === true
+
+  const navLinks: JourneyNavLink[] = raioxOnly
+    ? [{ label: 'Minha Jornada', path: '/jornada', exact: true, icon: Compass }]
+    : isClientRole
+      ? [
+          { label: 'Minha Jornada', path: '/jornada', exact: true, icon: Compass },
+          { label: 'Meu percurso', path: '/jornada/meu-percurso', exact: true, icon: Milestone },
+          { label: 'Para aprofundar', path: '/jornada/aprofundar', icon: Sparkles },
+          { label: 'Pesquisas', path: '/jornada/pesquisas', icon: ClipboardList },
+          { label: 'Balanço do Desafio', path: '/jornada/balanco', icon: Scale },
+          ...(whatsappUrl
+            ? [
+                {
+                  label: 'Fale com seu educador',
+                  path: whatsappUrl,
+                  icon: MessageCircle,
+                  external: true,
+                },
+              ]
+            : []),
+        ]
+      : [
+          { label: 'Minha Jornada', path: '/jornada', exact: true, icon: Compass },
+          { label: 'Meu percurso', path: '/jornada/meu-percurso', exact: true, icon: Milestone },
+          { label: 'Minhas Conversas', path: '/jornada/conversas', icon: MessageSquare },
+          { label: 'Para Aprofundar', path: '/jornada/aprofundar', icon: Sparkles },
+          { label: 'Pesquisas', path: '/jornada/pesquisas', icon: ClipboardList },
+          { label: 'Minhas Realizações', path: '/jornada/realizacoes', icon: Trophy },
+          { label: 'Indicador 3R', path: '/jornada/historia', icon: Compass },
+          ...(whatsappUrl
+            ? [
+                {
+                  label: 'Fale com seu educador',
+                  path: whatsappUrl,
+                  icon: MessageCircle,
+                  external: true,
+                },
+              ]
+            : []),
+          ...(participant?.id
+            ? [
+                {
+                  label: 'Relatório da Jornada',
+                  path: `/participants/${participant.id}/relatorio`,
+                  icon: BookOpen,
+                },
+              ]
+            : []),
+        ]
 
   const isEducator = user?.role === 'admin' || user?.role === 'educador'
 
@@ -338,7 +377,19 @@ export default function JourneyLayout() {
 
       {/* Main Page Body */}
       <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 print:p-0 print:m-0 print:max-w-none print:w-full">
-        <Outlet context={{ participant, loadingParticipant }} />
+        {raioxOnly ? (
+          // Caminho B: jornada enxuta — apenas o Raio-X, em qualquer rota da jornada
+          <AltaPotenciaEntryGate
+            participant={participant}
+            userId={user?.id}
+            raioxGate={raioxGate}
+            raioxOnly
+          >
+            <Outlet context={{ participant, loadingParticipant }} />
+          </AltaPotenciaEntryGate>
+        ) : (
+          <Outlet context={{ participant, loadingParticipant }} />
+        )}
       </main>
 
       {/* Footer */}
