@@ -1,25 +1,9 @@
-import React, { useState, useEffect } from 'react'
-import {
-  Sparkles,
-  ArrowRight,
-  ShieldCheck,
-  Compass,
-  MessageSquare,
-  Volume2,
-  FileText,
-  Loader2,
-  CheckCircle2,
-} from 'lucide-react'
+import { useState, useEffect } from 'react'
+import { CheckCircle2, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
-import {
-  AnamnesisSession,
-  PointARecord,
-  getOrCreateAnamnesisSession,
-  getAnamnesisMessages,
-  getVigentePointA,
-} from '@/services/anamnesis'
+import { AnamnesisSession, PointARecord, getAnamnesisMessages } from '@/services/anamnesis'
 import { checkAltaPotenciaEligibility, AltaPotenciaLinkInfo } from '@/services/alta-potencia-gate'
+import { RaioxGateState } from '@/services/journey-gate'
 import { raioxOpeningText } from '@/services/raiox-guided'
 import { InitialConversation } from '@/components/journey/InitialConversation'
 import { PointADialog } from '@/components/journey/PointADialog'
@@ -28,17 +12,31 @@ interface AltaPotenciaEntryGateProps {
   participant: any
   program?: any // Legado mantido para retrocompatibilidade, mas não determina mais a elegibilidade
   userId?: string
+  /**
+   * Caminho B: estado do gate Raio-X pré-carregado pela Jornada. Quando
+   * fornecido, evita recarregar vínculos/Ponto A/sessão duplicadamente (uma
+   * única checagem por login). Quando ausente, o componente carrega sozinho.
+   */
+  raioxGate?: RaioxGateState | null
+  /** Caminho B: jornada enxuta — esconde o conteúdo normal (children) até o Ponto A existir */
+  raioxOnly?: boolean
   children: React.ReactNode // Conteúdo da estrada normal se não elegível ou Ponto A já concluído
 }
 
 export function AltaPotenciaEntryGate({
   participant,
   userId,
+  raioxGate,
+  raioxOnly = false,
   children,
 }: AltaPotenciaEntryGateProps) {
-  const [loading, setLoading] = useState(true)
-  const [session, setSession] = useState<AnamnesisSession | null>(null)
-  const [pointA, setPointA] = useState<PointARecord | null>(null)
+  const [loading, setLoading] = useState(() => (raioxGate ? raioxGate.loading : true))
+  const [session, setSession] = useState<AnamnesisSession | null>(() =>
+    raioxGate ? raioxGate.activeSession : null,
+  )
+  const [pointA, setPointA] = useState<PointARecord | null>(() =>
+    raioxGate ? raioxGate.pointA : null,
+  )
   const [inConversationMode, setInConversationMode] = useState(false)
   const [messages, setMessages] = useState<any[]>([])
   const [isStarting, setIsStarting] = useState(false)
@@ -53,7 +51,30 @@ export function AltaPotenciaEntryGate({
     }
 
     try {
-      // Consulta canônica em participant_programs (todos os vínculos, apenas status='ativo')
+      if (raioxGate && !raioxGate.loading) {
+        // Caminho B: estado já carregado pela Jornada — reaproveitar.
+        setActiveLink(raioxGate.activeLink || null)
+        setPointA(raioxGate.pointA)
+        setSession(raioxGate.activeSession)
+
+        const foundLink = raioxGate.activeLink
+        if (
+          foundLink?.isEligible &&
+          foundLink.programId &&
+          !raioxGate.pointA &&
+          raioxGate.activeSession
+        ) {
+          const msgs = await getAnamnesisMessages(raioxGate.activeSession.id)
+          setMessages(msgs)
+          if (msgs.length > 1 || raioxGate.activeSession.status === 'aguardando_validacao') {
+            setInConversationMode(true)
+          }
+        }
+        return
+      }
+
+      // Comportamento legado (sem estado pré-carregado): consulta canônica em
+      // participant_programs (todos os vínculos, apenas status='ativo')
       const {
         activeLink: foundLink,
         pointA: vigentePointA,
@@ -93,7 +114,7 @@ export function AltaPotenciaEntryGate({
 
   // Se não for elegível para o Alta Potência via participant_programs ativo, segue o fluxo normal
   if (!loading && !isAltaPotencia) {
-    return <>{children}</>
+    return raioxOnly ? null : <>{children}</>
   }
 
   if (loading) {
@@ -136,192 +157,98 @@ export function AltaPotenciaEntryGate({
           </div>
         )}
 
-        {children}
+        {raioxOnly ? null : children}
 
         {/* Modal do Ponto A recém-criado */}
         {pointA && (
           <PointADialog
-            pointA={pointA}
             open={showPointAOnArrival}
             onOpenChange={setShowPointAOnArrival}
-            onRevisitConversation={async () => {
-              if (session) {
-                const msgs = await getAnamnesisMessages(session.id)
-                setMessages(msgs)
-                setInConversationMode(true)
-              }
-            }}
+            pointA={pointA}
+            mode="point_a"
           />
         )}
       </>
     )
   }
 
-  // CTA "Começar minha jornada" clicado
-  const handleStartJourney = async () => {
-    if (!effectiveProgramId) return
-    setIsStarting(true)
-    try {
-      const activeSession = await getOrCreateAnamnesisSession(
-        participant.id,
-        effectiveProgramId,
-        userId,
-      )
-      setSession(activeSession)
-      const msgs = await getAnamnesisMessages(activeSession.id)
-      setMessages(msgs)
-      setInConversationMode(true)
-    } catch (err: any) {
-      alert('Erro ao iniciar conversa: ' + err.message)
-    } finally {
-      setIsStarting(false)
-    }
-  }
-
-  // Conclusão com sucesso da conversa (modo guiado concluído ou síntese validada)
-  const handleConversationCompleted = async () => {
-    setInConversationMode(false)
-    if (effectiveProgramId) {
-      const vigente = await getVigentePointA(participant.id, effectiveProgramId)
-      setPointA(vigente)
-      if (session) {
-        setSession({ ...session, completed_guided: true })
-      }
-      if (vigente) {
-        setArrivalMessage('Este é o seu Ponto A. O lugar de onde você começa esta jornada hoje.')
-        setShowPointAOnArrival(true)
-      } else {
-        setArrivalMessage('Obrigado por compartilhar! Suas respostas do Raio-X foram registradas.')
-      }
-    }
-  }
-
-  // Se estiver em modo de conversa, renderiza o Conversador
-  if (inConversationMode && session) {
+  // ─── MODO CONVERSA ────────────────────────────────────────────────────────
+  // Se há sessão em andamento (caminho B: sessão encontrada pela checagem da
+  // jornada), abre direto na conversa, sem passar pelo cartão de entrada.
+  if (session && (inConversationMode || raioxOnly)) {
+    // retomada: mensagens já carregadas em checkEligibilityAndPointA quando
+    // disponíveis; quando não, carrega aqui.
     return (
-      <InitialConversation
+      <ConversationLoader
         session={session}
         participant={participant}
         program={effectiveProgram}
-        initialMessages={messages}
-        onCompleted={handleConversationCompleted}
+        messages={messages}
+        onMessagesLoaded={setMessages}
+        onCompleted={handleCompleted}
       />
     )
   }
 
-  // TELA DE ENTRADA (Abertura Verbatim do documento metodológico "Ajuste da Experiência Inicial — Raio-X do Negócio")
-  const firstName = participant.name?.split(' ')[0] || 'participante'
-  const openingVerbatim = raioxOpeningText(firstName)
-
+  // ─── CARTÃO DE ENTRADA ────────────────────────────────────────────────────
   return (
-    <div className="max-w-3xl mx-auto py-8 sm:py-12 px-4 sm:px-6">
-      <Card className="border-stone-200/90 shadow-lg rounded-3xl overflow-hidden bg-gradient-to-b from-white via-white to-stone-50/50">
-        {/* Banner Superior com Identidade Metanoia Alta Potência */}
-        <div className="bg-stone-900 text-white p-8 sm:p-12 relative overflow-hidden">
-          <div className="absolute right-0 bottom-0 opacity-10 pointer-events-none translate-x-1/4 translate-y-1/4">
-            <Compass className="w-80 h-80 text-white" />
+    <div className="max-w-2xl mx-auto py-10 px-4">
+      <div className="bg-white rounded-3xl border border-stone-200/90 shadow-lg overflow-hidden">
+        {/* Cabeçalho */}
+        <div className="bg-stone-900 text-white p-8 text-center">
+          <div className="w-16 h-16 rounded-2xl bg-metanoia-orange-500 flex items-center justify-center mx-auto mb-4">
+            <Sparkles className="w-8 h-8 text-white" />
           </div>
-
-          <div className="relative z-10 space-y-4 max-w-xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-metanoia-orange-500/20 text-metanoia-orange-300 text-xs font-semibold tracking-wide border border-metanoia-orange-500/30">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>Metanoia Alta Potência</span>
-            </div>
-
-            <h1 className="text-3xl sm:text-4xl font-serif font-bold text-white tracking-tight leading-tight">
-              Raio-X do Negócio
-            </h1>
-
-            <p className="text-stone-300 text-sm sm:text-base leading-relaxed">
-              Primeira conversa da sua jornada no metanoia Alta Potência.
-            </p>
-          </div>
+          <h1 className="font-serif text-2xl sm:text-3xl font-bold mb-2">Raio-X do Negócio</h1>
+          <p className="text-stone-300 text-sm sm:text-base">
+            Uma conversa guiada para a gente se conhecer — seu negócio, seu momento e aquilo que
+            deseja construir.
+          </p>
         </div>
 
-        <CardContent className="p-8 sm:p-12 space-y-8">
-          {/* Texto de Abertura Verbatim do Documento */}
-          <div className="p-6 rounded-2xl bg-stone-50 border border-stone-200/80 text-stone-800 text-sm sm:text-base leading-relaxed space-y-4 font-sans">
-            <p className="font-serif text-lg sm:text-xl text-stone-950 font-medium">
-              Olá, {firstName}! Que bom ter você conosco no metanoia Alta Potência!
-            </p>
-            <p>
-              Antes de começarmos nossa jornada, queremos conhecer um pouco mais sobre você, seu
-              negócio e aquilo que deseja construir.
-            </p>
-            <p>
-              Preparamos algumas perguntas para essa primeira conversa. Você pode responder
-              escrevendo, ditando ou enviando áudios, como preferir.
-            </p>
-            <p className="text-stone-700">
-              Não existem respostas certas ou erradas. E, se alguma pergunta não fizer sentido
-              agora, você pode deixá-la para depois.
-            </p>
-            <p className="font-medium text-stone-900 pt-1">Vamos começar?</p>
-          </div>
-
-          {/* 3 Modos de Expressão (Livre fala) */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5 pt-1">
-            <div className="p-4 rounded-2xl bg-white border border-stone-200/80 space-y-1.5 shadow-2xs">
-              <div className="w-8 h-8 rounded-xl bg-stone-100 border border-stone-200 flex items-center justify-center text-stone-700">
-                <MessageSquare className="w-4 h-4" />
+        {/* Corpo */}
+        <div className="p-8">
+          <div className="space-y-4 mb-8">
+            <div className="flex items-start gap-3">
+              <div className="w-8 h-8 rounded-full bg-metanoia-orange-100 text-metanoia-orange-700 flex items-center justify-center font-bold text-sm shrink-0">
+                1
               </div>
-              <span className="font-semibold text-xs text-stone-900 block">
-                Escreva no seu ritmo
-              </span>
-              <p className="text-[11px] text-stone-500 leading-snug">
-                Digite suas respostas ou use o ditado por voz para preencher o campo.
+              <p className="text-stone-700 text-sm leading-relaxed pt-1">
+                Uma conversa em 7 perguntas, no seu ritmo — responda por texto, ditado ou áudio.
               </p>
             </div>
-
-            <div className="p-4 rounded-2xl bg-white border border-stone-200/80 space-y-1.5 shadow-2xs">
-              <div className="w-8 h-8 rounded-xl bg-stone-100 border border-stone-200 flex items-center justify-center text-stone-700">
-                <Volume2 className="w-4 h-4" />
+            <div className="flex items-start gap-3">
+              <div className="w-8 h-8 rounded-full bg-metanoia-orange-100 text-metanoia-orange-700 flex items-center justify-center font-bold text-sm shrink-0">
+                2
               </div>
-              <span className="font-semibold text-xs text-stone-900 block">Fale com calma</span>
-              <p className="text-[11px] text-stone-500 leading-snug">
-                Grave áudios de até 15 min. Sua voz original será guardada e transcrita.
+              <p className="text-stone-700 text-sm leading-relaxed pt-1">
+                Ao final, a inteligência organiza uma síntese para você validar.
               </p>
             </div>
-
-            <div className="p-4 rounded-2xl bg-white border border-stone-200/80 space-y-1.5 shadow-2xs">
-              <div className="w-8 h-8 rounded-xl bg-stone-100 border border-stone-200 flex items-center justify-center text-stone-700">
-                <FileText className="w-4 h-4" />
-              </div>
-              <span className="font-semibold text-xs text-stone-900 block">Anexe o que ajudar</span>
-              <p className="text-[11px] text-stone-500 leading-snug">
-                Organogramas, fotos de quadro ou documentos que complementem sua fala.
-              </p>
+            <div className="flex items-start gap-3">
+              <div className="div-circle-placeholder" />
             </div>
           </div>
 
-          {/* CTA "Vamos conversar" Verbatim */}
-          <div className="pt-4 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-stone-100">
-            <div className="flex items-center gap-2 text-xs text-stone-500">
-              <ShieldCheck className="w-4 h-4 text-emerald-600" />
-              <span>Suas respostas são confidenciais e ficam guardadas no seu histórico</span>
-            </div>
-
-            <Button
-              size="lg"
-              onClick={handleStartJourney}
-              disabled={isStarting}
-              className="w-full sm:w-auto h-12 px-8 rounded-xl bg-metanoia-orange-500 hover:bg-metanoia-orange-600 text-white font-semibold text-sm shadow-md flex items-center justify-center gap-2"
-            >
-              {isStarting ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Iniciando conversa...</span>
-                </>
-              ) : (
-                <>
-                  <span>Vamos conversar</span>
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+          <Button
+            className="w-full h-12 text-base font-semibold"
+            disabled={isStarting}
+            onClick={handleStart}
+          >
+            {isStarting ? (
+              <>
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                Preparando a conversa...
+              </>
+            ) : (
+              'Iniciar Raio-X'
+            )}
+          </Button>
+        </div>
+        <div className="px-8 pb-8 text-center text-xs text-stone-500">
+          Precisa de ajuda? Fale com seu educador.
+        </div>
+      </div>
     </div>
   )
 }
