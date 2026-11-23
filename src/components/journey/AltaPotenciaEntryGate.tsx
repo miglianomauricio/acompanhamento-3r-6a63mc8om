@@ -216,6 +216,8 @@ export function AltaPotenciaEntryGate({
   // ─── MODO CONVERSA ────────────────────────────────────────────────────────
   // Se há sessão em andamento (caminho B: sessão encontrada pela checagem da
   // jornada), abre direto na conversa, sem passar pelo cartão de entrada.
+  // No modo enxuto ("só Raio-X") o participante não tem jornada liberada:
+  // a tela de conclusão do percurso guiado não mostra "Acessar minha jornada".
   if (session && (inConversationMode || raioxOnly)) {
     // retomada: mensagens já carregadas em checkEligibilityAndPointA quando
     // disponíveis; quando não, carrega aqui.
@@ -227,6 +229,7 @@ export function AltaPotenciaEntryGate({
         messages={messages}
         onMessagesLoaded={setMessages}
         onCompleted={handleCompleted}
+        hasJourneyAccess={!raioxOnly}
       />
     )
   }
@@ -311,6 +314,7 @@ function ConversationLoader({
   messages,
   onMessagesLoaded,
   onCompleted,
+  hasJourneyAccess = true,
 }: {
   session: AnamnesisSession
   participant: any
@@ -318,6 +322,7 @@ function ConversationLoader({
   messages: any[]
   onMessagesLoaded: (msgs: any[]) => void
   onCompleted: (pointA: any) => void
+  hasJourneyAccess?: boolean
 }) {
   const [isLoading, setIsLoading] = useState(messages.length === 0)
 
@@ -357,6 +362,7 @@ function ConversationLoader({
       program={program}
       initialMessages={messages}
       onCompleted={onCompleted}
+      hasJourneyAccess={hasJourneyAccess}
     />
   )
 }

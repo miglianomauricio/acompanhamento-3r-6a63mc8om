@@ -64,6 +64,13 @@ interface InitialConversationProps {
   program: any
   initialMessages: AnamnesisMessage[]
   onCompleted: (pointA: any) => void
+  /**
+   * true quando o participante já tem jornada liberada (Ponto A vigente ou
+   * fluxo legado). false no modo enxuto ("só Raio-X"): a tela de conclusão
+   * mostra apenas a mensagem de fechamento, sem o botão "Acessar minha
+   * jornada" — o acesso ainda depende da validação pelo educador.
+   */
+  hasJourneyAccess?: boolean
 }
 
 export function InitialConversation({
@@ -72,6 +79,7 @@ export function InitialConversation({
   program,
   initialMessages,
   onCompleted,
+  hasJourneyAccess = true,
 }: InitialConversationProps) {
   const [session, setSession] = useState<AnamnesisSession>(initialSession)
   const [messages, setMessages] = useState<AnamnesisMessage[]>(initialMessages)
@@ -949,23 +957,30 @@ export function InitialConversation({
                 {RAIOX_CLOSING_TEXT}
               </p>
             </div>
-            <div className="flex justify-end pt-1">
-              <Button
-                type="button"
-                onClick={handleFinishGuidedJourney}
-                disabled={isFinishingGuided}
-                className="bg-metanoia-orange-500 hover:bg-metanoia-orange-600 text-white font-medium text-xs sm:text-sm px-6 py-2.5 rounded-xl shadow-xs shrink-0 w-full sm:w-auto"
-              >
-                {isFinishingGuided ? (
-                  <>
-                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                    Acessando jornada...
-                  </>
-                ) : (
-                  'Acessar minha jornada'
-                )}
-              </Button>
-            </div>
+            {/* Botão "Acessar minha jornada" apenas quando a jornada já está
+                liberada (Ponto A vigente / fluxo legado). No modo enxuto
+                ("só Raio-X") o participante ainda não tem acesso — o Raio-X
+                precisa ser validado pelo educador — então o fechamento mostra
+                somente a mensagem. */}
+            {hasJourneyAccess && (
+              <div className="flex justify-end pt-1">
+                <Button
+                  type="button"
+                  onClick={handleFinishGuidedJourney}
+                  disabled={isFinishingGuided}
+                  className="bg-metanoia-orange-500 hover:bg-metanoia-orange-600 text-white font-medium text-xs sm:text-sm px-6 py-2.5 rounded-xl shadow-xs shrink-0 w-full sm:w-auto"
+                >
+                  {isFinishingGuided ? (
+                    <>
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      Acessando jornada...
+                    </>
+                  ) : (
+                    'Acessar minha jornada'
+                  )}
+                </Button>
+              </div>
+            )}
           </div>
         ) : (
           <div className="flex items-end gap-2">
