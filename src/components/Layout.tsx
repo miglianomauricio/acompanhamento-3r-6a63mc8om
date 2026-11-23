@@ -66,6 +66,7 @@ export default function Layout() {
     { label: 'Nossas Pessoas', path: '/usuarios', icon: Users },
     { label: 'Compromissos', path: '/commitments', icon: CheckSquare },
     { label: 'Acompanhamento', path: '/acompanhamento', icon: Briefcase },
+    { label: 'Conversas', path: '/conversations', icon: MessageCircle },
     { label: 'Pesquisas', path: '/pesquisas', icon: ClipboardList },
     { label: 'Balanços', path: '/admin/balancos', icon: Scale },
   ]

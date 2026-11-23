@@ -40,6 +40,7 @@ import {
   Briefcase,
   Target,
   Activity,
+  MessageCircle,
 } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { formatRelativeActivity } from '@/lib/activity-utils'
@@ -375,6 +376,12 @@ export default function ParticipantDetail() {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          <Button variant="outline" size="sm" asChild>
+            <Link to={`/conversations/diary/${id}`}>
+              <MessageCircle className="w-4 h-4 mr-1.5" /> Ver diário
+            </Link>
+          </Button>
+
           <Button variant="outline" size="sm" asChild>
             <Link to={`/participants/${id}/relatorio`}>
               <BookOpen className="w-4 h-4 mr-1.5" /> Relatório
@@ -737,6 +744,11 @@ export default function ParticipantDetail() {
           <ArrowLeft className="w-4 h-4 mr-2" /> Voltar para Nossas pessoas
         </Button>
         <div className="flex items-center gap-2 flex-wrap">
+          <Button variant="outline" asChild>
+            <Link to={`/conversations/diary/${id}`}>
+              <MessageCircle className="w-4 h-4 mr-1.5 text-primary" /> Ver diário
+            </Link>
+          </Button>
           <Button variant="outline" asChild>
             <Link to={`/participants/${id}/relatorio`}>
               <BookOpen className="w-4 h-4 mr-1.5 text-primary" /> Relatório de Jornada
