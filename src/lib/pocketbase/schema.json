@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-27T14:23:41.290Z",
+  "generatedAt": "2026-11-27T18:01:05.300Z",
   "collections": [
     {
       "name": "users",
@@ -119,10 +119,10 @@
       "name": "participants",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || user_id = @request.auth.id || email = @request.auth.email",
-        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || user_id = @request.auth.id || email = @request.auth.email",
+        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (@request.auth.id != '' && user_id = @request.auth.id)",
+        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (@request.auth.id != '' && user_id = @request.auth.id)",
         "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
-        "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || user_id = @request.auth.id || email = @request.auth.email",
+        "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (@request.auth.id != '' && user_id = @request.auth.id)",
         "delete": "@request.auth.role = 'admin' || @request.auth.role = 'educador'"
       },
       "fields": [

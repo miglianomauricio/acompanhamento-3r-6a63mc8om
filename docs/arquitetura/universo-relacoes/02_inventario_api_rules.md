@@ -1,6 +1,6 @@
-# 02 — Inventário de API rules (vigentes em 2026-11-27)
+# 02 — Inventário de API rules (atualizado no Bloco 0B, 2026-11-27 — migração 0213)
 
-Regras de acesso lidas do backend live. Convenções: `admin` = papel 'admin'; `educador` = papel 'educador'; vínculo participante = `participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email`. Papéis existentes em `users.role`: admin, educador, participante (e valores legados como educador_guia/financeiro/cliente em dados antigos — o schema de role é select livre).
+Regras de acesso lidas do backend live. Convenções: `admin` = papel 'admin'; `educador` = papel 'educador'; vínculo participante = `(@request.auth.id != '' && participant_id.user_id = @request.auth.id)` (Bloco 0B — migração 0213: REMOVIDA a autorização por igualdade de e-mail `participant_id.email = @request.auth.email` / `email = @request.auth.email` e adicionada a guarda `@request.auth.id != ''`, porque requisições anônimas fazem @request.auth.id/@request.auth.email serem strings vazias e comparações campo = '' casam com registros de campo vazio). Papéis existentes em `users.role`: admin, educador, participante (e valores legados como educador_guia/financeiro/cliente em dados antigos — o schema de role é select livre).
 
 ## Padrões dominantes
 
@@ -8,9 +8,11 @@ Regras de acesso lidas do backend live. Convenções: `admin` = papel 'admin'; `
 
 Aplicado a: participants, conversations, commitments, discoveries, participant_programs, anamnesis_sessions, anamnesis_messages, point_a, point_b, content_access, participant_deepen_contents, survey_items, survey_assignments.
 
-- list/view: `admin || educador || (vínculo participante)`
-- create/update: `admin || educador` (algumas coleções também permitem o próprio participante: anamnesis_sessions/messages, content_access, point_a create)
+- list/view: `admin || educador || (vínculo participante com guarda de sessão)`
+- create/update: `admin || educador` (algumas coleções também permitem o próprio participante: anamnesis_sessions/messages, content_access, point_a/point_b create)
 - delete: `admin || educador`
+
+**Bloco 0B (migração 0213)**: a cláusula de vínculo por e-mail foi removida de todas as regras em que aparecia; o vínculo por user_id passou a exigir sessão autenticada (`@request.auth.id != ''`). Em `participants` a troca vale para list/view/update (o update também carregava a cláusula de e-mail — anônimo podia alterar participantes sem user_id). Em `commitments` a troca vale para list/view/update (anônimo podia ALTERAR compromissos de participantes sem conta). Regras antes/depois registradas no cabeçalho de `pocketbase/migrations/0213_fix_email_based_api_rules.js`. Efeito colateral documentado no doc 07: participante com e-mail mas sem user_id perde o autovínculo até ter conta vinculada (conciliação no Bloco 2).
 
 ### Padrão B — "Área do educador/admin" (participante não vê nada)
 
