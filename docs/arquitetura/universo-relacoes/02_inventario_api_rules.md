@@ -63,7 +63,7 @@ dono*quiz_participations, structured_answers, challenge_answers, challenge_dimen
 ## Destaques críticos para o Bloco 1
 
 1. **users.listRule estrito (migrações 0024/0052)**: educador não pode listar usuários; qualquer nova funcionalidade que precise "escolher um usuário" deve usar rotas server-side, não listagem direta.
-2. **participants (migração 0030)**: educador tem acesso pleno à base de participantes, sem filtro por educador_id — é decisão vigente; a restrição por vínculo que o Bloco 1 deseja testar na segurança está na camada de _registro individual_ (view/update) e nos hooks, não na listagem.
+2. **participants (migração 0030)**: educador tem acesso pleno à base de participantes, sem filtro por educador*id — é decisão vigente; a restrição por vínculo que o Bloco 1 deseja testar na segurança está na camada de \_registro individual* (view/update) e nos hooks, não na listagem.
 3. **Filtro por registry_status como educador deve falhar no backend**: hoje `registry_status` não existe como campo filtrável de participants (status é 'ativo' etc.); qualquer tentativa de filtrar por campo inexistente retorna erro do backend — comportamento a re-testar no navegador (doc 06).
 4. **Base histórica restrita ao Master**: conversas/diário antigos seguem acessíveis a qualquer educador pela regra vigente (decisão de 2026-11: educador tem visão ampla). Se o Bloco 1 exigir restrição, será mudança de regra — hoje NÃO há restrição por educador em listagem de participants/conversations.
 5. **participant_programs único por (participante, programa)**: impede participação repetida no mesmo programa (ajuste conceitual v no doc 07 — não alterar agora).

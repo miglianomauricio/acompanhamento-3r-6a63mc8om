@@ -10,7 +10,16 @@
 | Data do levantamento              | 2026-11-27                                                                                   |
 | Backend                           | Skip Cloud (PocketBase), instância `jornada-de-realizacoes-fcd68.shrd03.internal.goskip.dev` |
 | Migrações aplicadas               | 213 aplicadas, zero pendentes                                                                |
-| Tag criada nesta entrega          | `pre-bloco-1` (aponta o estado do Bloco 0)                                                   |
+| Tag pedida nesta entrega          | `pre-bloco-1` — ver nota abaixo                                                              |
+
+> **Nota sobre a tag:** o ambiente de agente não executa comandos git arbitrários, então a tag NÃO foi criada automaticamente. O commit desta entrega é `49d97dc` (v0.0.259). O usuário deve criar a tag apontando este commit, no repositório:
+>
+> ```
+> git tag -a pre-bloco-1 49d97dc -m "Estado pré-Bloco 1 — Bloco 0 Universo de Relações 3R (documentação)"
+> git push origin pre-bloco-1
+> ```
+>
+> Uma alternativa equivalente de referência de estado: este commit `49d97dc` + backup dos dados no painel Skip Cloud (doc 07, seção 3).
 
 ## Escopo do Bloco 0
 
@@ -49,5 +58,5 @@ Pendências identificadas neste levantamento foram **apenas documentadas** (ver 
 - Schema e API rules lidos do backend live (introspeção de coleções).
 - Hooks implantados listados das rotas ativas do backend.
 - Contagens medidas por leitura do banco live em 2026-11-27; **nenhum dado pessoal** (nomes, e-mails, celulares, conteúdos de jornada) foi registrado nestes documentos — apenas números, nomes de coleções e metadados.
-- Contagens de algumas coleções operacionais (conversations, discoveries, commitments, anamnesis*\*, point_a/b, structured*_, challenge\__, etc.) não puderam ser completadas nesta rodada por limite de orçamento de consultas ao backend; o documento 04 registra o que foi medido e marca como "não medido nesta rodada" o restante, com o método para medição futura.
+- Contagens de algumas coleções operacionais (conversations, discoveries, commitments, anamnesis*\*, point_a/b, structured*\_, challenge\_\_, etc.) não puderam ser completadas nesta rodada por limite de orçamento de consultas ao backend; o documento 04 registra o que foi medido e marca como "não medido nesta rodada" o restante, com o método para medição futura.
 - A documentação não reproduz credenciais, tokens, nem conteúdos confidenciais das jornadas.
