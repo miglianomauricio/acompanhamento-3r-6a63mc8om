@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-27T18:01:05.300Z",
+  "generatedAt": "2026-11-27T22:41:05.146Z",
   "collections": [
     {
       "name": "users",
@@ -287,8 +287,8 @@
       "name": "conversations",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
-        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
+        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (@request.auth.id != '' && participant_id.user_id = @request.auth.id)",
+        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (@request.auth.id != '' && participant_id.user_id = @request.auth.id)",
         "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
         "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
         "delete": "@request.auth.role = 'admin' || @request.auth.role = 'educador'"
@@ -456,10 +456,10 @@
       "name": "commitments",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
-        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
+        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (@request.auth.id != '' && participant_id.user_id = @request.auth.id)",
+        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (@request.auth.id != '' && participant_id.user_id = @request.auth.id)",
         "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
-        "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
+        "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (@request.auth.id != '' && participant_id.user_id = @request.auth.id)",
         "delete": "@request.auth.role = 'admin' || @request.auth.role = 'educador'"
       },
       "fields": [
@@ -725,8 +725,8 @@
       "name": "discoveries",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
-        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
+        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (@request.auth.id != '' && participant_id.user_id = @request.auth.id)",
+        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (@request.auth.id != '' && participant_id.user_id = @request.auth.id)",
         "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
         "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
         "delete": "@request.auth.role = 'admin' || @request.auth.role = 'educador'"
@@ -838,8 +838,8 @@
       "name": "participant_programs",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
-        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
+        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (@request.auth.id != '' && participant_id.user_id = @request.auth.id)",
+        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (@request.auth.id != '' && participant_id.user_id = @request.auth.id)",
         "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
         "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
         "delete": "@request.auth.role = 'admin' || @request.auth.role = 'educador'"
@@ -904,10 +904,10 @@
       "name": "content_access",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
-        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
-        "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
-        "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
+        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (@request.auth.id != '' && participant_id.user_id = @request.auth.id)",
+        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (@request.auth.id != '' && participant_id.user_id = @request.auth.id)",
+        "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (@request.auth.id != '' && participant_id.user_id = @request.auth.id)",
+        "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (@request.auth.id != '' && participant_id.user_id = @request.auth.id)",
         "delete": "@request.auth.role = 'admin' || @request.auth.role = 'educador'"
       },
       "fields": [
@@ -1231,8 +1231,8 @@
       "name": "participant_deepen_contents",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
-        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
+        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (@request.auth.id != '' && participant_id.user_id = @request.auth.id)",
+        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (@request.auth.id != '' && participant_id.user_id = @request.auth.id)",
         "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
         "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
         "delete": "@request.auth.role = 'admin' || @request.auth.role = 'educador'"
@@ -1284,10 +1284,10 @@
       "name": "anamnesis_sessions",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
-        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
-        "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
-        "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
+        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (@request.auth.id != '' && participant_id.user_id = @request.auth.id)",
+        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (@request.auth.id != '' && participant_id.user_id = @request.auth.id)",
+        "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (@request.auth.id != '' && participant_id.user_id = @request.auth.id)",
+        "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (@request.auth.id != '' && participant_id.user_id = @request.auth.id)",
         "delete": "@request.auth.role = 'admin' || @request.auth.role = 'educador'"
       },
       "fields": [
@@ -1385,10 +1385,10 @@
       "name": "anamnesis_messages",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
-        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
-        "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
-        "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
+        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (@request.auth.id != '' && participant_id.user_id = @request.auth.id)",
+        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (@request.auth.id != '' && participant_id.user_id = @request.auth.id)",
+        "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (@request.auth.id != '' && participant_id.user_id = @request.auth.id)",
+        "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (@request.auth.id != '' && participant_id.user_id = @request.auth.id)",
         "delete": "@request.auth.role = 'admin' || @request.auth.role = 'educador'"
       },
       "fields": [
@@ -1499,9 +1499,9 @@
       "name": "point_a",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
-        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
-        "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
+        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (@request.auth.id != '' && participant_id.user_id = @request.auth.id)",
+        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (@request.auth.id != '' && participant_id.user_id = @request.auth.id)",
+        "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (@request.auth.id != '' && participant_id.user_id = @request.auth.id)",
         "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
         "delete": "@request.auth.role = 'admin' || @request.auth.role = 'educador'"
       },
@@ -1981,9 +1981,9 @@
       "name": "point_b",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
-        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
-        "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (participant_id.user_id = @request.auth.id || participant_id.email = @request.auth.email)",
+        "list": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (@request.auth.id != '' && participant_id.user_id = @request.auth.id)",
+        "view": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (@request.auth.id != '' && participant_id.user_id = @request.auth.id)",
+        "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (@request.auth.id != '' && participant_id.user_id = @request.auth.id)",
         "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
         "delete": "@request.auth.role = 'admin' || @request.auth.role = 'educador'"
       },

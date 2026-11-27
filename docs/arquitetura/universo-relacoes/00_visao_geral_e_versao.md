@@ -12,14 +12,14 @@
 | Migrações aplicadas               | 213 aplicadas, zero pendentes                                                                |
 | Tag pedida nesta entrega          | `pre-bloco-1` — ver nota abaixo                                                              |
 
-> **Nota sobre a tag:** o ambiente de agente não executa comandos git arbitrários, então a tag NÃO foi criada automaticamente. O commit desta entrega é `49d97dc` (v0.0.259). O usuário deve criar a tag apontando este commit, no repositório:
+> **Nota sobre a tag (atualizada no Bloco 0B — 0214):** o ambiente de agente não executa comandos git arbitrários, então a tag NÃO foi criada automaticamente. **Recomendação vigente: criar a tag `pre-bloco-1` apontando o commit FINAL desta entrega (a entrega do Bloco 0B/0214 — a última listada no histórico de versões do projeto), não o `49d97dc` (v0.0.259) mencionado antes**, porque o commit final contém, além da documentação, a correção completa das API rules (0213 + 0214). No repositório:
 >
 > ```
-> git tag -a pre-bloco-1 49d97dc -m "Estado pré-Bloco 1 — Bloco 0 Universo de Relações 3R (documentação)"
+> git tag -a pre-bloco-1 <hash-do-commit-final-da-entrega> -m "Estado pré-Bloco 1 — Bloco 0 + 0B Universo de Relações 3R (documentação + API rules)"
 > git push origin pre-bloco-1
 > ```
 >
-> Uma alternativa equivalente de referência de estado: este commit `49d97dc` + backup dos dados no painel Skip Cloud (doc 07, seção 3).
+> Uma alternativa equivalente de referência de estado: este commit final + backup dos dados no painel Skip Cloud (doc 07, seção 3).
 
 ## Escopo do Bloco 0
 
