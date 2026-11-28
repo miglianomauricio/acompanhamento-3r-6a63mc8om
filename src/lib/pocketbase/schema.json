@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-28T01:44:20.209Z",
+  "generatedAt": "2026-11-28T02:15:14.714Z",
   "collections": [
     {
       "name": "users",
@@ -274,6 +274,24 @@
         {
           "name": "last_active_at",
           "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "external_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "source_system",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cadastro_origem",
+          "type": "text",
           "required": false,
           "system": false
         }
@@ -1033,6 +1051,24 @@
         },
         {
           "name": "payment_terms",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "external_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "source_system",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "cadastro_origem",
           "type": "text",
           "required": false,
           "system": false
@@ -3839,6 +3875,253 @@
       ],
       "indexes": [
         "CREATE UNIQUE INDEX idx_struct_ans_part_q ON structured_answers (participation_id, question_id)"
+      ]
+    },
+    {
+      "name": "metanoia_profiles",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "view": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "create": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "update": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "delete": "@request.auth.id != '' && @request.auth.role = 'admin'"
+      },
+      "fields": [
+        {
+          "name": "name",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "active",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE UNIQUE INDEX idx_metanoia_profiles_name ON metanoia_profiles (name)"]
+    },
+    {
+      "name": "import_batches",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "view": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "create": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "update": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "delete": "@request.auth.id != '' && @request.auth.role = 'admin'"
+      },
+      "fields": [
+        {
+          "name": "batch_key",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "source_system",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "source_description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["em_andamento", "concluido", "revertido"]
+        },
+        {
+          "name": "created_by",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "total_operations",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "successful_operations",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "failed_operations",
+          "type": "number",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "started_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "finished_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "reversible",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "reverted_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": ["CREATE UNIQUE INDEX idx_import_batches_key ON import_batches (batch_key)"]
+    },
+    {
+      "name": "import_operations",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "view": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "create": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "update": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "delete": "@request.auth.id != '' && @request.auth.role = 'admin'"
+      },
+      "fields": [
+        {
+          "name": "batch_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "import_batches"
+        },
+        {
+          "name": "operation_key",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "operation_type",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["criacao", "atualizacao", "conciliacao", "vinculo", "ignorado"]
+        },
+        {
+          "name": "target_collection",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "target_record_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["pendente", "aplicada", "falha", "revertida"]
+        },
+        {
+          "name": "payload",
+          "type": "json",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "captured_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "error_message",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "applied_at",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX idx_import_operations_key ON import_operations (batch_id, operation_key)"
       ]
     }
   ]

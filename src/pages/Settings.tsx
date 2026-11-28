@@ -12,7 +12,6 @@ import { extractFieldErrors, type FieldErrors } from '@/lib/pocketbase/errors'
 import { extractDate } from '@/lib/date-utils'
 import { formatPhoneBR } from '@/lib/phone-utils'
 import { ParticipantAvatar } from '@/components/ParticipantAvatar'
-import { BackupDownloadSection } from '@/components/settings/BackupDownloadSection'
 
 const formatPhone = formatPhoneBR
 
@@ -229,9 +228,6 @@ export default function Settings() {
           </div>
         </CardContent>
       </Card>
-
-      {/* Backup temporário (Bloco 0C.2b) — removido junto com o hook zz_temp_backup_download.js */}
-      {user?.role === 'admin' && <BackupDownloadSection />}
 
       {/* Painel do Administrador (Apenas Admin) */}
       {user?.role === 'admin' && (
