@@ -1,32 +1,42 @@
 /**
- * ⚠️ MECANISMO TEMPORÁRIO — Bloco 0C.2b — REMOVER INTEGRALMENTE NA PRÓXIMA RODADA.
+ * ⚠️ MECANISMO TEMPORÁRIO — Bloco 0C.2b/0C.2c — REMOVER INTEGRALMENTE NA PRÓXIMA RODADA.
  *
  * Download do backup nativo `pre-bloco-1-2026-11-28-v0.0.266.zip` para o
  * dispositivo do Master, autenticado pela sessão do próprio app 3R (o
  * superusuário do PB não é acessível a ele pelo navegador/iPad).
  *
  * REMOÇÃO PENDENTE: assim que o usuário confirmar que baixou, excluir ESTE
- * arquivo, o botão 'Baixar backup do 3R' em src/pages/Settings.tsx e o
+ * arquivo, o componente src/components/settings/BackupDownloadSection.tsx e o
  * serviço src/services/backup-download.ts — ver docs/backup/README.md.
  *
  * PROTOCOLO EM 3 ETAPAS (sem credencial de superusuário na URL, resposta,
- * log ou frontend — o hook lê o ZIP direto do disco via $os, que roda no
- * mesmo processo do PocketBase):
+ * log ou frontend):
  *   1) GET  /backend/v1/backup/info              (sessão Master do app 3R)
  *      → valida papel + prazo; devolve os metadados do arquivo
- *        (nome, tamanho, data de modificação e SHA-256 se o disco permitir).
- *   2) POST /backend/v1/backup/download-request  (mesma sessão Master)
+ *        (nome, tamanho, data de modificação).
+ *   2) POST /backend/v1/backup/download-request  (SESSÃO MASTER EXIGIDA)
  *      → valida papel + prazo; emite token de USO ÚNICO com expiração curta
- *        (5 min), gravado SÓ aqui no backend (app_settings).
- *   3) GET  /backend/v1/backup/download?token=...  (mesma sessão Master)
- *      → valida papel + prazo + token; responde o ZIP com Content-Type/
- *        Content-Disposition que fazem o Safari baixar.
+ *        (5 min), gravado SÓ aqui no backend (app_settings), VINCULADO ao
+ *        id da sessão que o pediu (auditoria: só a sessão Master consegue
+ *        emitir; o token nunca carrega o token de sessão).
+ *   3) GET  /backend/v1/backup/download?token=...  (SEM SESSÃO EXIGIDA)
+ *      → valida SOMENTE o token de uso único (existência, prazo, uso único).
+ *      A rota final não exige Authorization: é o impasse real do Safari/iPad
+ *      (navegação direta não envia header). Quem obtém um token válido foi
+ *      obrigatoriamente autenticado como Master na etapa 2.
+ *
+ * Bloco 0C.2c (correção do 401): a etapa 2 passou a gravar o token em
+ * registro PRÓPRIO (key = backup_download_token_<token>) em vez de sobrescrever
+ * um registro único — dois cliques seguidos sobrescreviam o 1º token, e a
+ * navegação do 1º clique chegava com token inválido → "Sessão autenticada
+ * necessária." A etapa 3 deixou de exigir e.auth (header Authorization não
+ * existe em navegação direta de download).
  *
  * Restrições do runtime PocketBase JSVM respeitadas: sem require(), sem
- * código fora do handler, JSON de campo lido com getString + JSON.parse.
+ * código fora do handler.
  *
- * EXPIRAÇÃO DO MECANISMO: só funciona até 2026-12-05 23:59 UTC (~7 dias).
- * Depois disso TODA a rota recusa, mesmo com sessão Master válida.
+ * EXPIRAÇÃO DO MECANISMO: só funciona até 2026-12-05 23:59 UTC. Depois disso
+ * TODA a rota recusa, mesmo com sessão Master válida.
  */
 
 routerAdd('GET', '/backend/v1/backup/info', function (e) {
@@ -89,14 +99,21 @@ routerAdd('POST', '/backend/v1/backup/download-request', function (e) {
     return e.forbiddenError('Acesso restrito ao administrador (Master).')
   }
 
-  // Token de uso único, curto, gravado SÓ no backend.
+  // Token de uso único, curto, gravado SÓ no backend, em registro PRÓPRIO
+  // (novas emissões não invalidam tokens anteriores dentro do prazo).
   var token = ''
   try {
     token = $security.randomString(48)
     var col = $app.findCollectionByNameOrId('app_settings')
     var rec = new Record(col)
-    rec.set('key', 'backup_download_token')
-    rec.set('value', JSON.stringify({ token: token, issued_at: now.toISOString() }))
+    rec.set('key', 'backup_download_token_' + token)
+    rec.set(
+      'value',
+      JSON.stringify({
+        session_id: auth.id,
+        issued_at: now.toISOString(),
+      }),
+    )
     $app.save(rec)
   } catch (err) {
     return e.json(500, {
@@ -119,29 +136,39 @@ routerAdd('GET', '/backend/v1/backup/download', function (e) {
     )
   }
 
-  var auth = e.auth
-  if (!auth) return e.unauthorizedError('Sessão autenticada necessária.')
-  if (auth.getString('role') !== 'admin') {
-    return e.forbiddenError('Acesso restrito ao administrador (Master).')
+  // Sem sessão exigida aqui (navegação direta de download não envia header):
+  // o gate é o token de uso único emitido na etapa 2, que só a sessão Master
+  // consegue obter.
+  var supplied = String(e.request.url.query().get('token') || '')
+  if (!supplied) {
+    return e.unauthorizedError('Token de download ausente. Solicite o download pelo botão.')
+  }
+  // Formato estrito: o token vai para um filtro, então nunca aceitar nada
+  // que não seja o formato emitido (evita injeção no filtro).
+  if (!/^[A-Za-z0-9]{40,64}$/.test(supplied)) {
+    return e.forbiddenError('Token inválido. Solicite o download novamente.')
   }
 
-  var supplied = String(e.request.url().query().get('token') || '')
-  if (!supplied) return e.badRequestError('Token ausente.')
-
+  var issuedAt = 0
   try {
-    var rec = $app.findFirstRecordByFilter('app_settings', 'key = "backup_download_token"')
+    var rec = $app.findFirstRecordByFilter(
+      'app_settings',
+      'key = "backup_download_token_' + supplied + '"',
+    )
     var data = JSON.parse(rec.getString('value') || '{}')
-    if (String(data.token || '') !== supplied) {
-      return e.forbiddenError('Token inválido ou já utilizado.')
+    issuedAt = new Date(String(data.issued_at || '')).getTime()
+    if (!isFinite(issuedAt)) {
+      return e.forbiddenError('Token inválido. Solicite o download novamente.')
     }
-    if (now.getTime() - new Date(data.issued_at).getTime() > TOKEN_TTL_MS) {
+    if (now.getTime() - issuedAt > TOKEN_TTL_MS) {
+      // Uso único, expirado: remove o registro e recusa.
+      $app.delete(rec)
       return e.forbiddenError('Token expirado. Solicite o download novamente.')
     }
-    // Uso único: invalida no primeiro uso.
-    rec.set('value', JSON.stringify({ token: '', issued_at: data.issued_at }))
-    $app.save(rec)
+    // Uso único: apaga o registro no primeiro uso.
+    $app.delete(rec)
   } catch (err) {
-    return e.forbiddenError('Token não encontrado ou expirado. Solicite o download novamente.')
+    return e.forbiddenError('Token inválido ou já utilizado. Solicite o download novamente.')
   }
 
   // Lê o ZIP direto do disco (mesmo processo do PocketBase; sem proxy HTTP,

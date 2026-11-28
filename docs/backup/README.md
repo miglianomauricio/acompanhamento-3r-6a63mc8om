@@ -10,15 +10,31 @@ Documento operacional. Não contém tokens nem URLs de acesso.
   transferir o backup `pre-bloco-1-2026-11-28-v0.0.266.zip` ao iPad do Master
   pelo Safari, sem depender do painel Skip Cloud nem de credencial de
   superusuário.
-- Componentes:
+- Componentes (protocolo em 3 etapas, corrigido no Bloco 0C.2c):
   - Hook backend `pocketbase/hooks/zz_temp_backup_download.js` — rotas
-    `GET /backend/v1/backup/info`, `POST /backend/v1/backup/download-request`
-    e `GET /backend/v1/backup/download` (lista branca com UM arquivo,
-    sessão Master exigida, token de uso único com 5 min de validade,
-    expiração automática do mecanismo em 2026-12-05 23:59 UTC).
+    `GET /backend/v1/backup/info` e `POST /backend/v1/backup/download-request`
+    (sessão Master exigida via header Authorization) e `GET
+    /backend/v1/backup/download` (SEM sessão: aceita somente o token de uso
+    único por query string). Lista branca com UM arquivo, token de 5 min
+    gravado por registro próprio em `app_settings` (chave
+    `backup_download_token_<token>`, com session_id de quem emitiu —
+    emissões novas não invalidam tokens anteriores), expiração automática do
+    mecanismo em 2026-12-05 23:59 UTC.
   - Botão `Baixar backup do 3R` na página `/meu-perfil` (Settings), visível
     só para papel `admin`; componente `src/components/settings/BackupDownloadSection.tsx`
-    e serviço `src/services/backup-download.ts`.
+    e serviço `src/services/backup-download.ts` (header Authorization na
+    sessão vigente; resposta de erro NUNCA vira arquivo — vira mensagem na
+    tela; o ZIP chega por navegação direta `<a href>` com o token de uso
+    único, pois links não enviam header — impasse real do Safari/iPad).
+- Causa do 401 reportado em 0C.2b (corrigido): a rota final exigia sessão
+  (`e.auth`), mas navegação de download não envia header Authorization; e
+  emissões consecutivas sobrescreviam o MESMO registro de token, invalidando
+  o token do 1º clique antes de ele ser usado.
+- Evidências do 0C.2c (probe temporário, removido após a execução): anônimo →
+  401 nas 3 rotas; papel `participante` → 403 nas 2 rotas autenticadas;
+  Master (header Authorization) → info 200, download-request 200, download
+  com token 200; token repetido → recusado (uso único); nenhuma negativa de
+  role/sessão testada com HTTP real antes disto.
 - **Não é funcionalidade permanente**: nenhum desses arquivos deve sobreviver
   à confirmação do download.
 - Como remover (quando o usuário confirmar que baixou):
@@ -27,7 +43,8 @@ Documento operacional. Não contém tokens nem URLs de acesso.
      `src/services/backup-download.ts`.
   3. Remover o bloco `BackupDownloadSection` de `src/pages/Settings.tsx`
      (linhas ~233–234).
-  4. Apagar o registro `app_settings.key = 'backup_download_token'` se ainda existir.
+  4. Apagar os registros `app_settings` cuja `key` comece com
+     `backup_download_token` (um por emissão, a partir de 0C.2c).
   5. Atualizar este README removendo a seção 0.
 
 ## 1. Estado

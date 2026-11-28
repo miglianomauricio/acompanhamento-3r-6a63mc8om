@@ -1,12 +1,18 @@
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Loader2, Download, DatabaseBackup } from 'lucide-react'
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { Loader2, Download, DatabaseBackup, TriangleAlert } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
-import { getBackupInfo, startBackupDownload, type BackupMeta } from '@/services/backup-download'
+import {
+  getBackupInfo,
+  startBackupDownload,
+  type BackupMeta,
+  type BackupDownloadError,
+} from '@/services/backup-download'
 
 /**
- * ⚠️ MECANISMO TEMPORÁRIO — Bloco 0C.2b — REMOVER INTEGRALMENTE NA PRÓXIMA RODADA.
+ * ⚠️ MECANISMO TEMPORÁRIO — Bloco 0C.2b/0C.2c — REMOVER INTEGRALMENTE NA PRÓXIMA RODADA.
  *
  * Botão "Baixar backup do 3R", exclusivo da conta Master (papel admin),
  * visível apenas nesta página de configurações. Quando o usuário confirmar
@@ -18,6 +24,7 @@ export function BackupDownloadSection() {
   const [meta, setMeta] = useState<BackupMeta | null>(null)
   const [loadingInfo, setLoadingInfo] = useState(true)
   const [starting, setStarting] = useState(false)
+  const [error, setError] = useState<BackupDownloadError | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -25,8 +32,8 @@ export function BackupDownloadSection() {
       .then((m) => {
         if (alive) setMeta(m)
       })
-      .catch(() => {
-        if (alive) setMeta(null)
+      .catch((err: BackupDownloadError) => {
+        if (alive) setError(err)
       })
       .finally(() => {
         if (alive) setLoadingInfo(false)
@@ -38,12 +45,15 @@ export function BackupDownloadSection() {
 
   const handleDownload = async () => {
     setStarting(true)
+    setError(null)
     try {
       await startBackupDownload()
       toast({ description: 'Download do backup iniciado.' })
-    } catch {
+    } catch (err) {
+      const e = err as BackupDownloadError
+      setError(e)
       toast({
-        description: 'Não foi possível iniciar o download. Faça login novamente e tente de novo.',
+        description: e.message || 'Não foi possível iniciar o download.',
         variant: 'destructive',
       })
     } finally {
@@ -66,6 +76,14 @@ export function BackupDownloadSection() {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
+        {error && (
+          <Alert variant="destructive">
+            <TriangleAlert className="w-4 h-4" />
+            <AlertTitle>Não foi possível baixar o backup</AlertTitle>
+            <AlertDescription>{error.message}</AlertDescription>
+          </Alert>
+        )}
+
         {loadingInfo ? (
           <p className="text-sm text-muted-foreground flex items-center gap-2">
             <Loader2 className="w-4 h-4 animate-spin" />
