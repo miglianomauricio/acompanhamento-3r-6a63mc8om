@@ -2,18 +2,55 @@
 
 Documento operacional. Não contém tokens nem URLs de acesso.
 
+## 0. Mecanismo temporário de download — ATIVO, remoção pendente
+
+> **Estado: MECANISMO TEMPORÁRIO ATIVO. Remoção pendente após confirmação do download pelo usuário.**
+
+- Autorizado pelo usuário como mecanismo **temporário** (Bloco 0C.2b) para
+  transferir o backup `pre-bloco-1-2026-11-28-v0.0.266.zip` ao iPad do Master
+  pelo Safari, sem depender do painel Skip Cloud nem de credencial de
+  superusuário.
+- Componentes:
+  - Hook backend `pocketbase/hooks/zz_temp_backup_download.js` — rotas
+    `GET /backend/v1/backup/info`, `POST /backend/v1/backup/download-request`
+    e `GET /backend/v1/backup/download` (lista branca com UM arquivo,
+    sessão Master exigida, token de uso único com 5 min de validade,
+    expiração automática do mecanismo em 2026-12-05 23:59 UTC).
+  - Botão `Baixar backup do 3R` na página `/meu-perfil` (Settings), visível
+    só para papel `admin`; componente `src/components/settings/BackupDownloadSection.tsx`
+    e serviço `src/services/backup-download.ts`.
+- **Não é funcionalidade permanente**: nenhum desses arquivos deve sobreviver
+  à confirmação do download.
+- Como remover (quando o usuário confirmar que baixou):
+  1. Excluir `pocketbase/hooks/zz_temp_backup_download.js` (deploy derruba as rotas).
+  2. Excluir `src/components/settings/BackupDownloadSection.tsx` e
+     `src/services/backup-download.ts`.
+  3. Remover o bloco `BackupDownloadSection` de `src/pages/Settings.tsx`
+     (linhas ~233–234).
+  4. Apagar o registro `app_settings.key = 'backup_download_token'` se ainda existir.
+  5. Atualizar este README removendo a seção 0.
+
 ## 1. Estado
 
 - Primeiro backup nativo gerado no Bloco 0C.2, com nome `pre-bloco-1-2026-11-28-v0.0.266.zip`.
 - Gerado pela API nativa `$app.createBackup(ctx, name)`. A função exige `context.Context` como primeiro parâmetro (`context.background()`); a sondagem 0C.1 falhou por ter passado só o nome.
 - Armazenamento: diretório local `pb_data/backups` da instância (S3 desabilitado). O zip não é enviado a nenhum serviço externo.
-- Mecanismos temporários (hooks `zz_temp_*` e crons de sondagem) foram removidos do repositório e do backend antes do encerramento.
+- Mecanismos temporários (crons de sondagem) foram removidos do repositório e do backend antes do encerramento; o hook de download da seção 0 segue ativo por decisão do usuário.
 
 ## 2. Como gerar um novo backup
 
-Não há rota pública nem botão no app. A geração é feita pelo painel Skip Cloud (aba de backups da instância) ou por um novo hook temporário autorizado, que deve ser removido na mesma entrega.
+Não há rota pública nem botão no app para GERAR backup. A geração é feita pelo painel Skip Cloud (aba de backups da instância) ou por um novo hook temporário autorizado, que deve ser removido na mesma entrega. O mecanismo da seção 0 só LÊ um backup existente.
 
 ## 3. Como baixar (somente o Master, manualmente)
+
+### 3a. Pelo app (recomendado, mecanismo temporário ativo)
+
+1. Entrar no app 3R com a conta Master (papel admin).
+2. Abrir a página `/meu-perfil` (Configurações da Conta).
+3. No cartão "Backup do 3R (temporário)", conferir nome, tamanho e data do arquivo.
+4. Tocar no botão **Baixar backup do 3R**. O Safari (iPad) inicia o download do zip autenticado.
+
+### 3b. Manualmente pelo painel Skip Cloud (alternativa)
 
 1. Obter um token de superusuário no painel Skip Cloud. Guardá-lo em gerenciador de senhas; nunca colar em chat, issue, commit ou arquivo do repositório.
 2. Listar os backups:
@@ -36,8 +73,6 @@ Não há rota pública nem botão no app. A geração é feita pelo painel Skip 
    ```
 
 `$PB_TOKEN` e `$PB_INSTANCE_URL` são variáveis de ambiente locais do Master, definidas no terminal para a sessão, nunca gravadas em arquivo do projeto.
-
-Status do teste do endpoint de download: não verificado de forma conclusiva nesta execução (ver seção 6).
 
 ## 4. Como restaurar (procedimento de referência)
 
@@ -63,3 +98,4 @@ Restauração em produção, via endpoint de restore, não está documentada aqu
 - Teste de autenticação do endpoint `GET /api/backups/<arquivo>`: não concluído de forma verificável nesta execução.
 - Versão do PocketBase da instância: não capturada.
 - Backup pré-Bloco 1 deve ser baixado e guardado pelo Master antes de qualquer migração do Bloco 1.
+- Remoção do mecanismo temporário (seção 0) após o usuário confirmar o download.

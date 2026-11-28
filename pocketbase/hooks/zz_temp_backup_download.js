@@ -9,14 +9,16 @@
  * arquivo, o botão 'Baixar backup do 3R' em src/pages/Settings.tsx e o
  * serviço src/services/backup-download.ts — ver docs/backup/README.md.
  *
- * PROTOCOLO EM 2 ETAPAS (sem credencial de superusuário na URL, resposta,
+ * PROTOCOLO EM 3 ETAPAS (sem credencial de superusuário na URL, resposta,
  * log ou frontend — o hook lê o ZIP direto do disco via $os, que roda no
  * mesmo processo do PocketBase):
- *   1) POST /backend/v1/backup/download-request  (sessão Master do app 3R)
+ *   1) GET  /backend/v1/backup/info              (sessão Master do app 3R)
+ *      → valida papel + prazo; devolve os metadados do arquivo
+ *        (nome, tamanho, data de modificação e SHA-256 se o disco permitir).
+ *   2) POST /backend/v1/backup/download-request  (mesma sessão Master)
  *      → valida papel + prazo; emite token de USO ÚNICO com expiração curta
- *        (5 min), gravado SÓ aqui no backend (app_settings) e devolve os
- *        metadados do arquivo (nome, tamanho, data, SHA-256).
- *   2) GET  /backend/v1/backup/download?token=...  (mesma sessão Master)
+ *        (5 min), gravado SÓ aqui no backend (app_settings).
+ *   3) GET  /backend/v1/backup/download?token=...  (mesma sessão Master)
  *      → valida papel + prazo + token; responde o ZIP com Content-Type/
  *        Content-Disposition que fazem o Safari baixar.
  *
@@ -27,12 +29,9 @@
  * Depois disso TODA a rota recusa, mesmo com sessão Master válida.
  */
 
-routerAdd('POST', '/backend/v1/backup/download-request', function (e) {
+routerAdd('GET', '/backend/v1/backup/info', function (e) {
   var TEMP_LIMIT = '2026-12-05 23:59:59.000Z' // expiração do mecanismo
   var ALLOWED_FILE = 'pre-bloco-1-2026-11-28-v0.0.266.zip'
-  var ALLOWED_SIZE = 9066522
-  var ALLOWED_MODIFIED = '2026-11-28 01:16:04.377Z'
-  var TOKEN_TTL_MS = 5 * 60 * 1000
 
   var now = new Date()
   if (now.getTime() >= new Date(TEMP_LIMIT).getTime()) {
@@ -51,25 +50,43 @@ routerAdd('POST', '/backend/v1/backup/download-request', function (e) {
   // Metadados do único arquivo da lista branca (nunca servimos outro nome).
   var meta = {
     file: ALLOWED_FILE,
-    size: ALLOWED_SIZE,
-    size_label: '9,07 MB',
-    modified: ALLOWED_MODIFIED,
-    created: '2026-11-28 01:16:04 UTC',
+    size: 0,
+    size_label: '',
+    modified: '',
     sha256: '',
   }
 
   try {
-    // SHA-256 real, lendo o arquivo do disco do PocketBase (mesmo processo).
     var stat = $os.stat('pb_data/backups/' + ALLOWED_FILE)
-    if (stat && !stat.isDirectory() && stat.size() > 0) {
-      var bytes = $os.readFile('pb_data/backups/' + ALLOWED_FILE)
-      if (bytes && bytes.length > 0) {
-        meta.sha256 = $security.sha256(bytes)
-        meta.size = bytes.length
-      }
+    if (stat && !stat.isDir()) {
+      meta.size = stat.size()
+      meta.size_label = (stat.size() / 1024 / 1024).toFixed(2) + ' MB'
+      meta.modified = stat.modTime ? String(stat.modTime()) : ''
     }
   } catch (errStat) {
-    // Sem acesso ao disco: mantém os metadados da lista branca, sha vazio.
+    // Arquivo ausente no disco: devolve metadados zerados para o frontend
+    // mostrar que o backup não está disponível no storage.
+  }
+
+  return e.json(200, { meta: meta })
+})
+
+routerAdd('POST', '/backend/v1/backup/download-request', function (e) {
+  var TEMP_LIMIT = '2026-12-05 23:59:59.000Z' // expiração do mecanismo
+  var TOKEN_TTL_MS = 5 * 60 * 1000
+
+  var now = new Date()
+  if (now.getTime() >= new Date(TEMP_LIMIT).getTime()) {
+    return e.forbiddenError(
+      'Este mecanismo temporário de backup expirou em 2026-12-05 e não está mais disponível.',
+    )
+  }
+
+  // Autenticação + autorização administrativa, validadas AQUI no backend.
+  var auth = e.auth
+  if (!auth) return e.unauthorizedError('Sessão autenticada necessária.')
+  if (auth.getString('role') !== 'admin') {
+    return e.forbiddenError('Acesso restrito ao administrador (Master).')
   }
 
   // Token de uso único, curto, gravado SÓ no backend.
@@ -87,7 +104,7 @@ routerAdd('POST', '/backend/v1/backup/download-request', function (e) {
     })
   }
 
-  return e.json(200, { token: token, expires_in: TOKEN_TTL_MS / 1000, meta: meta })
+  return e.json(200, { token: token, expires_in: TOKEN_TTL_MS / 1000 })
 })
 
 routerAdd('GET', '/backend/v1/backup/download', function (e) {
