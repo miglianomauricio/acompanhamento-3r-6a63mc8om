@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-28T09:55:27.469Z",
+  "generatedAt": "2026-11-28T10:07:12.915Z",
   "collections": [
     {
       "name": "users",
@@ -308,13 +308,21 @@
           "required": false,
           "system": false,
           "selectValues": ["registrado", "em_validacao", "arquivado"]
+        },
+        {
+          "name": "metanoia_profile_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "metanoia_profiles"
         }
       ],
       "indexes": [
         "CREATE INDEX `idx_participants_program` ON `participants` (program_id)",
         "CREATE INDEX `idx_participants_company_id` ON `participants` (company_id)",
         "CREATE INDEX `idx_participants_cuidador` ON `participants` (cuidador_id)",
-        "CREATE INDEX `idx_participants_registry_status` ON `participants` (registry_status)"
+        "CREATE INDEX `idx_participants_registry_status` ON `participants` (registry_status)",
+        "CREATE INDEX `idx_participants_metanoia_profile` ON `participants` (metanoia_profile_id)"
       ]
     },
     {
@@ -4138,6 +4146,83 @@
       ],
       "indexes": [
         "CREATE UNIQUE INDEX idx_import_operations_key ON import_operations (batch_id, operation_key)"
+      ]
+    },
+    {
+      "name": "profile_assignments",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "view": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "create": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "update": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "delete": "@request.auth.id != '' && @request.auth.role = 'admin'"
+      },
+      "fields": [
+        {
+          "name": "participant_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "participants"
+        },
+        {
+          "name": "profile_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "metanoia_profiles"
+        },
+        {
+          "name": "assignment_type",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["importado", "reconhecido"]
+        },
+        {
+          "name": "assignment_date",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "assignment_origin",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "assigned_by",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_profile_assignments_participant ON profile_assignments (participant_id)",
+        "CREATE INDEX idx_profile_assignments_profile ON profile_assignments (profile_id)"
       ]
     }
   ]
