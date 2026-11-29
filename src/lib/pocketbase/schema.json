@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-29T15:51:16.547Z",
+  "generatedAt": "2026-11-29T16:10:33.672Z",
   "collections": [
     {
       "name": "users",
@@ -4343,6 +4343,205 @@
         "CREATE INDEX idx_person_companies_rel_type ON person_companies (relationship_type)",
         "CREATE INDEX idx_person_companies_primary ON person_companies (is_primary)",
         "CREATE UNIQUE INDEX idx_person_companies_primary_per_person ON person_companies (participant_id) WHERE is_primary = 1"
+      ]
+    },
+    {
+      "name": "responsibility_assignments",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "view": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "create": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "update": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "delete": "@request.auth.id != '' && @request.auth.role = 'admin'"
+      },
+      "fields": [
+        {
+          "name": "user_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "responsibility_type",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["educador", "cuidador_pessoa", "cuidador_obra", "profissional_interno"]
+        },
+        {
+          "name": "target_type",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["participant", "company", "program", "institution"]
+        },
+        {
+          "name": "target_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "territory",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["oportunidades", "construcao", "consolidacao", "cultivo"]
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["ativa", "encerrada"]
+        },
+        {
+          "name": "start_date",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "end_date",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "granted_by",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "source_batch_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "import_batches"
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "name": "authorization_grants",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "view": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "create": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "update": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "delete": "@request.auth.id != '' && @request.auth.role = 'admin'"
+      },
+      "fields": [
+        {
+          "name": "user_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "territory",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["oportunidades", "construcao", "consolidacao", "cultivo"]
+        },
+        {
+          "name": "resource",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "operation",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": [
+            "visualizar",
+            "cadastrar",
+            "atualizar",
+            "administrar",
+            "importar",
+            "exportar"
+          ]
+        },
+        {
+          "name": "scope",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["proprio", "vinculados", "todos"]
+        },
+        {
+          "name": "responsibility_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "responsibility_assignments"
+        },
+        {
+          "name": "status",
+          "type": "select",
+          "required": true,
+          "system": false,
+          "selectValues": ["ativa", "revogada"]
+        },
+        {
+          "name": "granted_by",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_auth_grants_lookup ON authorization_grants (user_id, territory, resource, operation, scope)"
       ]
     }
   ]

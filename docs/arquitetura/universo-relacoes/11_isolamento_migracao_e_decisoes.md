@@ -138,27 +138,93 @@ doc. 06 (token do papel testado contra a URL da coleção).
   importação mas sem papel admin — existe necessidade real? (hoje: não; importação é
   Master-only).
 
+### 4.1 Aprovação institucional (2026-11-29 — autorização do Bloco 2B, primeira unidade técnica, a partir de v0.0.281 / commit 5b78b5c)
+
+O usuário APROVOU as decisões D-1 a D-8, com os seguintes teores aprovados:
+
+- **D-1 (APROVADA)**: existem profissionais internos distintos do Master. Master =
+  governança/administração institucional. Profissionais internos têm contas individuais
+  e autorizações específicas. Educador, cuidador de pessoas e cuidador de obras são
+  responsabilidades independentes e ACUMULÁVEIS. Compatibilidade com papéis legados
+  (admin/educador/participante) preservada durante a transição.
+- **D-2 (APROVADA)**: cuidador é uma RESPONSABILIDADE atribuída a um usuário autorizado
+  — NÃO é tipo de conta nem papel próprio em `users.role`. O vínculo de cuidador pode
+  DELIMITAR a abrangência de permissões PREVIAMENTE concedidas, mas não concede acesso
+  automaticamente.
+- **D-3 (APROVADA)**: participantes acessam informações institucionais/coletivas da
+  própria obra APENAS quando explicitamente compartilhadas/autorizadas. Sem acesso
+  automático a registros individuais de outros participantes, a dados
+  comerciais/financeiros ou a registros educativos confidenciais. Ser proprietário de
+  obra não dá acesso a registros educativos de colaboradores.
+- **D-4 (APROVADA)**: cuidadores NÃO recebem automaticamente acesso a registros
+  educativos confidenciais. Histórico relacional ≠ conteúdo educativo sensível.
+  `participant_programs` permanece fonte canônica de elegibilidade educativa.
+- **D-5 (APROVADA)**: exportação é autorização INDEPENDENTE da visualização, distinta
+  para relatórios consolidados, registros cadastrais, informações sensíveis e grandes
+  volumes, com auditoria das operações de exportação. SEM permissão de exportação
+  automática a profissionais internos. Importação também tem autorização independente.
+- **D-6 (APROVADA)**: preparar extensibilidade para comunidade futura, SEM implementar
+  ou conceder acessos comunitários nesta etapa.
+- **D-7 (APROVADA)**: estrutura relacional com autorizações distintas e acumuláveis por
+  usuário × território × recurso × operação × abrangência. Os 4 territórios
+  (Oportunidades, Construção, Consolidação, Cultivo) NÃO são papéis rígidos.
+- **D-8 (APROVADA — com redefinição do rótulo)**: menor privilégio, negação por padrão,
+  autorização no backend (não confiar no frontend). Nenhum usuário pode conceder
+  permissões a si próprio ou ampliar a própria abrangência. Perfis Metanoia não
+  determinam permissões.
+
+**Divergências objetivas registradas na aprovação:**
+
+1. O rótulo **D-8** aprovado pelo usuário REDEFINE a pergunta original deste documento
+   (personas Master-adjacentes para importação). A pergunta original D-8 permanece SEM
+   resposta institucional e continua valendo como estava (importação Master-only) até
+   nova deliberação.
+2. **D-5 × matriz (doc. 10)**: a matriz concede E (exportar) a P2 Interno em várias
+   células. Com a D-5 aprovada, essas células NÃO entram em vigor automaticamente: toda
+   exportação exige autorização explícita registrada na estrutura de autorizações,
+   inclusive para profissionais internos.
+3. **D-2 × matriz (doc. 10)**: as células P4/P5 (cuidadores) da matriz passam a valer
+   apenas como DELIMITAÇÃO de abrangência de permissões já concedidas — a atribuição de
+   cuidador, por si só, não autoriza nada.
+
 ## 5. Plano reduzido de implementação — Bloco 2B+ (entregas pequenas, cada uma concluída e validada antes da seguinte)
 
 1. **2B-1 — Auditar e completar atribuições de carteira**: preencher
    `participant_programs.educador_id` / `participants.educador_id` faltantes (lote de
    conciliação com import_batches), com contagens antes/depois e relatório de lacunas.
    Validação: consultas de contagem + doc. 06 S1.
-2. **2B-2 — Aprovar decisões D-1 a D-5** (registro em ata/decisão do usuário; a matriz
-   é atualizada conforme as respostas).
-3. **2B-3 — Fase 1 do isolamento**: migração única alterando APENAS list/view de
+
+2. **2B-3 — Fase 1 do isolamento**: migração única alterando APENAS list/view de
    participants para "vinculados" + down completo; regressão do doc. 06 (S1–S14) no
    preview com credenciais Master e educador; gates AP/Raio-X re-testados.
-4. **2B-4 — Ajustes de interface para carteira**: filtros de listas passam a usar a
+3. **2B-4 — Ajustes de interface para carteira**: filtros de listas passam a usar a
    carteira autorizada (sem quebra de telas que hoje assumem lista integral).
-5. **2B-5 — Fase 2**: escrita por abrangência + companies por carteira + delete de
+4. **2B-5 — Fase 2**: escrita por abrangência + companies por carteira + delete de
    obra Master-only; mesma validação.
-6. **2B-6 — Fase 3**: financeiro e registros sensíveis por vinculados.
-7. **2B-7 — Fase 4 (se D-7 aprovado)**: `responsibility_assignments` + migração das
-   atribuições + reescrita das regras; validação completa de regressão.
-8. **2B-8 — Exportação/auditoria (se D-5 aprovado)**: mecanismo de exportação com
-   registro (import_batches não é o lugar; avaliar collection de auditoria).
+5. **2B-6 — Fase 3**: financeiro e registros sensíveis por vinculados.
+6. **2B-7 — Fase 4 (D-7 APROVADA — ver seção 4.1)**: migração das atribuições de
+   educador/cuidador existentes (educador_id/cuidador_id) para
+   `responsibility_assignments` + reescrita das regras; validação completa de
+   regressão. A ESTRUTURA da coleção já existe desde 0221 (2B-2b), vazia; o que
+   falta aqui é a migração de dados e a reescrita das regras.
+7. **2B-8 — Exportação/auditoria (D-5 APROVADA — ver seção 4.1)**: mecanismo de
+   exportação com registro de auditoria (import_batches não é o lugar; avaliar
+   collection de auditoria). A estrutura `authorization_grants` (0221) já cobre a
+   operação de exportação como autorização explícita e independente.
 
 Cada passo segue o padrão dos blocos anteriores: escopo exclusivo autorizado pelo
 usuário, migração idempotente com down, contagens antes/depois, validação
 comportamental no navegador (nunca hooks de teste) e commit só com QA verde.
+
+## 6. Estado após a unidade 2B-2b (2026-11-29, v0.0.282)
+
+- `responsibility_assignments` e `authorization_grants` existem no live, VAZIAS
+  (0 registros provados por GET anônimo), Master-only nas 5 operações.
+- Nenhuma API rule existente foi alterada; nenhum fluxo consulta as coleções
+  novas; nenhuma atribuição de educador/cuidador foi migrada (isso é 2B-7).
+- Conflitos objetivos entre D-1 a D-8 e os docs 09/10/11: apenas os três já
+  registrados na seção 4.1 (redefinição do rótulo D-8; células E de P2 na
+  matriz; células P4/P5 como delimitação de abrangência). Nenhum outro conflito
+  foi identificado.
+- Próxima unidade técnica recomendada: **2B-1** (auditar/completar carteiras —
+  pré-condição) e em seguida **2B-3** (Fase 1 do isolamento).
