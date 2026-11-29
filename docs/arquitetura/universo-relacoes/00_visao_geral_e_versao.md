@@ -60,3 +60,14 @@ Pendências identificadas neste levantamento foram **apenas documentadas** (ver 
 - Contagens medidas por leitura do banco live em 2026-11-27; **nenhum dado pessoal** (nomes, e-mails, celulares, conteúdos de jornada) foi registrado nestes documentos — apenas números, nomes de coleções e metadados.
 - Contagens de algumas coleções operacionais (conversations, discoveries, commitments, anamnesis*\*, point_a/b, structured*\_, challenge\_\_, etc.) não puderam ser completadas nesta rodada por limite de orçamento de consultas ao backend; o documento 04 registra o que foi medido e marca como "não medido nesta rodada" o restante, com o método para medição futura.
 - A documentação não reproduz credenciais, tokens, nem conteúdos confidenciais das jornadas.
+
+## Atualização — Bloco 2B (a partir de 2026-11-29)
+
+A série foi estendida além do Bloco 0 (a tabela acima reflete o escopo original do
+Bloco 0 e não foi mantida nas entregas seguintes). Documentos do Bloco 2B:
+`11_isolamento_migracao_e_decisoes.md` (estratégia e decisões D-1 a D-8),
+`12_estrutura_autorizacoes.md` (`responsibility_assignments`/`authorization_grants`,
+migração 0221), `13_diagnostico_educadores_e_carteiras.md` (2B-1, diagnóstico das
+fontes da responsabilidade educativa) e `14_contagens_integridade_e_regra_fase1.md`
+(2B-2c: contagens exatas do live, verificação referencial fina E.1–E.3, decisões
+aprovadas D-9 a D-13 e proposta da regra da fase 1 do isolamento).

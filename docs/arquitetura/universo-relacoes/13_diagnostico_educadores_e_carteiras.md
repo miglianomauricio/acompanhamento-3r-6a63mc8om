@@ -272,3 +272,18 @@ regressão S1–S14 e T/N do doc. 11:
    regra da seção 5, down completo, testes TP/TN + S1–S14, contagens antes/depois.
 3. Decidir antes da 2B-3 os itens de decisão humana 1 (fallback status) e 5 (histórico
    da carteira) — ambos mudam o texto exato da regra.
+
+## 12. Atualização 2B-2c (2026-11-29) — limitações resolvidas
+
+As duas limitações declaradas na seção 8 foram **resolvidas no doc. 14**
+(`14_contagens_integridade_e_regra_fase1.md`), em modo de leitura:
+
+- **Contagem exata de `participant_programs`**: **35** (listagem integral — doc. 14 seção 3),
+  todas ativas e com educador; confirma as provas de negação daqui.
+- **Integridade referencial fina (E.1–E.3)**: concluída — 0 ausências, 0 dangling,
+  0 educador não-educador; 1 divergência ficha × participação (legítima, D-11) e
+  1 caso F de múltiplos educadores (legítimo, D-10), ambos sem correção (doc. 14 seção 4).
+- As cinco decisões humanas desta lista foram APROVADAS e registradas como D-9 a D-13
+  no doc. 14 seção 1; a regra exata da fase 1 está proposta no doc. 14 seção 5.
+- **Correções cadastrais necessárias: NENHUMA** — a próxima rodada pode executar
+  diretamente a fase 1 do isolamento (doc. 14 seção 7).
