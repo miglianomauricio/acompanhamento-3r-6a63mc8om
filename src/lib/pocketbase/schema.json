@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-29T22:13:01.552Z",
+  "generatedAt": "2026-11-29T22:48:05.253Z",
   "collections": [
     {
       "name": "users",
@@ -4562,6 +4562,18 @@
           "required": false,
           "system": false,
           "collectionRef": "participant_programs"
+        },
+        {
+          "name": "start_date",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "end_date",
+          "type": "date",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [

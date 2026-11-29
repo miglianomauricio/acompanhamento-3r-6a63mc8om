@@ -21,6 +21,21 @@
  *  • Confidencialidade nunca é concedida implicitamente por abrangência
  *    pessoa/obra (ver CONFIDENTIALITY em checkAuthorization).
  *
+ * VIGÊNCIA COMPOSTA E RESTRITIVA (Fase 3.2b — migração 0227 + doc. 16 §5):
+ *  • authorization_grants pode ter vigência PRÓPRIA OPCIONAL
+ *    (start_date/end_date, campos criados pela 0227 — vazios = sem vigência
+ *    própria);
+ *  • a vigência efetiva do grant é a INTERSEÇÃO da vigência própria do grant
+ *    com a vigência da responsabilidade a que se liga (responsibility_id);
+ *  • os campos do grant, quando preenchidos, só podem ENCURTAR (nunca
+ *    estender) o prazo da responsabilidade: o grant não pode outorgar mais
+ *    do que a responsabilidade que o fundamenta (D-14);
+ *  • grant sem responsabilidade e sem datas próprias vale enquanto
+ *    status = 'ativa' (retrocompatível com o comportamento pós-0226);
+ *  • grant ligado a responsabilidade encerrada, expirada ou inexistente é
+ *    negado MESMO COM vigência própria preenchida (a composição é
+ *    cumulativa: grant válido ⊆ responsabilidade vigente).
+ *
  * RESTRIÇÃO DE RUNTIME (JSVM/PocketBase): hooks não podem usar require()
  * nem executar código fora do handler. Este arquivo define apenas a função
  * `setupAuthorizationCore()`, chamada no TOPO de cada handler que usa o
@@ -119,9 +134,27 @@ function authzDeny(reason) {
 }
 
 /**
+ * Interseção restritiva de duas vigências (Fase 3.2b): o resultado é a
+ * janela efetiva = o início MAIS TARDE e o fim MAIS Cedo. Cada uma das
+ * janelas pode ser vazia ('' = ilimitada naquele lado). Se o início efetivo
+ * ficar depois do fim efetivo, a janela é VAZIA (o grant nunca vale).
+ */
+function authzIntersectValidity(aStart, aEnd, bStart, bEnd) {
+  var outStart = aStart
+  if (bStart && (!outStart || bStart > outStart)) outStart = bStart
+  var outEnd = aEnd
+  if (bEnd && (!outEnd || bEnd < outEnd)) outEnd = bEnd
+  if (authzValidDate(outStart) && authzValidDate(outEnd) && outStart > outEnd) {
+    return { start: '', end: '', empty: true } // interseção vazia ⇒ negar
+  }
+  return { start: outStart, end: outEnd, empty: false }
+}
+
+/**
  * Carrega grants ATIVOS do usuário para território+recurso+operação.
  * Retorna array de { id, scope, participant_program_id, responsibility_id,
- * start_date, end_date }.
+ * start_date, end_date, resp_status, resp_start, resp_end, resp_target_type,
+ * resp_target_id, resp_ppid, resp_missing }.
  */
 function authzLoadGrants(app, userId, territory, resource, operation) {
   var filter =
@@ -152,11 +185,13 @@ function authzLoadGrants(app, userId, territory, resource, operation) {
       responsibility_id: rec.getString('responsibility_id') || '',
       start_date: rec.getString('start_date') || '',
       end_date: rec.getString('end_date') || '',
+      resp_missing: false,
     }
-    // authorization_grants não tem campos de vigência próprios (schema 0221);
-    // a vigência da autorização vem da responsabilidade a que ela se liga
-    // (responsibility_id) — e, se não houver ligação, a autorização vale
-    // enquanto estiver ativa (status 'ativa'), sem vigência adicional.
+    // Vigência PRÓPRIA do grant: campos start_date/end_date (migração 0227,
+    // opcionais — vazios = sem vigência própria). A vigência efetiva do grant
+    // é a INTERSEÇÃO restritiva com a vigência da responsabilidade a que se
+    // liga (responsibility_id), avaliada em authzCheck (7a). Sem ligação e
+    // sem datas, vale enquanto status = 'ativa'.
     if (grant.responsibility_id) {
       try {
         var resp = $app.findRecordById('responsibility_assignments', grant.responsibility_id)
@@ -167,7 +202,10 @@ function authzLoadGrants(app, userId, territory, resource, operation) {
         grant.resp_target_id = resp.getString('target_id') || ''
         grant.resp_ppid = resp.getString('participant_program_id') || ''
       } catch (err) {
-        grant.resp_status = 'encerrada' // responsabilidade inexistente ⇒ sem vigência
+        // Responsabilidade inexistente (ex.: apagada) ⇒ sem fundamento: o
+        // grant não vale, mesmo com vigência própria preenchida.
+        grant.resp_missing = true
+        grant.resp_status = 'encerrada'
         grant.resp_start = ''
         grant.resp_end = ''
       }
@@ -302,13 +340,29 @@ function authzCheck(request) {
   for (var gi = 0; gi < grants.length; gi++) {
     var grant = grants[gi]
 
-    // 7a. Vigência da AUTORIZAÇÃO — via responsabilidade a que se liga.
+    // 7a. Vigência da AUTORIZAÇÃO — COMPOSTA E RESTRITIVA (Fase 3.2b, mig.
+    //     0227; doc. 16 §5): vigência efetiva = interseção da vigência
+    //     PRÓPRIA do grant (start_date/end_date, opcionais) com a vigência da
+    //     responsabilidade a que se liga. Os campos do grant, quando
+    //     preenchidos, só podem ENCURTAR (nunca estender) o prazo da
+    //     responsabilidade: o grant não pode outorgar mais do que a
+    //     responsabilidade que o fundamenta (D-14).
     if (grant.responsibility_id) {
-      if (!authzWithinValidity(grant.resp_start, grant.resp_end, nowIso)) {
-        continue
-      }
-      if (grant.resp_status !== 'ativa') continue
+      // Responsabilidade encerrada, fora da vigência dela ou inexistente
+      // invalida o grant MESMO COM vigência própria preenchida — a
+      // composição é cumulativa (grant ⊆ responsabilidade fundamentante):
+      // sem responsabilidade vigente, não há o que outorgar.
+      if (grant.resp_missing || grant.resp_status !== 'ativa') continue
+      if (!authzWithinValidity(grant.resp_start, grant.resp_end, nowIso)) continue
     }
+    var eff = authzIntersectValidity(
+      grant.start_date,
+      grant.end_date,
+      grant.resp_start,
+      grant.resp_end,
+    )
+    if (eff.empty) continue // interseção vazia ⇒ este grant não vale
+    if (!authzWithinValidity(eff.start, eff.end, nowIso)) continue
 
     // 7b. Abrangência.
     if (!authzScopeSufficient(grant.scope, q.requiredScope)) continue
@@ -375,6 +429,7 @@ function setupAuthorizationCore() {
     },
     scopeSufficient: authzScopeSufficient,
     withinValidity: authzWithinValidity,
+    intersectValidity: authzIntersectValidity,
     isMasterRole: authzIsMasterRole,
     territories: AUTHZ_TERRITORIES,
     operations: AUTHZ_OPERATIONS,
