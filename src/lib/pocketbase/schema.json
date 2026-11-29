@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-29T10:50:56.777Z",
+  "generatedAt": "2026-11-29T10:56:17.770Z",
   "collections": [
     {
       "name": "users",
@@ -4239,6 +4239,110 @@
       "indexes": [
         "CREATE INDEX idx_profile_assignments_participant ON profile_assignments (participant_id)",
         "CREATE INDEX idx_profile_assignments_profile ON profile_assignments (profile_id)"
+      ]
+    },
+    {
+      "name": "person_companies",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "view": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "create": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "update": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "delete": "@request.auth.id != '' && @request.auth.role = 'admin'"
+      },
+      "fields": [
+        {
+          "name": "participant_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "participants"
+        },
+        {
+          "name": "company_id",
+          "type": "relation",
+          "required": true,
+          "system": false,
+          "collectionRef": "companies"
+        },
+        {
+          "name": "role",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "relationship_type",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["atual", "historico", "nao_determinado"]
+        },
+        {
+          "name": "start_date",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "end_date",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "is_primary",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "source_system",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "external_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "import_batch_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "import_batches"
+        },
+        {
+          "name": "notes",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_person_companies_participant ON person_companies (participant_id)",
+        "CREATE INDEX idx_person_companies_company ON person_companies (company_id)",
+        "CREATE INDEX idx_person_companies_rel_type ON person_companies (relationship_type)",
+        "CREATE INDEX idx_person_companies_primary ON person_companies (is_primary)",
+        "CREATE UNIQUE INDEX idx_person_companies_primary_per_person ON person_companies (participant_id) WHERE is_primary = 1"
       ]
     }
   ]
