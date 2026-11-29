@@ -11,6 +11,11 @@
  *    (nome, e-mail e celular). Substitui o GET direto em users (404, pois a
  *    viewRule de users não abre leitura de terceiros para participantes).
  *
+ * Nenhuma dessas rotas depende das API rules de list/view de `participants`
+ * (usam $app.findRecordById/findRecordsByFilter diretamente, sem passar pelas
+ * regras REST), portanto a Fase 1 do isolamento de permissões (migração 0222)
+ * não altera seu comportamento.
+ *
  * NOTA DE RUNTIME: todo o código vive DENTRO do handler — o runtime PocketBase
  * do Skip Cloud executa callbacks em um pool de VMs separado e require() de
  * arquivos compartilhados falha com "Invalid module".
