@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-29T21:49:15.824Z",
+  "generatedAt": "2026-11-29T21:57:48.002Z",
   "collections": [
     {
       "name": "users",
@@ -4368,7 +4368,13 @@
           "type": "select",
           "required": true,
           "system": false,
-          "selectValues": ["educador", "cuidador_pessoa", "cuidador_obra", "profissional_interno"]
+          "selectValues": [
+            "educador",
+            "cuidador_pessoa",
+            "cuidador_obra",
+            "profissional_interno",
+            "coeducador"
+          ]
         },
         {
           "name": "target_type",
@@ -4442,9 +4448,20 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "participant_program_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "participant_programs"
         }
       ],
-      "indexes": []
+      "indexes": [
+        "CREATE INDEX `idx_resp_assign_user` ON `responsibility_assignments` (user_id, responsibility_type, status)",
+        "CREATE INDEX `idx_resp_assign_target` ON `responsibility_assignments` (target_type, target_id, status)",
+        "CREATE INDEX `idx_resp_assign_program` ON `responsibility_assignments` (participant_program_id)"
+      ]
     },
     {
       "name": "authorization_grants",
@@ -4538,10 +4555,18 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "participant_program_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "participant_programs"
         }
       ],
       "indexes": [
-        "CREATE INDEX idx_auth_grants_lookup ON authorization_grants (user_id, territory, resource, operation, scope)"
+        "CREATE INDEX idx_auth_grants_lookup ON authorization_grants (user_id, territory, resource, operation, scope)",
+        "CREATE INDEX `idx_auth_grants_responsibility` ON `authorization_grants` (responsibility_id)"
       ]
     }
   ]
