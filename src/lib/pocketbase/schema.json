@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-29T22:48:05.253Z",
+  "generatedAt": "2026-11-29T23:13:16.509Z",
   "collections": [
     {
       "name": "users",
@@ -4460,7 +4460,8 @@
       "indexes": [
         "CREATE INDEX `idx_resp_assign_user` ON `responsibility_assignments` (user_id, responsibility_type, status)",
         "CREATE INDEX `idx_resp_assign_target` ON `responsibility_assignments` (target_type, target_id, status)",
-        "CREATE INDEX `idx_resp_assign_program` ON `responsibility_assignments` (participant_program_id)"
+        "CREATE INDEX `idx_resp_assign_program` ON `responsibility_assignments` (participant_program_id)",
+        "CREATE UNIQUE INDEX `idx_resp_assign_unique_ativa` ON `responsibility_assignments` (user_id, responsibility_type, target_id, participant_program_id, territory) WHERE status = 'ativa'"
       ]
     },
     {
@@ -4578,7 +4579,8 @@
       ],
       "indexes": [
         "CREATE INDEX idx_auth_grants_lookup ON authorization_grants (user_id, territory, resource, operation, scope)",
-        "CREATE INDEX `idx_auth_grants_responsibility` ON `authorization_grants` (responsibility_id)"
+        "CREATE INDEX `idx_auth_grants_responsibility` ON `authorization_grants` (responsibility_id)",
+        "CREATE UNIQUE INDEX `idx_auth_grants_unique_ativa` ON `authorization_grants` (user_id, territory, resource, operation, scope, participant_program_id) WHERE status = 'ativa'"
       ]
     }
   ]
