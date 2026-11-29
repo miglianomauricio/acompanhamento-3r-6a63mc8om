@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-29T19:40:54.767Z",
+  "generatedAt": "2026-11-29T21:49:15.824Z",
   "collections": [
     {
       "name": "users",
@@ -119,8 +119,8 @@
       "name": "participants",
       "type": "base",
       "apiRules": {
-        "list": "@request.auth.role = 'admin' || (@request.auth.role = 'educador' && (educador_id = @request.auth.id || (participant_programs_via_participant_id.educador_id = @request.auth.id && participant_programs_via_participant_id.status = 'ativo'))) || (@request.auth.id != '' && user_id = @request.auth.id) || (@request.auth.id != '' && email = @request.auth.email && @request.auth.email != '')",
-        "view": "@request.auth.role = 'admin' || (@request.auth.role = 'educador' && (educador_id = @request.auth.id || (participant_programs_via_participant_id.educador_id = @request.auth.id && participant_programs_via_participant_id.status = 'ativo'))) || (@request.auth.id != '' && user_id = @request.auth.id) || (@request.auth.id != '' && email = @request.auth.email && @request.auth.email != '')",
+        "list": "@request.auth.role = 'admin' || (@request.auth.role = 'educador' && (educador_id = @request.auth.id || (participant_programs_via_participant_id.educador_id = @request.auth.id && participant_programs_via_participant_id.status = 'ativo'))) || (@request.auth.id != '' && user_id = @request.auth.id)",
+        "view": "@request.auth.role = 'admin' || (@request.auth.role = 'educador' && (educador_id = @request.auth.id || (participant_programs_via_participant_id.educador_id = @request.auth.id && participant_programs_via_participant_id.status = 'ativo'))) || (@request.auth.id != '' && user_id = @request.auth.id)",
         "create": "@request.auth.role = 'admin' || @request.auth.role = 'educador'",
         "update": "@request.auth.role = 'admin' || @request.auth.role = 'educador' || (@request.auth.id != '' && user_id = @request.auth.id)",
         "delete": "@request.auth.role = 'admin' || @request.auth.role = 'educador'"
