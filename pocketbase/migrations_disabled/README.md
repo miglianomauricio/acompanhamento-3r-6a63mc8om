@@ -1,34 +1,53 @@
-> **ARQUIVO MOVIDO PARA FORA DO DIRETÓRIO DE MIGRAÇÕES ATIVAS — NÃO EXECUTAR.**
->
-> `pocketbase/migrations_disabled/0228_bloco2c_fase32b_provisionamento.js`
-> (esta pasta) não é lida pelo PocketBase: nada aqui roda, nem no deploy, nem
-> no `run_qa`, nem na inicialização da instância.
->
-> Estado em que este arquivo ficou (rodada anterior à Fase 3.2b.1, v0.0.289):
->
-> - Era uma tentativa de PROVISIONAMENTO de responsabilidades e autorizações
->   (Fase 3.2b, doc. 16 + decisões H1–H4), datadriven a partir de
->   `participant_programs` ativas — nunca passou por QA e o commit anterior
->   foi bloqueado por erro de sintaxe (`Expected "]" but found
->   "skip_placeholder_id"`, linha 230), entre outros trechos corrompidos.
-> - O erro de sintaxe foi a razão de ele ter sido ISOLADO aqui nesta rodada
->   (3.2b.1), a pedido do usuário: o essencial é que não rode e não quebre o
->   QA/deploy. NÃO foi corrigido para execução — a próxima rodada
->   (Fase 3.2b.2, provisionamento) deve REESCREVÊ-LO do zero, partindo do
->   estado pós-3.2b.1 (0227 aplicada, base ainda vazia), e movê-lo de volta
->   para `pocketbase/migrations/` somente quando estiver pronto para rodar.
-> - O que JÁ foi entregue nesta rodada (3.2b.1) e é PRÉ-REQUISITO dele:
->   migração `0227_bloco2c_fase32b_vigencia_grants.js` (vigência própria e
->   opcional `start_date`/`end_date` em `authorization_grants`) + patch de
->   vigência composta restritiva em `pocketbase/hooks/authorization_core.js`
->   (interseção grant × responsabilidade — o grant não pode estender o prazo
->   da responsabilidade que o fundamenta).
->
-> Nada neste arquivo deve ser tratado como específicação executável sem
-> revisão: os IDs de usuários/participações citados (ex.: IBRAFER — Júlia
-> `ollfqvssgvexgu2`, participação `58y8z2ivegso7sr`, Maurício Migliano
-> `ur6iutdvifla85g`, Mauricio M. `pt33guxnk039xrr`, Karine `ejg03824l76k7j1`)
-> vêm do doc. 16 e precisam ser reconfirmados contra o live antes do
-> provisionamento (a rodada anterior já divergiu sobre a grafia do ID da
-> participação — havia `58y8z2ivegco7sr` no código versus `58y8z2ivegso7sr`
-> na documentação).
+# migrations_disabled — aposentadoria da cadeia 0229–0232 (Fase 3.2c.1)
+
+**Decisão institucional do usuário (2026-11-30):** a cadeia corretiva 0229–0232
+está **APOSENTADA**. O mecanismo de migrações do PocketBase não executa nada
+nesta pasta — os arquivos ficam aqui apenas como histórico verbatim.
+
+## Por que a cadeia foi aposentada
+
+- A premissa que motivou as corretivas (540 autorizações G-A faltantes do
+  educador-Master Mauricio M., `pt33guxnk039xrr`) foi **REFUTADA** pela
+  reconciliação integral do live: Mauricio M. **já tem** grants G-A
+  `[prov-0228]` cobrindo todas as suas participações ativas.
+- A divergência "30 responsabilidades × 31 participações" era um **falso
+  positivo de contagem**: o live tem exatamente **30** participações ativas do
+  educador-Master (`participant_programs.educador_id = pt33guxnk039xrr &&
+  status='ativo'`), todas com responsabilidade `educador` ativa e cobertura
+  integral de 18 G-A `[prov-0228]` cada — 30×18 = 540 grants G-A presentes.
+- A linha de coeducador D-14/IBRAFER de Maurício Migliano
+  (`ur6iutdvifla85g`, resp `af2irkjd90ldamb`) **sempre existiu** no live com
+  seus 18 grants — o "sumiço" também era falso positivo.
+- Renata, Alexandre e Carlos: zero responsabilidades (H4 confirmado).
+
+## Registros no banco (PRESERVADOS — não editar, não apagar, não reexecutar)
+
+- `0229`, `0230`, `0231` constam aplicadas na tabela `_migrations` do live e
+  PERMANECEM lá, verbatim, sem qualquer alteração.
+- `0232` nunca foi aplicada (nunca saiu desta pasta).
+
+## Arquivos nesta pasta (verbatim, sem alteração de lógica)
+
+- `0229_bloco2c_fase32c_pendencias_autorizacao.js` — pendência 1 (G-A do educador-Master) + pendência 2 (journey/activity)
+- `0230_bloco2c_fase32c1_corretiva_ga_educador_master.js` — corretiva 1
+- `0231_bloco2c_fase32c1_corretiva2_ga_educador_master.js` — corretiva 2
+- `0232_bloco2c_fase32c1_reativar_coeducador_ibrafer.js` — intervenção isolada (nunca aplicada)
+- `README-0232.md` — nota original da intervenção isolada 0232
+- `2311040000_disabled_0232_README_marker.js` — marcador da aposentadoria original da 0232
+
+## Condição de retorno
+
+**Cadeia aposentada por decisão institucional — premissa dos 540 refutada.**
+Só reativar (movendo de volta para `pocketbase/migrations/`) se um novo
+diagnóstico, com evidência real no live, voltar a apontar G-A faltantes que a
+0228 não provisionou. Antes disso, preferir migrações novas com numeração a
+partir de 0233.
+
+## Pendências ativas da fase (fora desta aposentadoria)
+
+- `journey/activity` (pendência 2 da 0229): resolvida nesta rodada por
+  **titularidade no adapter** (`src/pocketbase/hooks/authorization_adapters.js`)
+  + selo em `app_settings`, e não por grants G-C. Ver
+  `docs/chamado-tecnico-skip-cloud-3.2c1.md`.
+- Validação HTTP autenticada ponta a ponta do mecanismo central segue
+  pendente (herdada de 3.1/3.2a — requer credenciais reais).
