@@ -19,6 +19,22 @@
  * NOTA DE RUNTIME: todo o código vive DENTRO do handler — o runtime PocketBase
  * do Skip Cloud executa callbacks em um pool de VMs separado e require() de
  * arquivos compartilhados falha com "Invalid module".
+ *
+ * FASE 3.2c.2 — INTEGRAÇÃO AO MECANISMO CENTRAL (atrás de gate, inerte):
+ * ambas as rotas passam pelo gate do mecanismo central de autorização
+ * (authzCheckJourneyActivity / authzCheckJourneyMyEducator, arquivo
+ * authorization_journey_gate.js). Com AUTHZ_ENABLED=false (estado atual) o
+ * gate é INERTE: as rotas se comportam EXATAMENTE como antes. Com a flag
+ * true (Fase 3.2c.3) o gate exige grant vigente do mecanismo (negação por
+ * padrão; falha de integração ⇒ 403, sem caminho alternativo de acesso).
+ * Restrição semântica do G-C próprio (0233): journey/activity só toca
+ * last_active_at (allowlist AUTHZ_JOURNEY_ACTIVITY_ALLOWED_FIELDS, aplicada
+ * por authzJourneyActivityFieldAllowed antes de cada set) — o grant
+ * participants/atualizar/proprio NUNCA autoriza atualização cadastral
+ * genérica (ver authorization_journey_gate.js e authorization_self_guard.js).
+ *
+ * REVERSÃO SEGURA: basta manter/repor AUTHZ_ENABLED = false — o comportamento
+ * das rotas volta a ser exatamente o atual (ver docs/relatorio-3-2c-2-cobertura.md).
  */
 
 routerAdd(
@@ -43,7 +59,46 @@ routerAdd(
         return e.json(403, { error: 'Acesso não autorizado' })
       }
 
-      pRec.set('last_active_at', new Date().toISOString())
+      // Gate do mecanismo central (inerte com AUTHZ_ENABLED=false): com a
+      // flag true, exige grant participants/atualizar/proprio vigente (padrão
+      // 0233) — negação por padrão. A participação ativa da ficha é resolvida
+      // aqui e passada ao gate (checagem 7c do core: grant ligado a ESSA
+      // participação). Com 0 ou >1 participações ativas (ppid não resolvível
+      // de forma única) a checagem de participação específica não se aplica e
+      // a guarda de identidade da própria ficha (acima) permanece obrigatória.
+      var ppidAtiva = ''
+      try {
+        var pps = $app.findRecordsByFilter(
+          'participant_programs',
+          "status = 'ativo' && participant_id = '" + participantId + "'",
+          'created',
+          2,
+          0,
+        )
+        if (pps.length === 1) ppidAtiva = pps[0].id
+      } catch (_) {}
+
+      var gateOk = authzCheckJourneyActivity(auth, {
+        participantId: participantId,
+        ownByUser: ownByUser,
+        ownByEmail: ownByEmail,
+        participantProgramId: ppidAtiva,
+      })
+      if (!gateOk) {
+        return e.json(403, { error: 'Acesso não autorizado' })
+      }
+
+      // Allowlist de campo (restrição semântica do G-C próprio): esta rota
+      // toca EXCLUSIVAMENTE last_active_at — jamais campos cadastrais. A
+      // allowlist é verificada antes de cada set: qualquer campo fora dela
+      // aborta o toque (defesa em profundidade contra regressão do handler).
+      var CAMPO_ATIVIDADE = 'last_active_at'
+      if (!authzJourneyActivityFieldAllowed(CAMPO_ATIVIDADE)) {
+        return e.json(500, {
+          error: 'Campo fora da allowlist da rota journey/activity: ' + CAMPO_ATIVIDADE,
+        })
+      }
+      pRec.set(CAMPO_ATIVIDADE, new Date().toISOString())
       $app.save(pRec)
 
       return e.json(200, { ok: true })
@@ -95,6 +150,17 @@ routerAdd(
 
       if (!participant) return e.json(404, { error: 'Participante não encontrado' })
 
+      // Gate do mecanismo central (inerte com AUTHZ_ENABLED=false): com a
+      // flag true, exige grant users/visualizar/proprio vigente — negação por
+      // padrão; falha de integração ⇒ 403, sem caminho alternativo de acesso.
+      var gateOk = authzCheckJourneyMyEducator(auth, {
+        participantId: participant.id,
+        participantProgramId: '',
+      })
+      if (!gateOk) {
+        return e.json(403, { error: 'Acesso não autorizado' })
+      }
+
       // 2. Resolver o educador: primeiro o vínculo direto do participante,
       //    depois o vínculo ativo em participant_programs (fallback)
       var educator = null
@@ -128,6 +194,7 @@ routerAdd(
       if (!educator) return e.json(404, { error: 'Educador não encontrado' })
 
       // 3. Devolver APENAS os dados públicos (nunca o registro completo de users)
+      //    e nunca campos de governança (role, verified, password etc.).
       return e.json(200, {
         educator: {
           id: educator.id,
