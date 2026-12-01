@@ -1,0 +1,62 @@
+{
+  "generated_at": "2026-12-01 (rodada Fase 3.2c.3)",
+  "status": "PARCIAL — extração live interrompida pelo esgotamento do orçamento de consultas de leitura",
+  "extraction": {
+    "method": "consultas de leitura PocketBase (db_query), cursor por id (sort=id), sem agregação",
+    "note": "o filtro PocketBase não tem agregação (GROUP BY/COUNT) e limita a 100 linhas/consulta; paginar com page=2,3,… até página vazia (roteiro integral em docs/relatorio-3-2c-2-cobertura.md §8.3.1 e em scripts/export-authorization-reconciliation.mjs)"
+  },
+  "collections": {
+    "authorization_grants": {
+      "total_records": null,
+      "total_pages": null,
+      "pages_consulted_live": 6,
+      "rows_read_live": 120,
+      "cursor_last_id": "6uo2jum8i6oy30z",
+      "pagination_complete_live": false,
+      "observed_fields": [
+        "id",
+        "user_id",
+        "responsibility_id",
+        "participant_program_id",
+        "resource",
+        "operation",
+        "scope",
+        "territory",
+        "status",
+        "start_date",
+        "end_date",
+        "granted_by",
+        "notes(prov/mig)",
+        "created",
+        "updated"
+      ],
+      "observed_values": {
+        "status": ["ativa"],
+        "scope": ["vinculados", "proprio"],
+        "operations": ["visualizar", "atualizar", "cadastrar"],
+        "grants_by_type_partial": {
+          "G-A (scope=vinculados, carteira)": "maioria das 120 linhas lidas",
+          "G-C (scope=proprio)": "minoría das 120 linhas lidas, incluindo prov-0233 (resource=participants, operation=atualizar) e prov-0228 (anamnesis_sessions/anamnesis_messages/point_a/point_b/conversations.confidential_notes)"
+        },
+        "grants_by_provision_mark_partial": {
+          "prov-0228": "maioria",
+          "prov-0233": "presente (mig 0233, created 2026-11-30 22:32:06)"
+        }
+      }
+    },
+    "responsibility_assignments": {
+      "total_records": null,
+      "pages_consulted_live": 0,
+      "pagination_complete_live": false,
+      "note": "não consultada nesta rodada — orçamento esgotado; gerar via scripts/export-authorization-reconciliation.mjs"
+    },
+    "participant_programs": {
+      "total_records": null,
+      "pages_consulted_live": 0,
+      "pagination_complete_live": false,
+      "note": "não consultada nesta rodada — orçamento esgotado; gerar via scripts/export-authorization-reconciliation.mjs"
+    }
+  },
+  "reconciled_counts_final": null,
+  "next_step": "executar POCKETBASE_URL=<live> node scripts/export-authorization-reconciliation.mjs em terminal com acesso ao backend; o script sobrescreve este meta com contagem completa e pagination.complete=true"
+}

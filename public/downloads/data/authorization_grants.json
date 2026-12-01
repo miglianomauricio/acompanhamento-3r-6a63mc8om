@@ -1,0 +1,16 @@
+{
+  "collection": "authorization_grants",
+  "extracted_at": "2026-12-01 (rodada 3.2c.3 — PARCIAL, ver data/meta.json)",
+  "total_records": null,
+  "total_pages": null,
+  "pagination": {
+    "per_page": "limitado a ~20 linhas por consulta nesta rodada (limite de saída da ferramenta de consulta)",
+    "pages_consulted_live": 6,
+    "rows_read_live": 120,
+    "cursor_last_id": "6uo2jum8i6oy30z",
+    "complete": false,
+    "note": "paginar com page=1..N até página vazia; soma das linhas por página = total (executar scripts/export-authorization-reconciliation.mjs para a extração integral)"
+  },
+  "pseudonymization": "p-<sha1('<colecao>:<id>')[:12]> — aplicado a TODAS as coleções; mapa real não incluído",
+  "rows": []
+}

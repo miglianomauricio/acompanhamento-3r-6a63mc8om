@@ -1,0 +1,13 @@
+{
+  "name": "authz-gate-harness",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "description": "Harness local (node) dos cenários de proteção do mecanismo de autorização — Fase 3.2c.2/3.2c.3. Sem dependências externas.",
+  "scripts": {
+    "test": "node scripts/authz-gate.test.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

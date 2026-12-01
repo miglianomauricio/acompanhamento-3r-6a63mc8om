@@ -1,0 +1,12 @@
+{
+  "collection": "participant_programs",
+  "extracted_at": "2026-12-01 (rodada 3.2c.3 — NÃO extraída: orçamento de consultas esgotado; ver data/meta.json)",
+  "total_records": null,
+  "total_pages": null,
+  "pagination": {
+    "complete": false,
+    "note": "gerar via scripts/export-authorization-reconciliation.mjs"
+  },
+  "pseudonymization": "p-<sha1('<colecao>:<id>')[:12]> — aplicado a TODAS as coleções; mapa real não incluído",
+  "rows": []
+}
