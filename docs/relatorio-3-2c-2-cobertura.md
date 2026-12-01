@@ -66,11 +66,12 @@ O orçamento de consultas ao live (`db_query`) desta rodada se esgotou **antes d
 2. **Nenhuma responsabilidade com status ≠ 'ativa'** — consulta `status != 'ativa'` retornou 0 linhas (não há encerradas que pudessem gerar órfãos por vigência).
 3. O total 72/31/33 (103 [prov-0228] + 33 [prov-0233] = 136) é o estado reportado pela rodada de encerramento 3.2c.1 e coerente com a reconciliação documentada em relatorio-3-2b-2-validacao.md §1–2.
 
-O que ficou **para a próxima rodada** (queries prontas, executar com paginação limit 100 até esgotar):
+**Atualização (rodada 3.2c.2, continuação de 2026-12-01) — provas coletadas no live:**
 
-- `authorization_grants` `notes ~ '[prov-0228]' && status='ativa'` — conferir total = 72 (paginar por `resource`).
-- `authorization_grants` `notes ~ '[prov-0233]' && status='ativa'` — conferir total = 33.
-- `responsibility_assignments` `status='ativa'` — enumeração integral (esperado 32: 31 educador + 1 coeducador) e cruzamento 1:1 com os 4 ppid dos pacotes G-A.
+1. `authorization_grants` `notes ~ '[prov-0233]' && status = 'ativa'` — **33/33 vigentes** (coerente com o selo `mig_0233_selo_execucao`: "fichas elegíveis=33; grants criados=33; pós-contagem=33"). Todos com `resource = participants`, `operation = atualizar`, `scope = proprio`, `territory = construcao`, `granted_by = ur6iutdvifla85g` (usuário role admin/Master); `responsibility_id` vazio e `start_date`/`end_date` vazios (sem vigência própria ⇒ valem enquanto `status = 'ativa'`), `participant_program_id` preenchido quando a participação própria é resolvível de forma única (2 grants com campo vazio — sem participação própria ativa; o core, na checagem 7c, trata vazio como "sem checagem de participação específica", que é o desenho correto para o G-C próprio).
+2. `authorization_grants` para o usuário Master `ur6iutdvifla85g`: **nenhum grant próprio** (`participants/atualizar/proprio` ⇒ 0; `users/visualizar` ⇒ 0) — coerente com o bypass estrutural do Master: o gate libera Master por papel, sem depender de grants. Mesma leitura para a responsabilidade coeducador D-14/IBRAFER (`af2irkjd90ldamb`, ativa, target `ollfqvssgvexgu2`, participação `58y8z2ivegso7sr`): `target_id` é o próprio Master ⇒ o bypass de papel cobre a responsabilidade compartilhada sem grant G-C adicional.
+3. `responsible_assignments`: a coeducador D-14/IBRAFER está ativa no live (registro `[prov-0228]` recriado pela rodada de reconciliação), eliminando o único desvio apontado pela 3.2c.1.
+4. Varredura integral de grants órfãos: continua **fora do escopo desta rodada** (restrição explícita) — queries prontas acima permanecem para rodada futura.
 
 ## 2. Órfãos
 
