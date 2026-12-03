@@ -21,16 +21,15 @@ import {
   LogOut,
   Sparkles,
   Compass,
-  Globe,
   Building2,
   ClipboardList,
-  UserPlus,
   Scale,
   Briefcase,
 } from 'lucide-react'
 import { isMetanoiaProgram } from '@/lib/program-utils'
 import { ProgramName } from '@/components/ProgramName'
 import { ParticipantAvatar } from '@/components/ParticipantAvatar'
+import { MasterSidebarNav } from '@/components/MasterSidebarNav'
 
 export default function Layout() {
   const { isAuthenticated, loading, signOut, user } = useAuth()
@@ -60,11 +59,6 @@ export default function Layout() {
 
   const isMasterAdmin = user?.role === 'admin'
 
-  // Universo de Relações — item exclusivo do Master (Bloco 3.1), acima de "Início".
-  const universoItem = isMasterAdmin
-    ? [{ label: 'Universo de Relações', path: '/universo-de-relacoes', icon: Globe }]
-    : []
-
   // Menu do Educador (inclui Balanços para gestão dos ciclos do Balanço do Desafio):
   const educatorNavItems = [
     { label: 'Início', path: '/', icon: LayoutDashboard },
@@ -77,22 +71,7 @@ export default function Layout() {
     { label: 'Balanços', path: '/admin/balancos', icon: Scale },
   ]
 
-  // Menu do Administrador Master (preserva Leads, Pesquisas, Indicador 3R, conteúdos, etc):
-  const masterNavItems = [
-    { label: 'Início', path: '/', icon: LayoutDashboard },
-    { label: 'Nossas Obras', path: '/obras', icon: Building2 },
-    { label: 'Nossas Pessoas', path: '/usuarios', icon: Users },
-    { label: 'Compromissos', path: '/commitments', icon: CheckSquare },
-    { label: 'Acompanhamento', path: '/acompanhamento', icon: Briefcase },
-    { label: 'Conversas', path: '/conversations', icon: MessageCircle },
-    { label: 'Para aprofundar', path: '/admin/conteudos', icon: Sparkles },
-    { label: 'Pesquisas', path: '/admin/pesquisas', icon: ClipboardList },
-    { label: 'Leads', path: '/admin/leads', icon: UserPlus },
-    { label: 'Balanços', path: '/admin/balancos', icon: Scale },
-    { label: 'Indicador 3R', path: '/historia', icon: Compass },
-  ]
-
-  const navItems = [...universoItem, ...(isMasterAdmin ? masterNavItems : educatorNavItems)]
+  const navItems = educatorNavItems
 
   const activeProgramParam = new URLSearchParams(location.search).get('program')
 
@@ -108,24 +87,28 @@ export default function Layout() {
             </Link>
           </SidebarHeader>
           <SidebarContent>
-            <SidebarMenu className="px-2 py-4 space-y-1">
-              {navItems.map((item) => (
-                <SidebarMenuItem key={item.path}>
-                  <SidebarMenuButton
-                    asChild
-                    isActive={
-                      location.pathname === item.path ||
-                      (item.path !== '/' && location.pathname.startsWith(item.path))
-                    }
-                  >
-                    <Link to={item.path} className="flex items-center gap-3">
-                      <item.icon className="w-5 h-5" />
-                      <span>{item.label}</span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
+            {isMasterAdmin ? (
+              <MasterSidebarNav />
+            ) : (
+              <SidebarMenu className="px-2 py-4 space-y-1">
+                {navItems.map((item) => (
+                  <SidebarMenuItem key={item.path}>
+                    <SidebarMenuButton
+                      asChild
+                      isActive={
+                        location.pathname === item.path ||
+                        (item.path !== '/' && location.pathname.startsWith(item.path))
+                      }
+                    >
+                      <Link to={item.path} className="flex items-center gap-3">
+                        <item.icon className="w-5 h-5" />
+                        <span>{item.label}</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            )}
 
             <div className="px-4 py-2">
               <Link

@@ -29,6 +29,9 @@ export default function Login({ initialForgotPassword = false }: LoginProps) {
     if (isAuthenticated && user) {
       if (user.role === 'participante') {
         navigate('/jornada', { replace: true })
+      } else if (user.role === 'admin') {
+        // Master: entrada padrão é o Universo de Relações (Bloco 3.2)
+        navigate('/universo-de-relacoes', { replace: true })
       } else {
         navigate('/', { replace: true })
       }
@@ -55,6 +58,9 @@ export default function Login({ initialForgotPassword = false }: LoginProps) {
         const authRecord = pb.authStore.record as any
         if (authRecord?.role === 'participante') {
           navigate('/jornada', { replace: true })
+        } else if (authRecord?.role === 'admin') {
+          // Master: entrada padrão é o Universo de Relações (Bloco 3.2)
+          navigate('/universo-de-relacoes', { replace: true })
         } else {
           navigate('/', { replace: true })
         }
