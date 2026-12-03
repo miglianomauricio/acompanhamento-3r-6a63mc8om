@@ -21,6 +21,7 @@ import {
   LogOut,
   Sparkles,
   Compass,
+  Globe,
   Building2,
   ClipboardList,
   UserPlus,
@@ -59,6 +60,11 @@ export default function Layout() {
 
   const isMasterAdmin = user?.role === 'admin'
 
+  // Universo de Relações — item exclusivo do Master (Bloco 3.1), acima de "Início".
+  const universoItem = isMasterAdmin
+    ? [{ label: 'Universo de Relações', path: '/universo-de-relacoes', icon: Globe }]
+    : []
+
   // Menu do Educador (inclui Balanços para gestão dos ciclos do Balanço do Desafio):
   const educatorNavItems = [
     { label: 'Início', path: '/', icon: LayoutDashboard },
@@ -86,7 +92,7 @@ export default function Layout() {
     { label: 'Indicador 3R', path: '/historia', icon: Compass },
   ]
 
-  const navItems = isMasterAdmin ? masterNavItems : educatorNavItems
+  const navItems = [...universoItem, ...(isMasterAdmin ? masterNavItems : educatorNavItems)]
 
   const activeProgramParam = new URLSearchParams(location.search).get('program')
 

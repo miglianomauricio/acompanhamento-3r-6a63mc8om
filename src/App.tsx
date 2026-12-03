@@ -53,6 +53,7 @@ import { ApplicationsManager } from './pages/surveys/ApplicationsManager'
 import PesquisasModuleHome from './pages/surveys/PesquisasModuleHome'
 import InstrumentBuilder from './pages/surveys/InstrumentBuilder'
 import InstrumentPreview from './pages/surveys/InstrumentPreview'
+import UniversoRelacoes from './pages/UniversoRelacoes'
 import NotFound from './pages/NotFound'
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
@@ -68,6 +69,15 @@ const EducatorRoute = ({ children }: { children: React.ReactNode }) => {
   if (!isAuthenticated) return <Navigate to="/login" replace />
   if (user?.role === 'participante' || user?.role === 'cliente')
     return <Navigate to="/jornada" replace />
+  return <>{children}</>
+}
+
+/** Guarda de rota Master: educador/participante é redirecionado, nunca vê a página. */
+const MasterRoute = ({ children }: { children: React.ReactNode }) => {
+  const { user, isAuthenticated, loading } = useAuth()
+  if (loading) return <div className="p-8 text-center text-muted-foreground">Carregando...</div>
+  if (!isAuthenticated) return <Navigate to="/login" replace />
+  if (user?.role !== 'admin') return <Navigate to="/" replace />
   return <>{children}</>
 }
 
@@ -112,6 +122,19 @@ const App = () => (
             <Route path="realizacoes" element={<JourneyRealizations />} />
             <Route path="historia" element={<History />} />
           </Route>
+
+          {/* Universo de Relações — exclusivo do Master (Bloco 3.1).
+              Proteção em DUAS camadas: guarda de rota aqui e, no backend,
+              o hook universo_relacoes.js nega não-Master na rota de dados.
+              Layout institucional próprio, fora do Layout do educador. */}
+          <Route
+            path="/universo-de-relacoes"
+            element={
+              <MasterRoute>
+                <UniversoRelacoes />
+              </MasterRoute>
+            }
+          />
 
           {/* Painel do Educador / Administrador */}
           <Route
