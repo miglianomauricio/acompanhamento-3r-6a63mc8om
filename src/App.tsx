@@ -54,6 +54,7 @@ import PesquisasModuleHome from './pages/surveys/PesquisasModuleHome'
 import InstrumentBuilder from './pages/surveys/InstrumentBuilder'
 import InstrumentPreview from './pages/surveys/InstrumentPreview'
 import UniversoRelacoes from './pages/UniversoRelacoes'
+import UniversoPessoas from './pages/UniversoPessoas'
 import NotFound from './pages/NotFound'
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
@@ -132,6 +133,19 @@ const App = () => (
             element={
               <MasterRoute>
                 <UniversoRelacoes />
+              </MasterRoute>
+            }
+          />
+
+          {/* Universo de Pessoas — exclusivo do Master (Bloco 3.3, Entrega 2).
+              Mesmas DUAS camadas do Universo de Relações: guarda MasterRoute
+              aqui e, no backend, o hook universo_pessoas.js nega não-Master
+              na rota de dados. Layout institucional próprio. */}
+          <Route
+            path="/universo-de-pessoas"
+            element={
+              <MasterRoute>
+                <UniversoPessoas />
               </MasterRoute>
             }
           />

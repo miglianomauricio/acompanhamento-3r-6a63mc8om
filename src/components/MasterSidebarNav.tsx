@@ -175,7 +175,7 @@ export function MasterSidebarNav() {
     {
       label: 'Patrimônio',
       items: [
-        { label: 'Pessoas', icon: Users, emBreve: true },
+        { label: 'Pessoas', path: '/universo-de-pessoas', icon: Users },
         { label: 'Obras', icon: Building2, emBreve: true },
         { label: 'Vínculos', icon: Link2, emBreve: true },
         { label: 'Pegadas', icon: Footprints, emBreve: true },
