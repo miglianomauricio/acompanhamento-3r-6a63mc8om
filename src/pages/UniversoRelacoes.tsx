@@ -18,7 +18,6 @@ import {
   CheckSquare,
 } from 'lucide-react'
 import { useAuth } from '@/hooks/use-auth'
-import { MetanoiaLogo } from '@/components/MetanoiaLogo'
 import { TerritorioCard, type UniversoTerritorio } from '@/components/universo/TerritorioCards'
 import { loadIndicadoresUniverso, type IndicadorEstado } from '@/services/universo-relacoes'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -60,7 +59,9 @@ const MESAS: UniversoTerritorio[] = [
     id: 'mesa-pessoas',
     nome: 'Mesa de Pessoas',
     lema: 'Cada pessoa, sua jornada',
-    descricao: 'Relações pessoa a pessoa: jornadas individuais, vínculos e presença.',
+    descricao:
+      'Relações pessoa a pessoa: acesse a listagem institucional de todas as fichas no Universo de Pessoas.',
+    to: '/universo-de-pessoas',
   },
   {
     id: 'mesa-obras',
@@ -161,7 +162,7 @@ function IndicadoresPatrimonio() {
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <IndicadorNumero
         rotulo="Pessoas"
-        detalhe={`${dados.pessoas.participantes.toLocaleString('pt-BR')} fichas, ${dados.pessoas.educadores.toLocaleString('pt-BR')} educadores`}
+        detalhe={`${dados.pessoas.participantes.toLocaleString('pt-BR')} fichas · ${dados.pessoas.educadores.toLocaleString('pt-BR')} educadores com conta`}
         valor={dados.pessoas.total}
         icone={UserRound}
       />
@@ -204,20 +205,9 @@ export default function UniversoRelacoes() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-stone-50">
-      {/* ── Cabeçalho institucional ───────────────────────────────────
-          Em telas md+ o menu lateral Master já ocupa este lugar (MasterLayout),
-          então o cabeçalho completo só aparece no mobile. */}
-      <header className="app-header border-b border-emerald-900/10 bg-white md:hidden">
-        <div className="flex items-center justify-between gap-4 px-4 py-4">
-          <span aria-hidden="true">
-            <MetanoiaLogo />
-          </span>
-          <p className="text-right text-xs uppercase tracking-[0.22em] text-emerald-900/70">
-            Universo de Relações
-          </p>
-        </div>
-      </header>
-
+      {/* O logotipo e a identificação do usuário (com Sair) ficam exclusivamente
+          no MasterLayout — sidebar desktop / barra superior mobile — sem
+          instâncias duplicadas nesta página. */}
       <main className="mx-auto w-full max-w-7xl px-4 pb-16 pt-8 md:px-6">
         {/* ── Abertura ─────────────────────────────────────────────── */}
         <section aria-labelledby="universo-titulo">
@@ -265,19 +255,27 @@ export default function UniversoRelacoes() {
 
         {/* ── Acessos às futuras Mesas ───────────────────────────────── */}
         <section aria-labelledby="mesas-titulo" className="mt-10">
-          <SecaoTitulo subtitulo="Cada mesa abrirá seu próprio espaço de trabalho.">
+          <SecaoTitulo subtitulo="Cada mesa abre seu próprio espaço de trabalho — a Mesa de Pessoas já está disponível.">
             <span id="mesas-titulo">Mesas</span>
           </SecaoTitulo>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {MESAS.map((m, i) => (
-              <TerritorioCard
-                key={m.id}
-                territorio={m}
-                placeholder
-                placeholderLabel="Mesa em construção"
-                icone={[Users, Building2, Link2, Footprints][i]}
-              />
-            ))}
+            {MESAS.map((m, i) =>
+              m.id === 'mesa-pessoas' ? (
+                <TerritorioCard
+                  key={m.id}
+                  territorio={{ ...m, to: '/universo-de-pessoas' }}
+                  icone={Users}
+                />
+              ) : (
+                <TerritorioCard
+                  key={m.id}
+                  territorio={m}
+                  placeholder
+                  placeholderLabel="Mesa em construção"
+                  icone={[Building2, Link2, Footprints][i - 1]}
+                />
+              ),
+            )}
           </div>
         </section>
 
