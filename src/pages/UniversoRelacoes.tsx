@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Navigate } from 'react-router-dom'
 import {
   Sprout,
   Hammer,
@@ -193,7 +193,6 @@ function SecaoTitulo({ children, subtitulo }: { children: React.ReactNode; subti
 
 export default function UniversoRelacoes() {
   const { user } = useAuth()
-  const navigate = useNavigate()
   const ehMaster = user?.role === 'admin'
 
   useEffect(() => {
@@ -204,18 +203,16 @@ export default function UniversoRelacoes() {
   if (!ehMaster) return <Navigate to="/" replace />
 
   return (
-    <div className="min-h-dvh bg-stone-50">
-      {/* ── Cabeçalho institucional ─────────────────────────────────── */}
-      <header className="app-header border-b border-emerald-900/10 bg-white">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4 md:px-6">
-          <Link
-            to="/"
-            className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-            aria-label="Voltar para o início"
-          >
+    <div className="flex min-h-dvh flex-col bg-stone-50">
+      {/* ── Cabeçalho institucional ───────────────────────────────────
+          Em telas md+ o menu lateral Master já ocupa este lugar (MasterLayout),
+          então o cabeçalho completo só aparece no mobile. */}
+      <header className="app-header border-b border-emerald-900/10 bg-white md:hidden">
+        <div className="flex items-center justify-between gap-4 px-4 py-4">
+          <span aria-hidden="true">
             <MetanoiaLogo />
-          </Link>
-          <p className="hidden text-right text-xs uppercase tracking-[0.22em] text-emerald-900/70 sm:block">
+          </span>
+          <p className="text-right text-xs uppercase tracking-[0.22em] text-emerald-900/70">
             Universo de Relações
           </p>
         </div>
@@ -318,7 +315,7 @@ export default function UniversoRelacoes() {
       </main>
 
       {/* ── Rodapé institucional ─────────────────────────────────────── */}
-      <footer className="border-t border-emerald-900/10 bg-white">
+      <footer className="mt-auto border-t border-emerald-900/10 bg-white">
         <div className="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-6 text-sm text-stone-600 md:flex-row md:items-center md:justify-between md:px-6">
           <p className="font-serif text-base font-semibold text-emerald-950">Metanoia</p>
           <p className="text-xs">Jornadas de Desenvolvimento · Universo de Relações</p>

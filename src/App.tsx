@@ -55,6 +55,7 @@ import InstrumentBuilder from './pages/surveys/InstrumentBuilder'
 import InstrumentPreview from './pages/surveys/InstrumentPreview'
 import UniversoRelacoes from './pages/UniversoRelacoes'
 import UniversoPessoas from './pages/UniversoPessoas'
+import MasterLayout from './components/MasterLayout'
 import NotFound from './pages/NotFound'
 
 const ProtectedRoute = ({ children }: { children: React.ReactNode }) => {
@@ -124,31 +125,22 @@ const App = () => (
             <Route path="historia" element={<History />} />
           </Route>
 
-          {/* Universo de Relações — exclusivo do Master (Bloco 3.1).
+          {/* Universo de Relações — exclusivo do Master (Blocos 3.1 e 3.4).
               Proteção em DUAS camadas: guarda de rota aqui e, no backend,
               o hook universo_relacoes.js nega não-Master na rota de dados.
-              Layout institucional próprio, fora do Layout do educador. */}
+              Encaixe no layout institucional Master (menu lateral permanente
+              no desktop, recolhível no mobile) — a composição visual interna
+              de cada página é preservada. */}
           <Route
-            path="/universo-de-relacoes"
             element={
               <MasterRoute>
-                <UniversoRelacoes />
+                <MasterLayout />
               </MasterRoute>
             }
-          />
-
-          {/* Universo de Pessoas — exclusivo do Master (Bloco 3.3, Entrega 2).
-              Mesmas DUAS camadas do Universo de Relações: guarda MasterRoute
-              aqui e, no backend, o hook universo_pessoas.js nega não-Master
-              na rota de dados. Layout institucional próprio. */}
-          <Route
-            path="/universo-de-pessoas"
-            element={
-              <MasterRoute>
-                <UniversoPessoas />
-              </MasterRoute>
-            }
-          />
+          >
+            <Route path="/universo-de-relacoes" element={<UniversoRelacoes />} />
+            <Route path="/universo-de-pessoas" element={<UniversoPessoas />} />
+          </Route>
 
           {/* Painel do Educador / Administrador */}
           <Route

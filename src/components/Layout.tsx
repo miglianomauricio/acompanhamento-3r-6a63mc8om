@@ -88,7 +88,12 @@ export default function Layout() {
           </SidebarHeader>
           <SidebarContent>
             {isMasterAdmin ? (
-              <MasterSidebarNav />
+              <MasterSidebarNav
+                userRole={user?.role ?? ''}
+                userEmail={user?.email ?? ''}
+                userName={user?.name ?? ''}
+                onSignOut={handleLogout}
+              />
             ) : (
               <SidebarMenu className="px-2 py-4 space-y-1">
                 {navItems.map((item) => (
