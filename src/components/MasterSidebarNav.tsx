@@ -201,6 +201,7 @@ function DimensionGroup({
  * Master conduz a /universo-de-relacoes.
  */
 export function MasterSidebarNav({
+  userRole,
   userEmail,
   userName,
   onSignOut,
