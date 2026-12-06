@@ -257,7 +257,7 @@ export default function UniversoRelacoes() {
 
         {/* ── Acessos às futuras Mesas ───────────────────────────────── */}
         <section aria-labelledby="mesas-titulo" className="mt-10">
-          <SecaoTitulo subtitulo="Cada mesa abre seu próprio espaço de trabalho — a Mesa de Pessoas e a listagem de Obras já estão disponíveis.">
+          <SecaoTitulo subtitulo="Cada mesa abre seu próprio espaço de trabalho — as listagens de Pessoas, Obras e Vínculos já estão disponíveis.">
             <span id="mesas-titulo">Mesas</span>
           </SecaoTitulo>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -274,13 +274,19 @@ export default function UniversoRelacoes() {
                   territorio={{ ...m, to: '/universo-de-obras' }}
                   icone={Building2}
                 />
+              ) : m.id === 'mesa-vinculos' ? (
+                <TerritorioCard
+                  key={m.id}
+                  territorio={{ ...m, to: '/universo-de-vinculos' }}
+                  icone={Link2}
+                />
               ) : (
                 <TerritorioCard
                   key={m.id}
                   territorio={m}
                   placeholder
                   placeholderLabel="Mesa em construção"
-                  icone={[Building2, Link2, Footprints][i - 1]}
+                  icone={[Building2, Footprints][i - 2]}
                 />
               ),
             )}

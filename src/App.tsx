@@ -56,6 +56,7 @@ import InstrumentPreview from './pages/surveys/InstrumentPreview'
 import UniversoRelacoes from './pages/UniversoRelacoes'
 import UniversoPessoas from './pages/UniversoPessoas'
 import UniversoObras from './pages/UniversoObras'
+import UniversoVinculos from './pages/UniversoVinculos'
 import MesaObra from './pages/MesaObra'
 import MesaPessoa from './pages/MesaPessoa'
 import MasterLayout from './components/MasterLayout'
@@ -169,6 +170,12 @@ const App = () => (
                 não-Master (401/403) antes de qualquer leitura. */}
             <Route path="/universo-de-obras" element={<UniversoObras />} />
             <Route path="/universo-de-obras/:id" element={<MesaObra />} />
+            {/* Bloco 3.5a — Universo de Vínculos: listagem institucional dos
+                registros existentes de person_companies (sem migração, sem
+                duplicação). Mesma proteção em DUAS camadas: guarda MasterRoute
+                aqui e, no backend, o hook universo_vinculos.js nega não-Master
+                (401/403) antes de qualquer leitura. */}
+            <Route path="/universo-de-vinculos" element={<UniversoVinculos />} />
           </Route>
 
           {/* Painel do Educador / Administrador */}
