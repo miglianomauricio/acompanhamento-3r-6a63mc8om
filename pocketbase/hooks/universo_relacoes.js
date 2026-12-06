@@ -30,14 +30,14 @@ routerAdd(
     }
 
     try {
-      // Pessoas: fichas de participantes + contas de educador (união por id).
-      const pessoasRows = arrayOf(new DynamicModel({ participantes: 0, educadores: 0 }))
+      // Pessoas: fichas de participantes — MESMA fonte e critérios do hook
+      // universo_pessoas.js (GET /backend/v1/pessoas/listagem), que conta as
+      // fichas cadastrais. Contas de educador NÃO entram no total; a contagem
+      // é sempre dinâmica, derivada da coleção participants.
+      const pessoasRows = arrayOf(new DynamicModel({ participantes: 0 }))
       $app
         .db()
-        .newQuery(
-          'SELECT (SELECT COUNT(*) FROM participants) AS participantes, ' +
-            "(SELECT COUNT(*) FROM users WHERE role = 'educador') AS educadores",
-        )
+        .newQuery('SELECT (SELECT COUNT(*) FROM participants) AS participantes')
         .all(pessoasRows)
 
       // Obras: empresas/organizações cadastradas.
@@ -70,7 +70,7 @@ routerAdd(
         )
         .all(pegadasRows)
 
-      const pessoas = pessoasRows.length > 0 ? pessoasRows[0] : { participantes: 0, educadores: 0 }
+      const pessoas = pessoasRows.length > 0 ? pessoasRows[0] : { participantes: 0 }
       const obras = obrasRows.length > 0 ? obrasRows[0] : { total: 0 }
       const vinculos =
         vinculosRows.length > 0 ? vinculosRows[0] : { participacoes: 0, responsabilidades: 0 }
@@ -81,7 +81,7 @@ routerAdd(
         '[relacoes-painel] Master ' +
           auth.id +
           ' consultou indicadores: pessoas=' +
-          (pessoas.participantes + pessoas.educadores) +
+          pessoas.participantes +
           ' obras=' +
           obras.total +
           ' vinculos=' +
@@ -91,8 +91,7 @@ routerAdd(
       return e.json(200, {
         pessoas: {
           participantes: pessoas.participantes,
-          educadores: pessoas.educadores,
-          total: pessoas.participantes + pessoas.educadores,
+          total: pessoas.participantes,
         },
         obras: { total: obras.total },
         vinculos: {

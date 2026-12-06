@@ -1,7 +1,7 @@
 import pb from '@/lib/pocketbase/client'
 
 export interface UniversoPainelData {
-  pessoas: { participantes: number; educadores: number; total: number }
+  pessoas: { participantes: number; total: number }
   obras: { total: number }
   vinculos: { participacoes_ativas: number; responsabilidades_ativas: number; total: number }
   pegadas: { conversas: number; descobertas: number; compromissos: number }

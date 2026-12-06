@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
-import { Link, Navigate } from 'react-router-dom'
+import { useCallback, useEffect, useState } from 'react'
+import { Navigate } from 'react-router-dom'
 import { Armchair } from 'lucide-react'
 import { useAuth } from '@/hooks/use-auth'
-import { MetanoiaLogo } from '@/components/MetanoiaLogo'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
 import {
@@ -20,7 +19,7 @@ import {
   PessoaCard,
   PessoaLinha,
 } from '@/components/universo/PessoasListagem'
-import { PessoasBarraView, PessoasFiltrosBarra } from '@/components/universo/PessoasFiltrosBarra'
+import { PessoasFiltrosBarra, type ViewPessoas } from '@/components/universo/PessoasFiltrosBarra'
 
 const POR_PAGINA = 20
 
@@ -34,20 +33,31 @@ export default function UniversoPessoas() {
   const [carregando, setCarregando] = useState(true)
   const [totalItems, setTotalItems] = useState(0)
   const [totalPages, setTotalPages] = useState(1)
-  const [view, setView] = useState<'lista' | 'cartoes'>('lista')
+  const [view, setView] = useState<ViewPessoas>('lista')
   const [selecionadaId, setSelecionadaId] = useState<string | null>(null)
 
-  const [busca, setBusca] = useState('')
   const [filtros, setFiltros] = useState<FiltrosPessoas>({})
   const [ordenacao, setOrdenacao] = useState<OrdenacaoPessoas>('nome_asc')
   const [pagina, setPagina] = useState(1)
-  const timerRef = useRef<number | null>(null)
+
+  // Toda mudança de filtros reinicia a paginação para a 1ª página.
+  const handleFiltrosChange = useCallback((proximos: FiltrosPessoas) => {
+    setFiltros((atual) => {
+      // Evita recriar o objeto (e disparar nova consulta) se nada mudou.
+      const chavesFiltradas = Object.keys(proximos).filter((k) => k !== 'page' && k !== 'perPage')
+      const semMudanca =
+        chavesFiltradas.length ===
+          Object.keys(atual).filter((k) => k !== 'page' && k !== 'perPage').length &&
+        chavesFiltradas.every(
+          (k) => (atual as Record<string, unknown>)[k] === (proximos as Record<string, unknown>)[k],
+        )
+      return semMudanca ? atual : proximos
+    })
+    setPagina(1)
+  }, [])
 
   useEffect(() => {
     document.title = 'Universo de Pessoas | Metanoia'
-    return () => {
-      if (timerRef.current) window.clearTimeout(timerRef.current)
-    }
   }, [])
 
   // Opções de filtro (perfis Metanoia, obras) — rota protegida no backend.
@@ -98,159 +108,81 @@ export default function UniversoPessoas() {
   if (!user) return <Navigate to="/login" replace />
   if (!ehMaster) return <Navigate to="/" replace />
 
-  const temFiltro = Object.keys(filtros).length > 0
-
-  const aplicaBusca = (valor: string) => {
-    if (timerRef.current) window.clearTimeout(timerRef.current)
-    const termo = valor.trim()
-    setPagina(1)
-    setFiltros((f) => ({ ...f, busca: termo || undefined }))
-  }
-
-  const onBuscaChange = (valor: string) => {
-    setBusca(valor)
-    if (timerRef.current) window.clearTimeout(timerRef.current)
-    timerRef.current = window.setTimeout(() => aplicaBusca(valor), 350)
-  }
-
-  const limparFiltros = () => {
-    setBusca('')
-    setFiltros({})
-    setPagina(1)
-  }
-
-  const setFiltro = (chave: keyof FiltrosPessoas, valor: string | undefined) => {
-    setPagina(1)
-    setFiltros((f) => ({ ...f, [chave]: valor }))
-  }
-
   const selecionada = items.find((p) => p.id === selecionadaId) ?? null
 
   return (
-    <div className="min-h-dvh bg-stone-50">
-      {/* ── Cabeçalho institucional ─────────────────────────────────── */}
-      <header className="app-header border-b border-emerald-900/10 bg-white">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4 md:px-6">
-          <Link
-            to="/universo-de-relacoes"
-            className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-            aria-label="Voltar para o Universo de Relações"
-          >
-            <MetanoiaLogo />
-          </Link>
-          <p className="hidden text-right text-xs uppercase tracking-[0.22em] text-emerald-900/70 sm:block">
-            Universo de Relações · Patrimônio
-          </p>
-        </div>
-      </header>
-
-      <main className="mx-auto w-full max-w-7xl px-4 pb-16 pt-8 md:px-6">
-        {/* ── Abertura ─────────────────────────────────────────────── */}
+    <div className="flex min-h-dvh flex-col bg-stone-50">
+      {/* O logotipo e a identificação institucional (sidebar desktop / barra
+          superior mobile) ficam exclusivamente no MasterLayout — sem header
+          próprio nesta página, evitando logo duplicado no desktop. */}
+      <main className="mx-auto w-full max-w-7xl px-4 pb-12 pt-6 md:px-6">
+        {/* ── Abertura compacta ────────────────────────────────────── */}
         <section aria-labelledby="universo-pessoas-titulo">
-          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-accent">
-            Patrimônio · Pessoas
-          </p>
-          <h1
-            id="universo-pessoas-titulo"
-            className="mt-2 font-serif text-3xl font-bold text-emerald-950 md:text-4xl"
-          >
-            Universo de Pessoas
-          </h1>
-          <p className="mt-2 max-w-2xl text-base leading-relaxed text-stone-600">
-            Conheça quem faz parte das relações da Metanoia.
-          </p>
+          <div className="flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-accent">
+                Patrimônio · Pessoas
+              </p>
+              <h1
+                id="universo-pessoas-titulo"
+                className="mt-1 font-serif text-2xl font-bold text-emerald-950 md:text-3xl"
+              >
+                Universo de Pessoas
+              </h1>
+              <p className="mt-1 text-sm leading-relaxed text-stone-600">
+                Conheça quem faz parte das relações da Metanoia — registro cadastral, sem conteúdos
+                educativos confidenciais.
+              </p>
+            </div>
+          </div>
         </section>
 
-        {/* ── Indicadores cadastrais ───────────────────────────────── */}
-        <section aria-labelledby="indicadores-titulo" className="mt-10">
-          <h2 id="indicadores-titulo" className="font-serif text-xl font-semibold text-emerald-950">
-            Indicadores cadastrais
-          </h2>
-          <p className="mb-3 text-sm text-stone-600">
-            Calculados no backend sobre o universo integral — não variam com os filtros.
-          </p>
+        {/* ── Indicadores em faixa horizontal compacta ─────────────── */}
+        <section aria-label="Indicadores cadastrais" className="mt-4">
           <Indicadores dados={indicadores} />
         </section>
 
-        {/* ── Listagem ─────────────────────────────────────────────── */}
-        <section aria-labelledby="listagem-titulo" className="mt-10">
-          <h2 id="listagem-titulo" className="font-serif text-xl font-semibold text-emerald-950">
-            Pessoas cadastradas
-          </h2>
-          <p className="mb-3 text-sm text-stone-600">
-            Registro cadastral — sem conteúdos educativos confidenciais.
-          </p>
-
+        {/* ── Faixa funcional: busca, filtros, ordenação, visualização ── */}
+        <section aria-label="Listagem de pessoas" className="mt-4">
           <PessoasFiltrosBarra
-            busca={busca}
-            onBuscaChange={onBuscaChange}
-            onBuscaAplicar={() => aplicaBusca(busca)}
             filtros={filtros}
-            onFiltroChange={setFiltro}
+            opcoes={opcoes}
+            view={view}
             ordenacao={ordenacao}
+            onFiltrosChange={handleFiltrosChange}
             onOrdenacaoChange={(v) => {
               setPagina(1)
               setOrdenacao(v)
             }}
-            opcoes={opcoes}
-            temFiltro={temFiltro}
-            onLimpar={limparFiltros}
+            onViewChange={setView}
           />
 
           <div className="mt-4">
-            <PessoasBarraView
-              view={view}
-              onViewChange={setView}
-              totalItems={totalItems}
-              carregando={carregando}
-            />
-          </div>
-
-          {carregando ? (
-            <div className="mt-2 rounded-xl border border-emerald-900/10 bg-white p-2 shadow-sm">
-              {[0, 1, 2, 3, 4].map((i) => (
-                <Skeleton key={i} className="mb-2 h-12 w-full rounded-lg" />
-              ))}
-            </div>
-          ) : items.length === 0 ? (
-            <div className="mt-2 rounded-xl border border-dashed border-stone-300 bg-stone-50/70 p-8 text-center">
-              <p className="font-serif text-lg text-emerald-950">Nenhuma pessoa encontrada</p>
-              <p className="mt-1 text-sm text-stone-600">
-                Ajuste a pesquisa ou os filtros para encontrar quem procura.
-              </p>
-            </div>
-          ) : view === 'lista' ? (
-            <div className="mt-2 overflow-hidden rounded-xl border border-emerald-900/10 bg-white shadow-sm">
-              <CabecalhoLista />
-              {items.map((p) => (
-                <div key={p.id} className="border-t border-emerald-900/5 first:border-t-0">
-                  <PessoaLinha
-                    pessoa={p}
-                    selecionada={selecionadaId === p.id}
-                    onSelecionar={() => setSelecionadaId(selecionadaId === p.id ? null : p.id)}
-                  />
-                </div>
-              ))}
-              <Paginacao
-                page={pagina}
-                totalPages={totalPages}
-                totalItems={totalItems}
-                onPage={setPagina}
-              />
-            </div>
-          ) : (
-            <div>
-              <div className="mt-2 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                {items.map((p) => (
-                  <PessoaCard
-                    key={p.id}
-                    pessoa={p}
-                    selecionada={selecionadaId === p.id}
-                    onSelecionar={() => setSelecionadaId(selecionadaId === p.id ? null : p.id)}
-                  />
+            {carregando ? (
+              <div className="rounded-xl border border-emerald-900/10 bg-white p-2 shadow-sm">
+                {[0, 1, 2, 3, 4].map((i) => (
+                  <Skeleton key={i} className="mb-2 h-12 w-full rounded-lg" />
                 ))}
               </div>
-              <div className="mt-3 overflow-hidden rounded-xl border border-emerald-900/10 bg-white shadow-sm">
+            ) : items.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-stone-300 bg-stone-50/70 p-8 text-center">
+                <p className="font-serif text-lg text-emerald-950">Nenhuma pessoa encontrada</p>
+                <p className="mt-1 text-sm text-stone-600">
+                  Ajuste a pesquisa ou os filtros para encontrar quem procura.
+                </p>
+              </div>
+            ) : view === 'lista' ? (
+              <div className="overflow-hidden rounded-xl border border-emerald-900/10 bg-white shadow-sm">
+                <CabecalhoLista />
+                {items.map((p) => (
+                  <div key={p.id} className="border-t border-emerald-900/5 first:border-t-0">
+                    <PessoaLinha
+                      pessoa={p}
+                      selecionada={selecionadaId === p.id}
+                      onSelecionar={() => setSelecionadaId(selecionadaId === p.id ? null : p.id)}
+                    />
+                  </div>
+                ))}
                 <Paginacao
                   page={pagina}
                   totalPages={totalPages}
@@ -258,8 +190,29 @@ export default function UniversoPessoas() {
                   onPage={setPagina}
                 />
               </div>
-            </div>
-          )}
+            ) : (
+              <div>
+                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                  {items.map((p) => (
+                    <PessoaCard
+                      key={p.id}
+                      pessoa={p}
+                      selecionada={selecionadaId === p.id}
+                      onSelecionar={() => setSelecionadaId(selecionadaId === p.id ? null : p.id)}
+                    />
+                  ))}
+                </div>
+                <div className="mt-3 overflow-hidden rounded-xl border border-emerald-900/10 bg-white shadow-sm">
+                  <Paginacao
+                    page={pagina}
+                    totalPages={totalPages}
+                    totalItems={totalItems}
+                    onPage={setPagina}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
 
           {/* CTA futuro: Mesa da Pessoa — apenas seleção, sem navegação */}
           {selecionada && (
@@ -290,7 +243,7 @@ export default function UniversoPessoas() {
       </main>
 
       {/* ── Rodapé institucional ─────────────────────────────────────── */}
-      <footer className="border-t border-emerald-900/10 bg-white">
+      <footer className="mt-auto border-t border-emerald-900/10 bg-white">
         <div className="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-6 text-sm text-stone-600 md:flex-row md:items-center md:justify-between md:px-6">
           <p className="font-serif text-base font-semibold text-emerald-950">Metanoia</p>
           <p className="text-xs">Jornadas de Desenvolvimento · Universo de Relações</p>

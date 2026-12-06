@@ -162,7 +162,7 @@ function IndicadoresPatrimonio() {
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <IndicadorNumero
         rotulo="Pessoas"
-        detalhe={`${dados.pessoas.participantes.toLocaleString('pt-BR')} fichas · ${dados.pessoas.educadores.toLocaleString('pt-BR')} educadores com conta`}
+        detalhe={`${dados.pessoas.participantes.toLocaleString('pt-BR')} fichas cadastrais`}
         valor={dados.pessoas.total}
         icone={UserRound}
       />

@@ -90,36 +90,29 @@ export function Indicadores({ dados }: { dados: IndicadoresPessoas | null }) {
     { rotulo: 'Com perfil Metanoia', valor: dados ? dados.com_perfil : null, icone: Tags },
   ]
 
+  // Faixa horizontal compacta: um único cartão contínuo com os 5 indicadores
+  // lado a lado (rolagem horizontal no mobile), liberando espaço vertical para
+  // a listagem.
   return (
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-      {cards.map(({ rotulo, valor, icone: Icone }) =>
-        valor === null ? (
+    <div className="overflow-hidden rounded-xl border border-emerald-900/10 bg-white shadow-sm">
+      <dl className="flex divide-x divide-emerald-900/10 overflow-x-auto">
+        {cards.map(({ rotulo, valor, icone: Icone }) => (
           <div
             key={rotulo}
-            className="flex min-h-[76px] flex-col justify-center rounded-xl border border-dashed border-stone-300 bg-stone-50/70 px-4 py-3"
+            className="flex min-w-[9.5rem] flex-1 items-center gap-2.5 px-3.5 py-2.5"
           >
-            <span className="text-sm font-medium text-stone-600">{rotulo}</span>
-            <span className="mt-0.5 text-xs text-stone-500">
-              Aguardando consulta autorizada — valor não disponível
-            </span>
-          </div>
-        ) : (
-          <div
-            key={rotulo}
-            className="flex items-center gap-3 rounded-xl border border-emerald-900/10 bg-white px-4 py-3 shadow-sm"
-          >
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <Icone className="h-5 w-5" />
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <Icone className="h-4 w-4" />
             </span>
             <div className="min-w-0">
-              <p className="font-serif text-2xl font-semibold leading-none text-emerald-950">
-                {valor.toLocaleString('pt-BR')}
-              </p>
-              <p className="mt-1 truncate text-xs font-medium text-stone-600">{rotulo}</p>
+              <dd className="font-serif text-lg font-semibold leading-none text-emerald-950">
+                {valor === null ? '—' : valor.toLocaleString('pt-BR')}
+              </dd>
+              <dt className="mt-1 truncate text-[11px] font-medium text-stone-600">{rotulo}</dt>
             </div>
           </div>
-        ),
-      )}
+        ))}
+      </dl>
     </div>
   )
 }
