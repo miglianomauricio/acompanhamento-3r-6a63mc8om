@@ -499,14 +499,14 @@ export default function MesaEmpresa() {
               {people.map((person) => (
                 <div
                   key={person.participantId}
-                  onClick={() => navigate(`/mesa/pessoa/${person.participantId}`)}
+                  onClick={() => navigate(`/universo-de-pessoas/${person.participantId}`)}
                   className="bg-white rounded-xl border border-slate-200/80 hover:border-metanoia-primary/60 hover:shadow-md transition-all p-4 shadow-2xs space-y-3 flex flex-col justify-between cursor-pointer group"
                   role="button"
                   tabIndex={0}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault()
-                      navigate(`/mesa/pessoa/${person.participantId}`)
+                      navigate(`/universo-de-pessoas/${person.participantId}`)
                     }
                   }}
                 >

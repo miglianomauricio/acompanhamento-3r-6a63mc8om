@@ -11,6 +11,7 @@ import {
   MesaSecaoVazia,
   MesaVazio,
 } from '@/components/mesa/MesaPadrao'
+import { MesaLiderTrajetoria } from '@/components/mesa/MesaLiderTrajetoria'
 
 const ROTULO_SITUACAO: Record<string, string> = {
   ativo: 'Ativo',
@@ -407,13 +408,15 @@ export default function MesaPessoa() {
           <MesaSecaoVazia mensagem="Em breve — ainda sem registros de pegadas nesta Mesa" />
         </MesaSecao>
 
-        {/* Contexto educativo futuro: Mesa do Líder — ponto de extensão preparado */}
+        {/* Contexto educativo — Mesa do Líder (mesma fonte, mesa-lider.ts,
+            sem duplicar dados; página já é exclusiva do Master) */}
         <MesaSecao
           id="contexto-educativo"
           titulo="Contexto educativo (Mesa do Líder)"
+          resumo="Raio-X, conversas, descobertas, compromissos"
           abertaPadrao={false}
         >
-          <MesaSecaoVazia mensagem="Em breve — o contexto educativo da Mesa do Líder será incorporado aqui" />
+          <MesaLiderTrajetoria participanteId={ficha.id} />
         </MesaSecao>
 
         {/* Dados cadastrais complementares — somente campos existentes */}

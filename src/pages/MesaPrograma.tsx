@@ -535,14 +535,14 @@ export function MesaPrograma() {
                 {participants.map((p) => (
                   <div
                     key={p.participantId}
-                    onClick={() => navigate(`/mesa/pessoa/${p.participantId}`)}
+                    onClick={() => navigate(`/universo-de-pessoas/${p.participantId}`)}
                     className="p-3.5 flex items-center justify-between gap-3 hover:bg-muted/30 transition-colors text-xs cursor-pointer group"
                     role="button"
                     tabIndex={0}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault()
-                        navigate(`/mesa/pessoa/${p.participantId}`)
+                        navigate(`/universo-de-pessoas/${p.participantId}`)
                       }
                     }}
                   >
@@ -644,7 +644,7 @@ export function MesaPrograma() {
                       {comp.participants.map((pt) => (
                         <Link
                           key={pt.id}
-                          to={`/mesa/pessoa/${pt.id}`}
+                          to={`/universo-de-pessoas/${pt.id}`}
                           className="px-2 py-0.5 rounded bg-muted/60 hover:bg-muted text-[11px] text-foreground hover:text-primary transition-colors"
                         >
                           {pt.name}

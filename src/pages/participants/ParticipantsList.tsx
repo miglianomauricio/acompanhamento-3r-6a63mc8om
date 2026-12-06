@@ -145,7 +145,7 @@ export default function ParticipantsList() {
       <div className="grid gap-3">
         {participants.map((p) => (
           <div key={p.id} className="flex items-center gap-2">
-            <Link to={`/mesa/pessoa/${p.id}`} className="flex-1 min-w-0">
+            <Link to={`/universo-de-pessoas/${p.id}`} className="flex-1 min-w-0">
               <Card className="p-4 hover:border-primary/50 transition-colors group flex items-center justify-between">
                 <div className="flex items-center gap-4">
                   <ParticipantAvatar

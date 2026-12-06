@@ -120,6 +120,7 @@ export function MesaLider() {
               <span>•</span>
               <Link
                 to={`/mesa/empresa/${leader.companies[0].id}`}
+                title="Abrir Mesa da Obra"
                 className="hover:underline flex items-center gap-1 text-primary"
               >
                 <Building2 className="w-3 h-3" />

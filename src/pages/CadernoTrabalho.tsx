@@ -288,7 +288,7 @@ export function CadernoTrabalho() {
   const backUrl = contextData?.company?.id
     ? `/mesa/empresa/${contextData.company.id}`
     : contextData?.primaryParticipant?.id
-      ? `/mesa/pessoa/${contextData.primaryParticipant.id}`
+      ? `/universo-de-pessoas/${contextData.primaryParticipant.id}`
       : contextData?.primaryProgram?.id
         ? `/mesa/programa/${contextData.primaryProgram.id}`
         : '/acompanhamento'

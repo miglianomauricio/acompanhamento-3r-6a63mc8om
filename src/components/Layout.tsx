@@ -79,13 +79,17 @@ export default function Layout() {
     <SidebarProvider className="print:block print:min-h-0 print:h-auto print:bg-white">
       <div className="flex h-screen bg-stone-50 w-full overflow-hidden print:block print:h-auto print:overflow-visible print:bg-white">
         <Sidebar className="print:hidden">
-          <SidebarHeader className="p-4 border-b">
-            <Link to="/" className="flex items-center">
-              <span className="font-serif text-2xl lowercase tracking-tight text-primary">
-                metanoia
-              </span>
-            </Link>
-          </SidebarHeader>
+          {/* Bloco 3.3d: no contexto educativo do Master o MasterSidebarNav já provê
+              logo, perfil e Sair — sem duplicar SidebarHeader nem SidebarFooter. */}
+          {!isMasterAdmin && (
+            <SidebarHeader className="p-4 border-b">
+              <Link to="/" className="flex items-center">
+                <span className="font-serif text-2xl lowercase tracking-tight text-primary">
+                  metanoia
+                </span>
+              </Link>
+            </SidebarHeader>
+          )}
           <SidebarContent>
             {isMasterAdmin ? (
               <MasterSidebarNav
@@ -148,25 +152,27 @@ export default function Layout() {
               </>
             )}
           </SidebarContent>
-          <SidebarFooter className="p-4 border-t">
-            <Link
-              to="/meu-perfil"
-              className="flex items-center gap-3 mb-4 hover:bg-stone-100 rounded-lg p-2 -m-2 transition-colors"
-            >
-              <ParticipantAvatar name={user?.name || user?.email || 'U'} size="xs" />
-              <div className="flex-1 truncate text-left">
-                <p className="text-sm font-medium">{user?.name}</p>
-                <p className="text-xs text-muted-foreground capitalize">{user?.role}</p>
-              </div>
-            </Link>
-            <button
-              onClick={handleLogout}
-              className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground w-full px-2 py-1.5"
-            >
-              <LogOut className="w-4 h-4" />
-              <span>Sair</span>
-            </button>
-          </SidebarFooter>
+          {!isMasterAdmin && (
+            <SidebarFooter className="p-4 border-t">
+              <Link
+                to="/meu-perfil"
+                className="flex items-center gap-3 mb-4 hover:bg-stone-100 rounded-lg p-2 -m-2 transition-colors"
+              >
+                <ParticipantAvatar name={user?.name || user?.email || 'U'} size="xs" />
+                <div className="flex-1 truncate text-left">
+                  <p className="text-sm font-medium">{user?.name}</p>
+                  <p className="text-xs text-muted-foreground capitalize">{user?.role}</p>
+                </div>
+              </Link>
+              <button
+                onClick={handleLogout}
+                className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground w-full px-2 py-1.5"
+              >
+                <LogOut className="w-4 h-4" />
+                <span>Sair</span>
+              </button>
+            </SidebarFooter>
+          )}
         </Sidebar>
 
         <main className="flex-1 flex flex-col overflow-hidden print:block print:h-auto print:overflow-visible print:bg-white print:p-0">

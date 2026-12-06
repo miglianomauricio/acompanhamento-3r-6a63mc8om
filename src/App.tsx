@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useParams } from 'react-router-dom'
 import { Toaster } from '@/components/ui/toaster'
 import { Toaster as Sonner } from '@/components/ui/sonner'
 import DonodependenciaQuiz from '@/pages/public/DonodependenciaQuiz'
@@ -84,6 +84,23 @@ const MasterRoute = ({ children }: { children: React.ReactNode }) => {
   return <>{children}</>
 }
 
+/** Bloco 3.3d — Passo 1: o Master cai direto na entrada institucional
+ * (Universo de Relações); o funil antigo ("/", HomeDashboard) fica fora do
+ * fluxo Master, preservado para o educador. */
+const HomeRedirecionada = () => {
+  const { user } = useAuth()
+  if (user?.role === 'admin') return <Navigate to="/universo-de-relacoes" replace />
+  return <HomeDashboard />
+}
+
+/** Bloco 3.3d — Passo 3: repassa o parâmetro :id do caminho antigo da mesa
+ * para a Mesa da Pessoa única. */
+const RedirectMesaPessoa = () => {
+  const { id } = useParams<{ id: string }>()
+  if (!id) return <Navigate to="/universo-de-pessoas" replace />
+  return <Navigate to={`/universo-de-pessoas/${id}`} replace />
+}
+
 const App = () => (
   <BrowserRouter>
     <AuthProvider>
@@ -152,7 +169,7 @@ const App = () => (
               </EducatorRoute>
             }
           >
-            <Route path="/" element={<HomeDashboard />} />
+            <Route path="/" element={<HomeRedirecionada />} />
             <Route path="/dashboard" element={<Dashboard />} />
             <Route path="/historia" element={<History />} />
             <Route path="/participants/new" element={<ParticipantForm />} />
@@ -200,8 +217,11 @@ const App = () => (
             <Route path="/empresas" element={<Navigate to="/obras" replace />} />
             <Route path="/companies" element={<Navigate to="/obras" replace />} />
             <Route path="/mesa/empresa/:id" element={<MesaEmpresa />} />
-            <Route path="/mesa/pessoa/:id" element={<MesaLider />} />
-            <Route path="/mesa/lider/:id" element={<Navigate to="/mesa/pessoa/:id" replace />} />
+            {/* Bloco 3.3d — Mesa única: /mesa/pessoa/:id e /mesa/lider/:id caem
+                na Mesa da Pessoa institucional (mesma pessoa, um único destino
+                em qualquer território). RedirectMesaPessoa repassa o :id. */}
+            <Route path="/mesa/pessoa/:id" element={<RedirectMesaPessoa />} />
+            <Route path="/mesa/lider/:id" element={<RedirectMesaPessoa />} />
             <Route path="/mesa/programa/:id" element={<MesaPrograma />} />
             <Route path="/caderno/:id" element={<CadernoTrabalho />} />
             <Route path="/meu-perfil" element={<Settings />} />

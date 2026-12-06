@@ -29,7 +29,7 @@ interface PersonCardProps {
 
 export function AcompanhamentoPersonCard({ person }: PersonCardProps) {
   const targetUrl = person.participantId
-    ? `/mesa/pessoa/${person.participantId}`
+    ? `/universo-de-pessoas/${person.participantId}`
     : `/usuarios/${person.userId}`
 
   return (

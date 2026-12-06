@@ -134,9 +134,9 @@ export function CadernoContextSidebar({ data }: CadernoContextSidebarProps) {
               </div>
               <Button asChild variant="ghost" size="sm" className="h-6 w-6 p-0 text-slate-500">
                 <Link
-                  to={`/mesa/pessoa/${participantDetails.id}`}
+                  to={`/universo-de-pessoas/${participantDetails.id}`}
                   target="_blank"
-                  title="Abrir Mesa do Líder em nova aba"
+                  title="Abrir Mesa da Pessoa em nova aba"
                 >
                   <ExternalLink className="h-3 w-3" />
                 </Link>
