@@ -340,7 +340,17 @@ export default function MesaPessoa() {
                         <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
                           <MesaSecaoCampo rotulo="Obra">
                             <span className="flex items-center gap-2">
-                              {v.obra_nome || <MesaVazio />}
+                              {v.obra && v.obra.id ? (
+                                <Link
+                                  to={`/universo-de-obras/${v.obra.id}`}
+                                  className="text-emerald-900 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-md"
+                                  aria-label={`Abrir a Mesa da obra ${v.obra_nome}`}
+                                >
+                                  {v.obra_nome || 'Obra sem nome'}
+                                </Link>
+                              ) : (
+                                v.obra_nome || <MesaVazio />
+                              )}
                               {v.is_primary && (
                                 <Badge
                                   variant="outline"
@@ -391,7 +401,17 @@ export default function MesaPessoa() {
                       >
                         <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
                           <MesaSecaoCampo rotulo="Obra">
-                            {v.obra_nome || <MesaVazio />}
+                            {v.obra && v.obra.id ? (
+                              <Link
+                                to={`/universo-de-obras/${v.obra.id}`}
+                                className="text-emerald-900 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-md"
+                                aria-label={`Abrir a Mesa da obra ${v.obra_nome}`}
+                              >
+                                {v.obra_nome || 'Obra sem nome'}
+                              </Link>
+                            ) : (
+                              v.obra_nome || <MesaVazio />
+                            )}
                           </MesaSecaoCampo>
                           <MesaSecaoCampo rotulo="Cargo no vínculo">
                             {v.role || <MesaVazio />}

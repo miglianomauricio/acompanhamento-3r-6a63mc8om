@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import {
   Building2,
   CalendarDays,
@@ -50,12 +50,12 @@ function LinhaPessoa({ v }: { v: MesaObraVinculo }) {
       <div className="flex min-w-0 items-center gap-2.5">
         <UserRound className="h-4 w-4 shrink-0 text-stone-400" aria-hidden="true" />
         {v.pessoa_id ? (
-          <a
-            href={`/universo-de-pessoas/${v.pessoa_id}`}
+          <Link
+            to={`/universo-de-pessoas/${v.pessoa_id}`}
             className="truncate font-medium text-emerald-900 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
           >
             {v.pessoa_nome || 'Pessoa sem nome'}
-          </a>
+          </Link>
         ) : (
           <span className="truncate font-medium text-stone-800">
             {v.pessoa_nome || <MesaVazio />}
@@ -83,12 +83,12 @@ function LinhaProcesso({ p }: { p: MesaObraProcesso }) {
         <span className="text-sm text-stone-600">
           ·{' '}
           {p.pessoa_id ? (
-            <a
-              href={`/universo-de-pessoas/${p.pessoa_id}`}
+            <Link
+              to={`/universo-de-pessoas/${p.pessoa_id}`}
               className="text-emerald-900 underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
             >
               {p.pessoa_nome || 'Pessoa sem nome'}
-            </a>
+            </Link>
           ) : (
             <MesaVazio />
           )}
@@ -126,9 +126,9 @@ export default function MesaObra() {
     return (
       <div className="p-8 text-center text-sm text-stone-500">
         Obra não encontrada.{' '}
-        <a href="/universo-de-obras" className="text-emerald-900 underline">
+        <Link to="/universo-de-obras" className="text-emerald-900 underline">
           Voltar ao Universo de Obras
-        </a>
+        </Link>
       </div>
     )
   }
@@ -137,9 +137,9 @@ export default function MesaObra() {
     return (
       <div className="p-8 text-center text-sm text-stone-500">
         Não foi possível carregar a Mesa da Obra.{' '}
-        <a href="/universo-de-obras" className="text-emerald-900 underline">
+        <Link to="/universo-de-obras" className="text-emerald-900 underline">
           Voltar ao Universo de Obras
-        </a>
+        </Link>
       </div>
     )
   }

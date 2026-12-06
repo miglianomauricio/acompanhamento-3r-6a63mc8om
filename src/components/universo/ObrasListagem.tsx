@@ -76,11 +76,14 @@ export function Indicadores({ dados }: { dados: IndicadoresObras | null }) {
   )
 }
 
-export function ObraCard({ obra }: { obra: ObraUniverso }) {
+export function ObraCard({ obra, onAbrir }: { obra: ObraUniverso; onAbrir: () => void }) {
   return (
-    <div
-      className="flex h-full flex-col gap-2 rounded-xl border border-emerald-900/10 bg-white p-4 text-left shadow-sm"
-      title={`Obra: ${obra.name}`}
+    <button
+      type="button"
+      onClick={onAbrir}
+      title={`Abrir a Mesa da obra ${obra.name}`}
+      aria-label={`Abrir a Mesa da obra ${obra.name}`}
+      className="flex h-full w-full flex-col gap-2 rounded-xl border border-emerald-900/10 bg-white p-4 text-left shadow-sm transition-colors hover:bg-stone-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
     >
       <div className="flex items-start justify-between gap-2">
         <span className="font-serif text-lg font-semibold text-emerald-950">{obra.name}</span>
@@ -98,15 +101,18 @@ export function ObraCard({ obra }: { obra: ObraUniverso }) {
           {obra.pessoas_vinculadas.toLocaleString('pt-BR')}
         </p>
       </div>
-    </div>
+    </button>
   )
 }
 
-export function ObraLinha({ obra }: { obra: ObraUniverso }) {
+export function ObraLinha({ obra, onAbrir }: { obra: ObraUniverso; onAbrir: () => void }) {
   return (
-    <div
-      className="grid w-full grid-cols-2 items-center gap-3 px-4 py-3 text-left text-sm md:grid-cols-[1.5fr_1.1fr_1fr_auto]"
-      title={`Obra: ${obra.name}`}
+    <button
+      type="button"
+      onClick={onAbrir}
+      title={`Abrir a Mesa da obra ${obra.name}`}
+      aria-label={`Abrir a Mesa da obra ${obra.name}`}
+      className="grid w-full grid-cols-2 items-center gap-3 px-4 py-3 text-left text-sm transition-colors hover:bg-stone-100/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:grid-cols-[1.5fr_1.1fr_1fr_auto]"
     >
       <span className="col-span-2 truncate font-medium text-emerald-950 md:col-span-1">
         {obra.name}
@@ -121,7 +127,7 @@ export function ObraLinha({ obra }: { obra: ObraUniverso }) {
       <Badge variant="outline" className={cn(CLASSE_SITUACAO[obra.situacao])}>
         {obra.situacao_rotulo}
       </Badge>
-    </div>
+    </button>
   )
 }
 

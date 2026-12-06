@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
   AlertTriangle,
   ChevronDown,
@@ -119,6 +119,7 @@ function rotulosFiltrosAtivos(
 
 export default function UniversoObras() {
   const location = useLocation()
+  const navigate = useNavigate()
   const [estado, setEstado] = useState<EstadoObras>(() => lerEstado())
   const [dados, setDados] = useState<RespostaObras | null>(null)
   const [opcoes, setOpcoes] = useState<OpcoesObras>({ situacoes: [] })
@@ -212,8 +213,8 @@ export default function UniversoObras() {
           Universo de Obras
         </h1>
         <p className="max-w-2xl text-sm text-stone-600">
-          Panorama cadastral das obras acompanhadas pelo Metanoia. O clique na obra abrirá a futura
-          Mesa da Obra (Entrega 2).
+          Panorama cadastral das obras acompanhadas pelo Metanoia. O clique na obra abre a Mesa da
+          Obra dela.
         </p>
       </header>
 
@@ -440,14 +441,22 @@ export default function UniversoObras() {
               <CabecalhoLista />
               <div className="divide-y divide-emerald-900/10">
                 {dados.items.map((obra) => (
-                  <ObraLinha key={obra.id} obra={obra} />
+                  <ObraLinha
+                    key={obra.id}
+                    obra={obra}
+                    onAbrir={() => navigate(`/universo-de-obras/${obra.id}`)}
+                  />
                 ))}
               </div>
             </>
           ) : (
             <div className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-3">
               {dados.items.map((obra) => (
-                <ObraCard key={obra.id} obra={obra} />
+                <ObraCard
+                  key={obra.id}
+                  obra={obra}
+                  onAbrir={() => navigate(`/universo-de-obras/${obra.id}`)}
+                />
               ))}
             </div>
           )}

@@ -56,6 +56,7 @@ import InstrumentPreview from './pages/surveys/InstrumentPreview'
 import UniversoRelacoes from './pages/UniversoRelacoes'
 import UniversoPessoas from './pages/UniversoPessoas'
 import UniversoObras from './pages/UniversoObras'
+import MesaObra from './pages/MesaObra'
 import MesaPessoa from './pages/MesaPessoa'
 import MasterLayout from './components/MasterLayout'
 import NotFound from './pages/NotFound'
@@ -161,8 +162,13 @@ const App = () => (
             <Route path="/universo-de-pessoas" element={<UniversoPessoas />} />
             <Route path="/universo-de-pessoas/:id" element={<MesaPessoa />} />
             {/* Bloco 3.4 — Entrega 1: Universo de Obras (listagem cadastral
-                institucional; a Mesa da Obra virá na Entrega 2). */}
+                institucional) + Entrega 2: Mesa da Obra — 1 obra = 1 única
+                Mesa, direto pelo clique na listagem, sem páginas
+                intermediárias. Mesma proteção em DUAS camadas: guarda
+                MasterRoute aqui e, no backend, o hook mesa_obra.js nega
+                não-Master (401/403) antes de qualquer leitura. */}
             <Route path="/universo-de-obras" element={<UniversoObras />} />
+            <Route path="/universo-de-obras/:id" element={<MesaObra />} />
           </Route>
 
           {/* Painel do Educador / Administrador */}
