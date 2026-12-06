@@ -55,6 +55,7 @@ import InstrumentBuilder from './pages/surveys/InstrumentBuilder'
 import InstrumentPreview from './pages/surveys/InstrumentPreview'
 import UniversoRelacoes from './pages/UniversoRelacoes'
 import UniversoPessoas from './pages/UniversoPessoas'
+import UniversoObras from './pages/UniversoObras'
 import MesaPessoa from './pages/MesaPessoa'
 import MasterLayout from './components/MasterLayout'
 import NotFound from './pages/NotFound'
@@ -159,6 +160,9 @@ const App = () => (
             <Route path="/universo-de-relacoes" element={<UniversoRelacoes />} />
             <Route path="/universo-de-pessoas" element={<UniversoPessoas />} />
             <Route path="/universo-de-pessoas/:id" element={<MesaPessoa />} />
+            {/* Bloco 3.4 — Entrega 1: Universo de Obras (listagem cadastral
+                institucional; a Mesa da Obra virá na Entrega 2). */}
+            <Route path="/universo-de-obras" element={<UniversoObras />} />
           </Route>
 
           {/* Painel do Educador / Administrador */}

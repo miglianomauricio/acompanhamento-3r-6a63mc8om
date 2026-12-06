@@ -67,7 +67,9 @@ const MESAS: UniversoTerritorio[] = [
     id: 'mesa-obras',
     nome: 'Mesa de Obras',
     lema: 'Obras que transformam',
-    descricao: 'Organizações, obras e os resultados construídos em parceria.',
+    descricao:
+      'Organizações, obras e os resultados construídos em parceria: acesse a listagem no Universo de Obras.',
+    to: '/universo-de-obras',
   },
   {
     id: 'mesa-vinculos',
@@ -255,7 +257,7 @@ export default function UniversoRelacoes() {
 
         {/* ── Acessos às futuras Mesas ───────────────────────────────── */}
         <section aria-labelledby="mesas-titulo" className="mt-10">
-          <SecaoTitulo subtitulo="Cada mesa abre seu próprio espaço de trabalho — a Mesa de Pessoas já está disponível.">
+          <SecaoTitulo subtitulo="Cada mesa abre seu próprio espaço de trabalho — a Mesa de Pessoas e a listagem de Obras já estão disponíveis.">
             <span id="mesas-titulo">Mesas</span>
           </SecaoTitulo>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -265,6 +267,12 @@ export default function UniversoRelacoes() {
                   key={m.id}
                   territorio={{ ...m, to: '/universo-de-pessoas' }}
                   icone={Users}
+                />
+              ) : m.id === 'mesa-obras' ? (
+                <TerritorioCard
+                  key={m.id}
+                  territorio={{ ...m, to: '/universo-de-obras' }}
+                  icone={Building2}
                 />
               ) : (
                 <TerritorioCard
