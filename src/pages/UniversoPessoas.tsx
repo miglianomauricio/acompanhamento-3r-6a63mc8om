@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Navigate } from 'react-router-dom'
-import { Armchair } from 'lucide-react'
+import { Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/hooks/use-auth'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Button } from '@/components/ui/button'
 import {
   getListagemPessoas,
   getOpcoesPessoas,
@@ -23,9 +21,39 @@ import { PessoasFiltrosBarra, type ViewPessoas } from '@/components/universo/Pes
 
 const POR_PAGINA = 20
 
+/** Estado da listagem persistido em sessionStorage: ao voltar da Mesa da
+    Pessoa, busca, filtros, ordenação, página e modo de visualização voltam
+    exatamente como estavam (diretriz: preservar posição de navegação). */
+const CHAVE_ESTADO = 'universo-pessoas:listagem'
+
+export interface EstadoListagemPessoas {
+  filtros: FiltrosPessoas
+  ordenacao: OrdenacaoPessoas
+  pagina: number
+  view: ViewPessoas
+}
+
+export function salvarEstadoListagem(estado: EstadoListagemPessoas): void {
+  try {
+    sessionStorage.setItem(CHAVE_ESTADO, JSON.stringify(estado))
+  } catch {
+    // Armazenamento indisponível (modo privado etc.) — a página funciona igual.
+  }
+}
+
+export function lerEstadoListagem(): Partial<EstadoListagemPessoas> | null {
+  try {
+    const bruto = sessionStorage.getItem(CHAVE_ESTADO)
+    return bruto ? (JSON.parse(bruto) as Partial<EstadoListagemPessoas>) : null
+  } catch {
+    return null
+  }
+}
+
 export default function UniversoPessoas() {
   const { user } = useAuth()
   const ehMaster = user?.role === 'admin'
+  const navigate = useNavigate()
 
   const [indicadores, setIndicadores] = useState<IndicadoresPessoas | null>(null)
   const [opcoes, setOpcoes] = useState<Awaited<ReturnType<typeof getOpcoesPessoas>> | null>(null)
@@ -33,12 +61,25 @@ export default function UniversoPessoas() {
   const [carregando, setCarregando] = useState(true)
   const [totalItems, setTotalItems] = useState(0)
   const [totalPages, setTotalPages] = useState(1)
-  const [view, setView] = useState<ViewPessoas>('lista')
-  const [selecionadaId, setSelecionadaId] = useState<string | null>(null)
+  const [view, setView] = useState<ViewPessoas>(() => {
+    const salvo = lerEstadoListagem()
+    return salvo?.view === 'lista' || salvo?.view === 'cartoes' ? salvo.view : 'lista'
+  })
 
-  const [filtros, setFiltros] = useState<FiltrosPessoas>({})
-  const [ordenacao, setOrdenacao] = useState<OrdenacaoPessoas>('nome_asc')
-  const [pagina, setPagina] = useState(1)
+  const estadoSalvo = lerEstadoListagem()
+  const [filtros, setFiltros] = useState<FiltrosPessoas>(() => estadoSalvo?.filtros ?? {})
+  const [ordenacao, setOrdenacao] = useState<OrdenacaoPessoas>(
+    () => estadoSalvo?.ordenacao ?? 'nome_asc',
+  )
+  const [pagina, setPagina] = useState(() => {
+    const p = estadoSalvo?.pagina
+    return typeof p === 'number' && p >= 1 ? p : 1
+  })
+
+  // Persiste a cada mudança para que o retorno da Mesa restitua a posição.
+  useEffect(() => {
+    salvarEstadoListagem({ filtros, ordenacao, pagina, view })
+  }, [filtros, ordenacao, pagina, view])
 
   // Toda mudança de filtros reinicia a paginação para a 1ª página.
   const handleFiltrosChange = useCallback((proximos: FiltrosPessoas) => {
@@ -108,7 +149,7 @@ export default function UniversoPessoas() {
   if (!user) return <Navigate to="/login" replace />
   if (!ehMaster) return <Navigate to="/" replace />
 
-  const selecionada = items.find((p) => p.id === selecionadaId) ?? null
+  // Nada de seleção intermediária: o clique em nome/cartão abre a Mesa direto.
 
   return (
     <div className="flex min-h-dvh flex-col bg-stone-50">
@@ -178,8 +219,7 @@ export default function UniversoPessoas() {
                   <div key={p.id} className="border-t border-emerald-900/5 first:border-t-0">
                     <PessoaLinha
                       pessoa={p}
-                      selecionada={selecionadaId === p.id}
-                      onSelecionar={() => setSelecionadaId(selecionadaId === p.id ? null : p.id)}
+                      onAbrir={() => navigate(`/universo-de-pessoas/${p.id}`)}
                     />
                   </div>
                 ))}
@@ -197,8 +237,7 @@ export default function UniversoPessoas() {
                     <PessoaCard
                       key={p.id}
                       pessoa={p}
-                      selecionada={selecionadaId === p.id}
-                      onSelecionar={() => setSelecionadaId(selecionadaId === p.id ? null : p.id)}
+                      onAbrir={() => navigate(`/universo-de-pessoas/${p.id}`)}
                     />
                   ))}
                 </div>
@@ -213,32 +252,6 @@ export default function UniversoPessoas() {
               </div>
             )}
           </div>
-
-          {/* CTA futuro: Mesa da Pessoa — apenas seleção, sem navegação */}
-          {selecionada && (
-            <div className="mt-4 rounded-xl border border-emerald-900/10 bg-white p-4 shadow-sm">
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div className="flex items-center gap-3">
-                  <Armchair className="h-5 w-5 text-primary" />
-                  <div>
-                    <p className="font-serif text-base font-semibold text-emerald-950">
-                      {selecionada.name}
-                    </p>
-                    <p className="text-sm text-stone-600">
-                      A Mesa da Pessoa abrirá o espaço de trabalho individual desta relação.
-                    </p>
-                  </div>
-                </div>
-                <Button
-                  disabled
-                  aria-disabled="true"
-                  title="Espaço em construção — disponível em breve"
-                >
-                  Mesa da Pessoa — Em breve
-                </Button>
-              </div>
-            </div>
-          )}
         </section>
       </main>
 

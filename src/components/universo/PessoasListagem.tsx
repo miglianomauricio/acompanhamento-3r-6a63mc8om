@@ -117,29 +117,21 @@ export function Indicadores({ dados }: { dados: IndicadoresPessoas | null }) {
   )
 }
 
-export function PessoaCard({
-  pessoa,
-  selecionada,
-  onSelecionar,
-}: {
-  pessoa: PessoaUniverso
-  selecionada: boolean
-  onSelecionar: () => void
-}) {
+export function PessoaCard({ pessoa, onAbrir }: { pessoa: PessoaUniverso; onAbrir: () => void }) {
   return (
     <button
       type="button"
-      onClick={onSelecionar}
-      aria-pressed={selecionada}
+      onClick={onAbrir}
+      title={`Abrir a Mesa de ${pessoa.name}`}
+      aria-label={`Abrir a Mesa de ${pessoa.name}`}
       className={cn(
-        'flex h-full flex-col gap-2 rounded-xl border bg-white p-4 text-left shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-        selecionada
-          ? 'border-primary ring-1 ring-primary'
-          : 'border-emerald-900/10 hover:bg-stone-50',
+        'flex h-full flex-col gap-2 rounded-xl border border-emerald-900/10 bg-white p-4 text-left shadow-sm transition-colors hover:bg-stone-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
       )}
     >
       <div className="flex items-start justify-between gap-2">
-        <span className="font-serif text-lg font-semibold text-emerald-950">{pessoa.name}</span>
+        <span className="font-serif text-lg font-semibold text-emerald-950 underline-offset-4 group-hover:underline">
+          {pessoa.name}
+        </span>
         <BadgeConta temConta={pessoa.tem_conta} />
       </div>
       <div className="mt-auto space-y-1.5 text-sm">
@@ -164,26 +156,17 @@ export function PessoaCard({
   )
 }
 
-export function PessoaLinha({
-  pessoa,
-  selecionada,
-  onSelecionar,
-}: {
-  pessoa: PessoaUniverso
-  selecionada: boolean
-  onSelecionar: () => void
-}) {
+export function PessoaLinha({ pessoa, onAbrir }: { pessoa: PessoaUniverso; onAbrir: () => void }) {
   return (
     <button
       type="button"
-      onClick={onSelecionar}
-      aria-pressed={selecionada}
+      onClick={onAbrir}
+      title={`Abrir a Mesa de ${pessoa.name}`}
       className={cn(
-        'grid w-full grid-cols-2 items-center gap-3 px-4 py-3 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:grid-cols-[1.4fr_1fr_0.9fr_0.9fr_0.9fr_0.8fr]',
-        selecionada ? 'bg-primary/10 ring-1 ring-inset ring-primary' : 'hover:bg-stone-100/70',
+        'grid w-full grid-cols-2 items-center gap-3 px-4 py-3 text-left text-sm transition-colors hover:bg-stone-100/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring md:grid-cols-[1.4fr_1fr_0.9fr_0.9fr_0.9fr_0.8fr]',
       )}
     >
-      <span className="col-span-2 truncate font-medium text-emerald-950 md:col-span-1">
+      <span className="col-span-2 truncate font-medium text-emerald-950 underline-offset-4 md:col-span-1">
         {pessoa.name}
       </span>
       <span className="truncate text-stone-700">
