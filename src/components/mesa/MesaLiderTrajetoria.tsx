@@ -5,7 +5,7 @@ import { MesaLiderSinteseCards } from '@/components/mesa/MesaLiderSinteseCards'
 import { MesaLiderTimeline } from '@/components/mesa/MesaLiderTimeline'
 
 /**
- * Bloco 3.3d — seção "Contexto educativo (Mesa do Líder)" da Mesa da Pessoa.
+ * Bloco 3.3e — seção "Processos educativos" da Mesa da Pessoa.
  * Integra os painéis de síntese (Raio-X/Ponto A, Próximos Movimentos,
  * Balanço & Interações) e a linha do tempo da trajetória, extraídos da
  * MesaLider.tsx em componentes reutilizáveis (src/components/mesa/).

@@ -31,7 +31,7 @@ import UserDetail from './pages/admin/UserDetail'
 import ContentsAdmin from './pages/admin/ContentsAdmin'
 import Companies from './pages/Companies'
 import MesaEmpresa from './pages/MesaEmpresa'
-import MesaLider from './pages/MesaLider'
+
 import MesaPrograma from './pages/MesaPrograma'
 import { CadernoTrabalho } from './pages/CadernoTrabalho'
 import AcompanhamentoHub from './pages/AcompanhamentoHub'

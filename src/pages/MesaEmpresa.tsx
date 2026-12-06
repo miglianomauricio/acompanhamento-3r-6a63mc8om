@@ -522,10 +522,10 @@ export default function MesaEmpresa() {
                       </Avatar>
 
                       <div className="min-w-0 flex-1">
-                        {/* Clique no nome ou área principal abre Mesa do Líder com seta '>' */}
+                        {/* Clique no nome ou área principal abre Mesa da Pessoa com seta '>' */}
                         <div
                           className="font-medium text-sm text-slate-900 group-hover:text-metanoia-primary line-clamp-1 flex items-center gap-1"
-                          title="Abrir Mesa do Líder"
+                          title="Abrir Mesa da Pessoa"
                         >
                           <span className="truncate">{person.name}</span>
                           <ChevronRight className="h-4 w-4 text-slate-400 group-hover:text-metanoia-primary group-hover:translate-x-0.5 transition-all shrink-0 ml-auto" />

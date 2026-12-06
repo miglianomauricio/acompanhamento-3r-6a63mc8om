@@ -51,7 +51,7 @@ export function MesaLider() {
       const result = await getMesaLeaderData(id)
       setData(result)
     } catch (err: any) {
-      console.error('Erro ao carregar Mesa do Líder:', err)
+      console.error('Erro ao carregar Mesa da Pessoa:', err)
       toast({
         title: 'Líder não encontrado',
         description: err?.message || 'Não foi possível carregar os dados do participante.',
@@ -70,9 +70,7 @@ export function MesaLider() {
     return (
       <div className="max-w-6xl mx-auto px-4 py-16 flex flex-col items-center justify-center gap-3">
         <Loader2 className="w-8 h-8 animate-spin text-primary" />
-        <p className="text-sm text-muted-foreground font-serif">
-          Carregando Mesa de Trabalho do Líder...
-        </p>
+        <p className="text-sm text-muted-foreground font-serif">Carregando Mesa de Trabalho...</p>
       </div>
     )
   }
@@ -114,7 +112,7 @@ export function MesaLider() {
             <span>Acompanhamento</span>
           </button>
           <span>/</span>
-          <span className="text-foreground font-medium">Mesa do Líder</span>
+          <span className="text-foreground font-medium">Mesa da Pessoa</span>
           {leader.companies.length > 0 && leader.companies[0].id && (
             <>
               <span>•</span>
@@ -422,7 +420,7 @@ export function MesaLider() {
           <TabsContent value="trajetoria" className="pt-4 space-y-3">
             {timeline.length === 0 ? (
               <div className="py-10 text-center text-sm text-muted-foreground border border-dashed rounded-lg">
-                Nenhum registro educativo encontrado para este líder ainda.
+                Nenhum registro educativo encontrado para esta pessoa ainda.
               </div>
             ) : (
               <div className="relative pl-6 space-y-4 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-border">
@@ -496,7 +494,7 @@ export function MesaLider() {
           <TabsContent value="conversas" className="pt-4 space-y-3">
             {conversations.length === 0 ? (
               <div className="py-10 text-center text-sm text-muted-foreground border border-dashed rounded-lg">
-                Nenhuma conversa individual registrada para este líder.
+                Nenhuma conversa individual registrada para esta pessoa.
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -544,7 +542,7 @@ export function MesaLider() {
           <TabsContent value="descobertas" className="pt-4 space-y-3">
             {discoveries.length === 0 ? (
               <div className="py-10 text-center text-sm text-muted-foreground border border-dashed rounded-lg">
-                Nenhuma descoberta cadastrada para este líder.
+                Nenhuma descoberta cadastrada para esta pessoa.
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -599,7 +597,7 @@ export function MesaLider() {
           <TabsContent value="compromissos" className="pt-4 space-y-3">
             {commitments.length === 0 ? (
               <div className="py-10 text-center text-sm text-muted-foreground border border-dashed rounded-lg">
-                Nenhum compromisso registrado para este líder.
+                Nenhum compromisso registrado para esta pessoa.
               </div>
             ) : (
               <div className="space-y-2">

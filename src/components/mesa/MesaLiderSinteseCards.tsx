@@ -6,7 +6,7 @@ import { Award, BookOpen, Clock, Target } from 'lucide-react'
 import type { MesaLeaderData } from '@/services/mesa-lider'
 
 /**
- * Bloco 3.3d — painéis de síntese da Mesa do Líder (Raio-X/Ponto A,
+ * Bloco 3.3d — painéis de síntese educativa (Raio-X/Ponto A,
  * Próximos Movimentos, Balanço & Interações), extraídos de MesaLider.tsx
  * para reuso na Mesa da Pessoa. Mesma fonte de dados (getMesaLeaderData):
  * leitura agregada, sem duplicar dados nem ampliar acessos.

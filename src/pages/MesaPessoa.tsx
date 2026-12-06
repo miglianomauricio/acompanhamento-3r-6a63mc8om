@@ -203,7 +203,11 @@ export default function MesaPessoa() {
 
       {/* ── Seções expansíveis: uma página, sem abas e sem páginas intermediárias ── */}
       <div className="mt-3 space-y-3">
-        {/* Processos educativos — participant_programs (educador_id canônico) */}
+        {/* Processos educativos — seção única (Bloco 3.3e): as participações
+            (participant_programs, educador_id canônico) e os componentes
+            educativos (mesma fonte agregada mesa-lider.ts, sem duplicar dados
+            nem componentes) convivem aqui. Com apenas UMA participação ativa,
+            os componentes aparecem dentro dela, já expandidos por padrão. */}
         <MesaSecao
           id="processos"
           titulo="Processos educativos"
@@ -214,7 +218,7 @@ export default function MesaPessoa() {
           }
         >
           {processos.length === 0 ? (
-            <MesaSecaoVazia mensagem="Sem processos educativos registrados" />
+            <MesaSecaoVazia mensagem="Sem participações educativas registradas" />
           ) : (
             <div className="space-y-4">
               {processosAtuais.length > 0 && (
@@ -247,6 +251,13 @@ export default function MesaPessoa() {
                             {p.data_inicio ? dataBR(p.data_inicio) : <MesaVazio />}
                           </MesaSecaoCampo>
                         </dl>
+                        {/* Única participação ativa: componentes educativos
+                            dentro dela, já visíveis sem clique extra. */}
+                        {processosAtuais.length === 1 && (
+                          <div className="mt-3 border-t border-emerald-900/10 pt-3">
+                            <MesaLiderTrajetoria participanteId={ficha.id} />
+                          </div>
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -287,6 +298,16 @@ export default function MesaPessoa() {
                   </ul>
                 </div>
               )}
+            </div>
+          )}
+          {/* Várias (ou nenhuma) participações ativas: os componentes
+              educativos aparecem uma única vez, ao final da seção. */}
+          {processosAtuais.length !== 1 && (
+            <div className="mt-4">
+              <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-stone-500">
+                Contexto educativo
+              </p>
+              <MesaLiderTrajetoria participanteId={ficha.id} />
             </div>
           )}
         </MesaSecao>
@@ -406,17 +427,6 @@ export default function MesaPessoa() {
         {/* História da relação e pegadas — sem coleção/modelo nesta rodada */}
         <MesaSecao id="historia" titulo="História da relação e pegadas" abertaPadrao={false}>
           <MesaSecaoVazia mensagem="Em breve — ainda sem registros de pegadas nesta Mesa" />
-        </MesaSecao>
-
-        {/* Contexto educativo — Mesa do Líder (mesma fonte, mesa-lider.ts,
-            sem duplicar dados; página já é exclusiva do Master) */}
-        <MesaSecao
-          id="contexto-educativo"
-          titulo="Contexto educativo (Mesa do Líder)"
-          resumo="Raio-X, conversas, descobertas, compromissos"
-          abertaPadrao={false}
-        >
-          <MesaLiderTrajetoria participanteId={ficha.id} />
         </MesaSecao>
 
         {/* Dados cadastrais complementares — somente campos existentes */}

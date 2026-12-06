@@ -550,7 +550,7 @@ export function MesaPrograma() {
                       <div className="flex items-center gap-2">
                         <div
                           className="font-semibold text-foreground group-hover:text-primary transition-colors text-sm flex items-center gap-1"
-                          title="Abrir Mesa do Líder"
+                          title="Abrir Mesa da Pessoa"
                         >
                           <span>{p.name}</span>
                           <ChevronRight className="h-4 w-4 text-muted-foreground group-hover:text-primary group-hover:translate-x-0.5 transition-all" />
