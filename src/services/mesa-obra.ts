@@ -63,11 +63,38 @@ export interface MesaObraProcesso {
   created: string
 }
 
+/** Um registro de alicerce da obra (educational_artifacts, Bloco 3.4c).
+ *  O histórico completo de versões chega do mais recente para o mais antigo. */
+export interface MesaObraAlicerceRegistro {
+  id: string
+  /** Ano de registro (AAAA, derivado de created). */
+  ano: string
+  titulo: string
+  /** Texto puro do conteúdo (o HTML do editor nunca é renderizado). */
+  conteudo: string
+  versao: number
+  vigente: boolean
+  changelog: string
+  created: string
+}
+
+/** Alicerces da obra — somente consulta; coleção vazia = tudo vazio/[]/null. */
+export interface MesaObraAlicerces {
+  /** Propósito vigente: type 'outro' + metadata {alicerce:'proposito'}.
+   *  null quando a obra ainda não tem propósito registrado. */
+  proposito: MesaObraAlicerceRegistro | null
+  desafio: MesaObraAlicerceRegistro[]
+  codigo_nobreza: MesaObraAlicerceRegistro[]
+  trama: MesaObraAlicerceRegistro[]
+}
+
 export interface MesaObraDados {
   ficha: MesaObraFicha
   cuidador: MesaObraCuidador | null
   vinculos: MesaObraVinculo[]
   processos: MesaObraProcesso[]
+  /** Alicerces da obra (educational_artifacts por company_id; Bloco 3.4c). */
+  alicerces: MesaObraAlicerces
   /** Sem coleção de pegadas da obra — sempre [] nesta rodada (estado vazio na página). */
   historia: unknown[]
 }

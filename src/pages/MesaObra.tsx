@@ -27,6 +27,7 @@ import type {
   MesaObraSituacao,
   MesaObraVinculo,
 } from '@/services/mesa-obra'
+import { MesaObraAlicercesSecao } from '@/components/mesa/MesaObraAlicerces'
 import { CLASSE_SITUACAO } from '@/components/universo/ObrasListagem'
 import { SituacaoVinculoBadge, SituacaoProcessoBadge } from '@/components/mesa/MesaSituacoes'
 
@@ -191,6 +192,10 @@ export default function MesaObra() {
           </div>
         }
       />
+
+      {/* ── Alicerces da Obra (Bloco 3.4c) — imediatamente abaixo do
+          cabeçalho, acima de "Pessoas vinculadas"; aberta por padrão. ── */}
+      <MesaObraAlicercesSecao alicerces={dados.alicerces} />
 
       {/* ── Pessoas vinculadas ── */}
       <MesaSecao

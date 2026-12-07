@@ -147,15 +147,12 @@ export default function MesaPessoa() {
         identidade={{
           id: ficha.id,
           nome: ficha.name,
-          cargo: ficha.cargo,
-          obra: primario?.obra_nome,
-          perfil: perfil?.name,
           cuidador: cuidador?.name,
           situacaoRotulo,
           situacaoTono,
         }}
         extra={
-          <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-emerald-900/5 pt-3 text-sm">
+          <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
             <div>
               <span className="text-stone-500">E-mail: </span>
               {ficha.email ? (

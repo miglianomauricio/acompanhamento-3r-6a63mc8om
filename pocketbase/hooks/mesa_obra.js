@@ -19,6 +19,12 @@
  *   participant_programs — processos educativos das pessoas vinculadas
  *                         (status, educador_id canônico, data_inicio)
  *   programs            — nome do programa de cada processo educativo
+ *   educational_artifacts — alicerces da obra (Bloco 3.4c): propósito
+ *                         (type 'outro' + metadata.alicerce='proposito'),
+ *                         desafio da obra ('desafio_empresa'), código de
+ *                         nobreza ('codigo_nobreza') e trama ('trama'),
+ *                         ligados por company_id — todo o histórico de
+ *                         versões é devolvido, nada é sobrescrito.
  *
  * TRÊS situações distintas e separadas (nada fundido, nada inventado):
  *   1. situação CADASTRAL da obra     — mesma derivação da listagem
@@ -200,6 +206,67 @@ routerAdd(
         }
       }
 
+      // ── Alicerces da Obra (educational_artifacts por company_id; Bloco 3.4c).
+      //    Somente consulta: nenhum registro é criado ou alterado aqui.
+      //    Propósito = type 'outro' com metadata {alicerce:'proposito'} e
+      //    is_current=true (um único vigente por obra). Os demais alicerces
+      //    devolvem TODAS as versões, do mais recente para o mais antigo. ──
+      const alicerces = {
+        proposito: null,
+        desafio: [],
+        codigo_nobreza: [],
+        trama: [],
+      }
+      try {
+        const arts = $app.findRecordsByFilter(
+          'educational_artifacts',
+          'company_id = "' + id.replace(/"/g, '') + '"',
+          '-created,-version',
+          0,
+          0,
+        )
+        for (const a of arts) {
+          const tipo = a.getString('type')
+          let meta = null
+          try {
+            meta = JSON.parse(a.getString('metadata'))
+          } catch (err) {
+            meta = null
+          }
+          const criado = a.getString('created')
+          // content é editor (HTML) — convertido para texto puro; o HTML
+          // NUNCA é renderizado na página, só o texto extraído.
+          const conteudo = a
+            .getString('content')
+            .replace(/<br\s*\/?>/gi, '\n')
+            .replace(/<\/(p|div|li|h[1-6])>/gi, '\n')
+            .replace(/<[^>]*>/g, '')
+            .replace(/[ \t]+/g, ' ')
+            .trim()
+          const reg = {
+            id: a.id,
+            ano: criado ? criado.substring(0, 4) : '',
+            titulo: a.getString('title'),
+            conteudo: conteudo,
+            versao: a.getInt('version'),
+            vigente: a.getBool('is_current'),
+            changelog: a.getString('changelog'),
+            created: criado,
+          }
+          if (tipo === 'outro' && meta && meta.alicerce === 'proposito') {
+            if (reg.vigente && !alicerces.proposito) alicerces.proposito = reg
+          } else if (tipo === 'desafio_empresa') {
+            alicerces.desafio.push(reg)
+          } else if (tipo === 'codigo_nobreza') {
+            alicerces.codigo_nobreza.push(reg)
+          } else if (tipo === 'trama') {
+            alicerces.trama.push(reg)
+          }
+        }
+      } catch (err) {
+        console.log('mesa_obra: educational_artifacts indisponível: ' + err)
+      }
+
       // ── Situação cadastral da obra: MESMA derivação da listagem ──
       const vinculosAtuais = vinculos.filter((v) => v.situacao_vinculo === 'atual').length
       const vinculosHistoricos = vinculos.filter((v) => v.situacao_vinculo === 'historica').length
@@ -225,6 +292,7 @@ routerAdd(
           cuidador: cuidador,
           vinculos: vinculos,
           processos: processos,
+          alicerces: alicerces,
           historia: [], // ainda sem modelo de pegadas — estado vazio declarado
         },
         situacao: {

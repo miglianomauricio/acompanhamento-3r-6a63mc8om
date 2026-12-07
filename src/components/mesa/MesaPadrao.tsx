@@ -31,9 +31,6 @@ export function MesaCampo({ rotulo, children }: { rotulo: string; children: Reac
 export interface MesaIdentidade {
   id: string
   nome: string
-  cargo?: string
-  obra?: string
-  perfil?: string
   cuidador?: string
   situacaoRotulo?: string
   situacaoTono?: 'ativa' | 'registro' | 'neutra'
@@ -41,8 +38,9 @@ export interface MesaIdentidade {
 
 /**
  * Cabeçalho de Mesa: identidade essencial imediatamente visível, sem abas e
- * sem ações — genérico o bastante para servir à Mesa da Pessoa (atual) e à
- * Mesa da Obra (futura).
+ * sem ações. Cargo, "Obra de vínculo primário" e "Perfil Metanoia" eram
+ * herdados da Mesa da Pessoa e NÃO pertencem à Mesa da Obra — removidos do
+ * padrão no Bloco 3.4c (cuidador preservado; nada mais muda).
  */
 export function MesaCabecalho({
   identidade,
@@ -87,13 +85,6 @@ export function MesaCabecalho({
         )}
       </div>
       <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2.5 sm:grid-cols-3 lg:grid-cols-5">
-        <MesaCampo rotulo="Cargo">{identidade.cargo ? identidade.cargo : <MesaVazio />}</MesaCampo>
-        <MesaCampo rotulo="Obra de vínculo primário">
-          {identidade.obra ? identidade.obra : <MesaVazio />}
-        </MesaCampo>
-        <MesaCampo rotulo="Perfil Metanoia">
-          {identidade.perfil ? identidade.perfil : <MesaVazio />}
-        </MesaCampo>
         <MesaCampo rotulo="Cuidador">
           {identidade.cuidador ? identidade.cuidador : <MesaVazio />}
         </MesaCampo>
