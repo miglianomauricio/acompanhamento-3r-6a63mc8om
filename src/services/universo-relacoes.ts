@@ -5,6 +5,8 @@ export interface UniversoPainelData {
   obras: { total: number }
   vinculos: { participacoes_ativas: number; responsabilidades_ativas: number; total: number }
   pegadas: { conversas: number; descobertas: number; compromissos: number }
+  // Bloco 3.5c — Memória: eventos publicados e marcos (estado='publicado').
+  memoria: { publicados: number; marcos: number }
 }
 
 export type IndicadorEstado =

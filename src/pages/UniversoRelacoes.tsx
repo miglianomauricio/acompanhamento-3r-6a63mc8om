@@ -5,7 +5,6 @@ import {
   Hammer,
   Users,
   Leaf,
-  Footprints,
   Link2,
   Landmark,
   Boxes,
@@ -78,10 +77,12 @@ const MESAS: UniversoTerritorio[] = [
     descricao: 'Participações, responsabilidades e autorizações — quem cuida de quê.',
   },
   {
-    id: 'mesa-pegadas',
-    nome: 'Mesa de Pegadas',
-    lema: 'O caminho deixado',
-    descricao: 'Conversas, descobertas e compromissos — o rastro real da jornada.',
+    id: 'memoria',
+    nome: 'Memória',
+    lema: 'O que ficou registrado',
+    descricao:
+      'Linha do tempo dos acontecimentos entre pessoas e obras — os eventos publicados, ordenados pela data real.',
+    to: '/memoria',
   },
 ]
 
@@ -154,7 +155,7 @@ function IndicadoresPatrimonio() {
         <IndicadorVazio rotulo="Pessoas" />
         <IndicadorVazio rotulo="Obras" />
         <IndicadorVazio rotulo="Vínculos" />
-        <IndicadorVazio rotulo="Pegadas" />
+        <IndicadorVazio rotulo="Memória" />
       </div>
     )
   }
@@ -176,10 +177,10 @@ function IndicadoresPatrimonio() {
         icone={Handshake}
       />
       <IndicadorNumero
-        rotulo="Pegadas"
-        detalhe={`${dados.pegadas.conversas.toLocaleString('pt-BR')} conversas, ${dados.pegadas.descobertas.toLocaleString('pt-BR')} descobertas, ${dados.pegadas.compromissos.toLocaleString('pt-BR')} compromissos`}
-        valor={dados.pegadas.conversas + dados.pegadas.descobertas + dados.pegadas.compromissos}
-        icone={Footprints}
+        rotulo="Memória"
+        detalhe={`${dados.memoria.publicados.toLocaleString('pt-BR')} eventos publicados, ${dados.memoria.marcos.toLocaleString('pt-BR')} marcos`}
+        valor={dados.memoria.publicados}
+        icone={Landmark}
       />
     </div>
   )
@@ -255,9 +256,9 @@ export default function UniversoRelacoes() {
           </div>
         </section>
 
-        {/* ── Acessos às futuras Mesas ───────────────────────────────── */}
+        {/* ── Acessos às Mesas e à Memória (Bloco 3.5c) ───────────────── */}
         <section aria-labelledby="mesas-titulo" className="mt-10">
-          <SecaoTitulo subtitulo="Cada mesa abre seu próprio espaço de trabalho — as listagens de Pessoas, Obras e Vínculos já estão disponíveis.">
+          <SecaoTitulo subtitulo="Cada mesa abre seu próprio espaço de trabalho — Pessoas, Obras, Vínculos e a Memória já estão disponíveis.">
             <span id="mesas-titulo">Mesas</span>
           </SecaoTitulo>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -280,15 +281,9 @@ export default function UniversoRelacoes() {
                   territorio={{ ...m, to: '/universo-de-vinculos' }}
                   icone={Link2}
                 />
-              ) : (
-                <TerritorioCard
-                  key={m.id}
-                  territorio={m}
-                  placeholder
-                  placeholderLabel="Mesa em construção"
-                  icone={[Building2, Footprints][i - 2]}
-                />
-              ),
+              ) : m.id === 'memoria' ? (
+                <TerritorioCard key={m.id} territorio={{ ...m, to: '/memoria' }} icone={Landmark} />
+              ) : null,
             )}
           </div>
         </section>

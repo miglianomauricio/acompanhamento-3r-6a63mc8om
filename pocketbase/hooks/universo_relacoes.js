@@ -77,6 +77,18 @@ routerAdd(
       const pegadas =
         pegadasRows.length > 0 ? pegadasRows[0] : { conversas: 0, descobertas: 0, compromissos: 0 }
 
+      // Bloco 3.5c — Memória: eventos publicados e marcos (memoria_eventos,
+      // migração 0235). Apenas agregados publicados; nunca linhas.
+      const memoriaRows = arrayOf(new DynamicModel({ publicados: 0, marcos: 0 }))
+      $app
+        .db()
+        .newQuery(
+          "SELECT (SELECT COUNT(*) FROM memoria_eventos WHERE estado = 'publicado') AS publicados, " +
+            "(SELECT COUNT(*) FROM memoria_eventos WHERE estado = 'publicado' AND is_marco = 1) AS marcos",
+        )
+        .all(memoriaRows)
+      const memoria = memoriaRows.length > 0 ? memoriaRows[0] : { publicados: 0, marcos: 0 }
+
       console.log(
         '[relacoes-painel] Master ' +
           auth.id +
@@ -103,6 +115,11 @@ routerAdd(
           conversas: pegadas.conversas,
           descobertas: pegadas.descobertas,
           compromissos: pegadas.compromissos,
+        },
+        // Bloco 3.5c — Memória: publicados e marcos em memoria_eventos.
+        memoria: {
+          publicados: memoria.publicados,
+          marcos: memoria.marcos,
         },
       })
     } catch (err) {

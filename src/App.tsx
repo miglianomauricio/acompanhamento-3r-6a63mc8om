@@ -57,6 +57,7 @@ import UniversoRelacoes from './pages/UniversoRelacoes'
 import UniversoPessoas from './pages/UniversoPessoas'
 import UniversoObras from './pages/UniversoObras'
 import UniversoVinculos from './pages/UniversoVinculos'
+import Memoria from './pages/Memoria'
 import MesaObra from './pages/MesaObra'
 import MesaPessoa from './pages/MesaPessoa'
 import MasterLayout from './components/MasterLayout'
@@ -176,6 +177,13 @@ const App = () => (
                 aqui e, no backend, o hook universo_vinculos.js nega não-Master
                 (401/403) antes de qualquer leitura. */}
             <Route path="/universo-de-vinculos" element={<UniversoVinculos />} />
+            {/* Bloco 3.5c — Memória: linha do tempo institucional dos eventos
+                publicados (memoria_eventos). Sem migração, sem criação de
+                registros nesta rodada — somente consulta. Mesma proteção em
+                DUAS camadas: guarda MasterRoute aqui e, no backend, o hook
+                memoria_listagem.js nega não-Master (401/403) antes de
+                qualquer leitura. */}
+            <Route path="/memoria" element={<Memoria />} />
           </Route>
 
           {/* Painel do Educador / Administrador */}

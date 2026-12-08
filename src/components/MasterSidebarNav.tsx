@@ -10,7 +10,7 @@ import {
   Users,
   Building2,
   Link2,
-  Footprints,
+  Landmark,
   Settings,
   Upload,
   SlidersHorizontal,
@@ -238,7 +238,7 @@ export function MasterSidebarNav({
         { label: 'Pessoas', path: '/universo-de-pessoas', icon: Users },
         { label: 'Obras', path: '/universo-de-obras', icon: Building2 },
         { label: 'Vínculos', path: '/universo-de-vinculos', icon: Link2 },
-        { label: 'Pegadas', icon: Footprints, emBreve: true },
+        { label: 'Memória', path: '/memoria', icon: Landmark },
       ],
     },
     {
