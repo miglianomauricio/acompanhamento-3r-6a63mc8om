@@ -522,11 +522,11 @@ export default function MesaPessoa() {
               {ficha.source_system || <MesaVazio />}
             </MesaSecaoCampo>
             <MesaSecaoCampo rotulo="Perfil Metanoia">
-              {perfil ? (
-                perfil.description ? (
-                  `${perfil.name} — ${perfil.description}`
+              {perfilLocal ? (
+                perfilLocal.description ? (
+                  `${perfilLocal.name} — ${perfilLocal.description}`
                 ) : (
-                  perfil.name
+                  perfilLocal.name
                 )
               ) : (
                 <MesaVazio />
@@ -535,6 +535,23 @@ export default function MesaPessoa() {
           </dl>
         </MesaSecao>
       </div>
+
+      {/* ── Bloco 3.4d: diálogo de atribuição do perfil Metanoia ──
+          Master-only (a página nega não-Master antes de qualquer render);
+          o clique no campo "Perfil Metanoia" e em "Editar cadastro" abrem
+          este mesmo diálogo. onAtribuido atualiza o perfil vigente em memória
+          (perfilLocal), refletindo na Mesa SEM recarregar a página; as outras
+          telas (Universo de Pessoas, Mesa da Obra) consultam o backend a cada
+          entrada, e a atribuição gravada já aparece nelas. */}
+      <AtribuirPerfilMetanoiaDialog
+        open={dialogPerfilAberto}
+        onOpenChange={setDialogPerfilAberto}
+        participantId={ficha.id}
+        participantName={ficha.name}
+        perfilVigenteId={perfilLocal?.id ?? ''}
+        usuarioNome={user?.name || user?.email || 'Master logado'}
+        onAtribuido={setPerfilLocal}
+      />
     </main>
   )
 }
