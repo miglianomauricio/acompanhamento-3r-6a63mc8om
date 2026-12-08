@@ -14,6 +14,11 @@ import type { MesaObraAlicerces, MesaObraAlicerceRegistro } from '@/services/mes
  * lendo educational_artifacts por company_id. Coleção vazia = estados vazios
  * explícitos, nunca conteúdo inventado. O HTML do campo editor (content) nunca
  * é renderizado — só o texto puro que o backend extrai.
+ *
+ * Estrutura definitiva (Bloco 3.4c.1, migração 0234): o ano exibido nas
+ * tabelas "Ano | conteúdo" vem do campo numérico reference_year — independente
+ * de created e de version; o Propósito vigente é o registro com is_current
+ * (um único por obra, garantido no backend).
  */
 
 const TITULO_ALICERCE: Record<string, string> = {

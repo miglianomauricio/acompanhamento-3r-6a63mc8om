@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-08T20:53:05.289Z",
+  "generatedAt": "2026-12-08T21:37:52.296Z",
   "collections": [
     {
       "name": "users",
@@ -2954,7 +2954,8 @@
             "acordo_coletivo",
             "mapa_desafios",
             "outro",
-            "desafio_empresa"
+            "desafio_empresa",
+            "proposito"
           ]
         },
         {
@@ -3054,6 +3055,12 @@
           "required": false,
           "system": false,
           "autodateTriggers": ["onCreate", "onUpdate"]
+        },
+        {
+          "name": "reference_year",
+          "type": "number",
+          "required": false,
+          "system": false
         }
       ],
       "indexes": [
@@ -3061,7 +3068,9 @@
         "CREATE INDEX idx_artifacts_type ON educational_artifacts (type)",
         "CREATE INDEX idx_artifacts_company ON educational_artifacts (company_id)",
         "CREATE INDEX idx_artifacts_program ON educational_artifacts (program_id)",
-        "CREATE INDEX idx_artifacts_session ON educational_artifacts (session_id)"
+        "CREATE INDEX idx_artifacts_session ON educational_artifacts (session_id)",
+        "CREATE UNIQUE INDEX `idx_artifacts_proposito_vigente` ON `educational_artifacts` (company_id)",
+        "CREATE UNIQUE INDEX `idx_artifacts_anual_vigente` ON `educational_artifacts` (company_id, type, reference_year)"
       ]
     },
     {

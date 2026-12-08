@@ -19,17 +19,17 @@
  *   participant_programs — processos educativos das pessoas vinculadas
  *                         (status, educador_id canônico, data_inicio)
  *   programs            — nome do programa de cada processo educativo
- *   educational_artifacts — alicerces da obra (Bloco 3.4c): propósito
- *                         (type 'proposito' — valor do select ainda sem
- *                         migração autorizada; a coleção está vazia e a
- *                         consulta devolve estado vazio real, sem quebrar),
- *                         desafio da obra ('desafio_empresa'), código de
- *                         nobreza ('codigo_nobreza') e trama ('trama'),
- *                         ligados por company_id — todo o histórico de
- *                         versões é devolvido, nada é sobrescrito.
- *                         O ano de referência vem do JSON em metadata
- *                         (getString() + JSON.parse — padrão do projeto);
- *                         NUNCA de created nem version. Sem ano, "".
+ *   educational_artifacts — alicerces da obra (Bloco 3.4c, estrutura
+ *                         definitiva): propósito (type 'proposito', valor já
+ *                         migrado no select; vigente = is_current=true, um
+ *                         único por obra), desafio da obra
+ *                         ('desafio_empresa'), código de nobreza
+ *                         ('codigo_nobreza') e trama ('trama'), ligados por
+ *                         company_id — todo o histórico de versões é
+ *                         devolvido, nada é sobrescrito.
+ *                         O ano de referência vem do campo numérico
+ *                         reference_year (migração 0234), INDEPENDENTE de
+ *                         created e version — NUNCA desses. Sem ano, "".
  *
  * TRÊS situações distintas e separadas (nada fundido, nada inventado):
  *   1. situação CADASTRAL da obra     — mesma derivação da listagem
@@ -211,12 +211,13 @@ routerAdd(
         }
       }
 
-      // ── Alicerces da Obra (educational_artifacts por company_id; Bloco 3.4c).
-      //    Somente consulta: nenhum registro é criado ou alterado aqui.
-      //    Propósito = type 'proposito' (valor ainda sem migração no select;
-      //    coleção vazia ⇒ estado vazio real, sem quebrar) com is_current=true
-      //    (um único vigente por obra). Os demais alicerces devolvem TODAS as
-      //    versões, do mais recente para o mais antigo. ──
+      // ── Alicerces da Obra (educational_artifacts por company_id; Bloco 3.4c,
+      //    estrutura definitiva — migração 0234). Somente consulta: nenhum
+      //    registro é criado ou alterado aqui. Propósito = type 'proposito'
+      //    (valor já migrado no select) com is_current=true — um único vigente
+      //    por obra, garantido por índice único parcial + hook de integridade.
+      //    Os demais alicerces devolvem TODAS as versões, do mais recente para
+      //    o mais antigo; o ano vem de reference_year, nunca de created/version. ──
       const alicerces = {
         proposito: null,
         desafio: [],
@@ -233,25 +234,13 @@ routerAdd(
         )
         for (const a of arts) {
           const tipo = a.getString('type')
-          let meta = null
-          try {
-            meta = JSON.parse(a.getString('metadata'))
-          } catch (err) {
-            meta = null
-          }
           const criado = a.getString('created')
           // content é editor (HTML) — convertido para texto puro; o HTML
           // NUNCA é renderizado na página, só o texto extraído.
-          // Ano de referência: do JSON em metadata (chave 'ano'; aceita
-          // 'reference_year' legível), NUNCA de created nem version.
-          let anoReferencia = ''
-          if (meta && typeof meta === 'object') {
-            const bruto =
-              meta.ano !== undefined && meta.ano !== null ? meta.ano : meta.reference_year
-            if (bruto !== undefined && bruto !== null && bruto !== '') {
-              anoReferencia = String(bruto)
-            }
-          }
+          // Ano de referência: campo numérico reference_year (migração 0234),
+          // INDEPENDENTE de created e version — NUNCA desses. Sem ano, "".
+          const anoBruto = a.getInt('reference_year')
+          const anoReferencia = anoBruto > 0 ? String(anoBruto) : ''
           const conteudo = a
             .getString('content')
             .replace(/<br\s*\/?>/gi, '\n')
