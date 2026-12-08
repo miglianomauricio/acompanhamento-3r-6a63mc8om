@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-08T21:50:04.338Z",
+  "generatedAt": "2026-12-08T22:42:44.648Z",
   "collections": [
     {
       "name": "users",
@@ -4590,6 +4590,149 @@
         "CREATE INDEX idx_auth_grants_lookup ON authorization_grants (user_id, territory, resource, operation, scope)",
         "CREATE INDEX `idx_auth_grants_responsibility` ON `authorization_grants` (responsibility_id)",
         "CREATE UNIQUE INDEX `idx_auth_grants_unique_ativa` ON `authorization_grants` (user_id, territory, resource, operation, scope, participant_program_id) WHERE status = 'ativa'"
+      ]
+    },
+    {
+      "name": "memoria_eventos",
+      "type": "base",
+      "apiRules": {
+        "list": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "view": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "create": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "update": "@request.auth.id != '' && @request.auth.role = 'admin'",
+        "delete": "@request.auth.id != '' && @request.auth.role = 'admin'"
+      },
+      "fields": [
+        {
+          "name": "title",
+          "type": "text",
+          "required": true,
+          "system": false
+        },
+        {
+          "name": "description",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "event_date",
+          "type": "date",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "territorio",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["Oportunidades", "Construção", "Consolidação", "Cultivo"]
+        },
+        {
+          "name": "natureza",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": [
+            "Conexão",
+            "Encontro",
+            "Construção",
+            "Desenvolvimento",
+            "Conquista",
+            "Reconhecimento",
+            "Balanço",
+            "Relacionamento"
+          ]
+        },
+        {
+          "name": "is_marco",
+          "type": "bool",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "pessoas",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "participants"
+        },
+        {
+          "name": "obras",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "companies"
+        },
+        {
+          "name": "participation_id",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "participant_programs"
+        },
+        {
+          "name": "source_collection",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "source_id",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "modalidade",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["automatico", "sugerido", "intencional"]
+        },
+        {
+          "name": "estado",
+          "type": "select",
+          "required": false,
+          "system": false,
+          "selectValues": ["rascunho", "validado", "publicado"]
+        },
+        {
+          "name": "criado_por",
+          "type": "relation",
+          "required": false,
+          "system": false,
+          "collectionRef": "users"
+        },
+        {
+          "name": "origem",
+          "type": "text",
+          "required": false,
+          "system": false
+        },
+        {
+          "name": "created",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate"]
+        },
+        {
+          "name": "updated",
+          "type": "autodate",
+          "required": false,
+          "system": false,
+          "autodateTriggers": ["onCreate", "onUpdate"]
+        }
+      ],
+      "indexes": [
+        "CREATE INDEX idx_memoria_eventos_territorio ON memoria_eventos (territorio)",
+        "CREATE INDEX idx_memoria_eventos_natureza ON memoria_eventos (natureza)",
+        "CREATE INDEX idx_memoria_eventos_event_date ON memoria_eventos (event_date)",
+        "CREATE INDEX idx_memoria_eventos_pessoas ON memoria_eventos (pessoas)",
+        "CREATE INDEX idx_memoria_eventos_obras ON memoria_eventos (obras)",
+        "CREATE INDEX idx_memoria_eventos_participation ON memoria_eventos (participation_id)",
+        "CREATE UNIQUE INDEX idx_memoria_eventos_origem_natureza ON memoria_eventos (source_collection, source_id, natureza) WHERE source_id != ''"
       ]
     }
   ]
