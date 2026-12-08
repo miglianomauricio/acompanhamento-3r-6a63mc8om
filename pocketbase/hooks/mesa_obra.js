@@ -15,10 +15,14 @@
  *   users               — cuidador (nome), pessoas vinculadas, educadores
  *   person_companies    — vínculos de pessoas com a obra (is_primary,
  *                         relationship_type "atual"/"historico")
- *   participants        — nome e cargo de cada pessoa vinculada
+ *   participants        — nome, cargo e perfil Metanoia oficial
+ *                         (metanoia_profile_id — atribuição registrada, NUNCA
+ *                         presumida a partir do programa) de cada pessoa
+ *                         vinculada
  *   participant_programs — processos educativos das pessoas vinculadas
  *                         (status, educador_id canônico, data_inicio)
  *   programs            — nome do programa de cada processo educativo
+ *   metanoia_profiles   — nome do perfil Metanoia atribuído (quando houver)
  *   educational_artifacts — alicerces da obra (Bloco 3.4c, estrutura
  *                         definitiva): propósito (type 'proposito', valor já
  *                         migrado no select; vigente = is_current=true, um
@@ -113,6 +117,8 @@ routerAdd(
           let pessoaNome = ''
           let pessoaCargo = ''
           let pessoaStatus = ''
+          let perfilId = ''
+          let perfilNome = ''
           if (pessoaId) {
             pessoasIds[pessoaId] = true
             try {
@@ -120,6 +126,10 @@ routerAdd(
               pessoaNome = p.getString('name')
               pessoaCargo = p.getString('role')
               pessoaStatus = p.getString('status')
+              // Perfil Metanoia EFETIVAMENTE conquistado e REGISTRADO — o campo
+              // relation de participants (1B.2). NUNCA presumido a partir do
+              // programa cursado; vazio quando não houver atribuição oficial.
+              perfilId = p.getString('metanoia_profile_id')
             } catch (err) {
               console.log('mesa_obra: pessoa do vínculo indisponível: ' + err)
             }
@@ -138,10 +148,30 @@ routerAdd(
             end_date: v.getString('end_date'),
             is_primary: v.getBool('is_primary'),
             notes: v.getString('notes'),
+            perfil_id: perfilId,
+            perfil_nome: perfilNome,
           })
         }
       } catch (err) {
         console.log('mesa_obra: person_companies indisponível: ' + err)
+      }
+
+      // ── Nome de cada perfil atribuído (metanoia_profiles) — cache por id ──
+      const perfisNome = {}
+      for (const v of vinculos) {
+        if (!v.perfil_id) continue
+        let nome = perfisNome[v.perfil_id]
+        if (nome === undefined) {
+          nome = ''
+          try {
+            const mp = $app.findRecordById('metanoia_profiles', v.perfil_id)
+            nome = mp.getString('name')
+          } catch (err) {
+            console.log('mesa_obra: perfil Metanoia indisponível: ' + err)
+          }
+          perfisNome[v.perfil_id] = nome
+        }
+        v.perfil_nome = nome
       }
 
       // ── Processos educativos das pessoas vinculadas (participant_programs;

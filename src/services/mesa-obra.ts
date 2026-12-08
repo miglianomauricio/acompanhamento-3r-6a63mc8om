@@ -47,6 +47,11 @@ export interface MesaObraVinculo {
   end_date: string
   is_primary: boolean
   notes: string
+  /** Perfil Metanoia EFETIVAMENTE conquistado e REGISTRADO (participants.
+   *  metanoia_profile_id → metanoia_profiles.name) — vazio quando não há
+   *  atribuição oficial; NUNCA presumido a partir do programa cursado. */
+  perfil_id: string
+  perfil_nome: string
 }
 
 /** Processo educativo de uma pessoa vinculada (participant_programs). */
