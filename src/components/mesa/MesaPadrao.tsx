@@ -47,6 +47,7 @@ export function MesaCabecalho({
   voltoPara,
   rotuloRetorno = 'Voltar à listagem',
   territorio,
+  campos,
   extra,
 }: {
   identidade: MesaIdentidade
@@ -54,6 +55,8 @@ export function MesaCabecalho({
   rotuloRetorno?: string
   /** Território institucional de acesso — ex.: "Patrimônio · Pessoas". */
   territorio: string
+  /** Campos adicionais do cabeçalho (além de Cuidador), rótulo + conteúdo. */
+  campos?: { rotulo: string; conteudo: React.ReactNode }[]
   /** Conteúdo extra (contatos, badges) renderizado sob a linha de campos. */
   extra?: React.ReactNode
 }) {
@@ -88,6 +91,11 @@ export function MesaCabecalho({
         <MesaCampo rotulo="Cuidador">
           {identidade.cuidador ? identidade.cuidador : <MesaVazio />}
         </MesaCampo>
+        {(campos || []).map((c) => (
+          <MesaCampo key={c.rotulo} rotulo={c.rotulo}>
+            {c.conteudo}
+          </MesaCampo>
+        ))}
       </dl>
       {/* A situação aparece como selo junto ao nome — evita duplicação aqui. */}
       {extra}

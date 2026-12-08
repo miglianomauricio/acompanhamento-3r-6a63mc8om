@@ -3,6 +3,7 @@ import { Navigate, useParams, Link } from 'react-router-dom'
 import { useAuth } from '@/hooks/use-auth'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { loadMesaPessoa, type MesaPessoaEstado } from '@/services/mesa-pessoa'
 import {
   MesaCabecalho,
@@ -12,6 +13,9 @@ import {
   MesaVazio,
 } from '@/components/mesa/MesaPadrao'
 import { MesaLiderTrajetoria } from '@/components/mesa/MesaLiderTrajetoria'
+import { AtribuirPerfilMetanoiaDialog } from '@/components/mesa/AtribuirPerfilMetanoiaDialog'
+import type { PerfilMetanoiaOpcao } from '@/services/perfil-metanoia'
+import { Pencil } from 'lucide-react'
 
 const ROTULO_SITUACAO: Record<string, string> = {
   ativo: 'Ativo',
@@ -137,6 +141,16 @@ export default function MesaPessoa() {
     year: 'numeric',
   })
 
+  // ── Bloco 3.4d: atribuição de perfil Metanoia (Master-only) ──
+  const [dialogPerfilAberto, setDialogPerfilAberto] = useState(false)
+  const [perfilLocal, setPerfilLocal] = useState<PerfilMetanoiaOpcao | null>(perfil)
+
+  useEffect(() => {
+    setPerfilLocal(perfil)
+  }, [perfil])
+
+  const abrirDialogPerfil = useCallback(() => setDialogPerfilAberto(true), [])
+
   return (
     <main className="mx-auto w-full max-w-5xl px-4 pb-12 pt-6 md:px-6">
       {/* ── Cabeçalho: identidade essencial imediatamente visível ─────────── */}
@@ -151,8 +165,41 @@ export default function MesaPessoa() {
           situacaoRotulo,
           situacaoTono,
         }}
+        campos={[
+          {
+            rotulo: 'Perfil Metanoia',
+            conteudo: ehMaster ? (
+              <button
+                type="button"
+                onClick={abrirDialogPerfil}
+                className="inline-flex items-center gap-1 rounded-sm text-left font-medium text-emerald-900 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                aria-label={
+                  perfilLocal
+                    ? `Perfil Metanoia: ${perfilLocal.name}. Editar atribuição`
+                    : 'Perfil Metanoia não atribuído. Atribuir perfil'
+                }
+              >
+                {perfilLocal ? perfilLocal.name : <MesaVazio />}
+                <Pencil className="h-3 w-3 opacity-60" aria-hidden="true" />
+              </button>
+            ) : (
+              (perfilLocal?.name ?? <MesaVazio />)
+            ),
+          },
+        ]}
         extra={
           <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+            {ehMaster && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={abrirDialogPerfil}
+                className="h-8 border-emerald-800/30 text-emerald-900 hover:bg-emerald-50"
+              >
+                <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                Editar cadastro
+              </Button>
+            )}
             <div>
               <span className="text-stone-500">E-mail: </span>
               {ficha.email ? (
