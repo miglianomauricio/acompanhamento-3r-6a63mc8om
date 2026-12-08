@@ -67,7 +67,7 @@ export interface MesaObraProcesso {
  *  O histórico completo de versões chega do mais recente para o mais antigo. */
 export interface MesaObraAlicerceRegistro {
   id: string
-  /** Ano de registro (AAAA, derivado de created). */
+  /** Ano de referência — vem do JSON em metadata; "" quando não registrado. */
   ano: string
   titulo: string
   /** Texto puro do conteúdo (o HTML do editor nunca é renderizado). */
@@ -80,7 +80,8 @@ export interface MesaObraAlicerceRegistro {
 
 /** Alicerces da obra — somente consulta; coleção vazia = tudo vazio/[]/null. */
 export interface MesaObraAlicerces {
-  /** Propósito vigente: type 'outro' + metadata {alicerce:'proposito'}.
+  /** Propósito vigente: type 'proposito' (valor ainda sem migração no select
+   *  — coleção vazia ⇒ estado vazio real) e is_current=true.
    *  null quando a obra ainda não tem propósito registrado. */
   proposito: MesaObraAlicerceRegistro | null
   desafio: MesaObraAlicerceRegistro[]

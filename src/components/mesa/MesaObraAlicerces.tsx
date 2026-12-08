@@ -1,15 +1,19 @@
-import { Landmark } from 'lucide-react'
+import { useState } from 'react'
+import { ChevronDown } from 'lucide-react'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { MesaSecaoVazia, MesaVazio } from '@/components/mesa/MesaPadrao'
+import { cn } from '@/lib/utils'
 import type { MesaObraAlicerces, MesaObraAlicerceRegistro } from '@/services/mesa-obra'
 
 /**
- * MesaObraAlicerces (Bloco 3.4c) — seção "Alicerces da Obra" da Mesa da Obra.
+ * MesaObraAlicerces (Bloco 3.4c) — seção expansível "Alicerces da Obra" da
+ * Mesa da Obra, ABERTA por padrão, imediatamente abaixo do cabeçalho da obra
+ * e acima de Pessoas vinculadas.
  *
  * Somente consulta: os registros vêm da rota Master-only (hook mesa_obra.js),
  * lendo educational_artifacts por company_id. Coleção vazia = estados vazios
- * explícitos, nunca conteúdo inventado, nunca armazenamento provisório.
- * O HTML do campo editor (content) nunca é renderizado — só o texto puro que
- * o backend extrai.
+ * explícitos, nunca conteúdo inventado. O HTML do campo editor (content) nunca
+ * é renderizado — só o texto puro que o backend extrai.
  */
 
 const TITULO_ALICERCE: Record<string, string> = {
@@ -25,8 +29,8 @@ const COLUNA_VALOR: Record<string, string> = {
 }
 
 /**
- * Propósito vigente — destaque com fundo verde institucional (#00473E) e
- * linha dourada discreta (#BBA775), no mesmo verde institucional da marca.
+ * Propósito vigente — destaque com fundo verde institucional e linha dourada
+ * discreta à esquerda, tipografia elegante (font-serif).
  */
 function Proposito({ registro }: { registro: MesaObraAlicerceRegistro | null }) {
   return (
@@ -47,8 +51,7 @@ function Proposito({ registro }: { registro: MesaObraAlicerceRegistro | null }) 
           </p>
           {registro.changelog && (
             <p className="mt-2 text-xs text-white/70">
-              Registrado em {registro.ano}
-              {registro.versao > 1 ? ` · v${registro.versao}` : ''} · {registro.changelog}
+              {registro.ano ? `${registro.ano} · ` : ''}v{registro.versao} · {registro.changelog}
             </p>
           )}
         </>
@@ -78,7 +81,7 @@ function TabelaAnual({
         {TITULO_ALICERCE[chave]}
       </h4>
       {registros.length === 0 ? (
-        <MesaSecaoVazia mensagem="Nenhum registro registrado ainda." />
+        <MesaSecaoVazia mensagem="Nenhum registro ainda para este alicerce." />
       ) : (
         <div className="overflow-hidden rounded-lg border border-emerald-900/10">
           <table className="w-full text-sm">
@@ -124,6 +127,7 @@ function TabelaAnual({
 }
 
 export function MesaObraAlicercesSecao({ alicerces }: { alicerces: MesaObraAlicerces }) {
+  const [aberta, setAberta] = useState(true) // aberta por padrão
   const vazia =
     !alicerces.proposito &&
     alicerces.desafio.length === 0 &&
@@ -131,24 +135,42 @@ export function MesaObraAlicercesSecao({ alicerces }: { alicerces: MesaObraAlice
     alicerces.trama.length === 0
 
   return (
-    <section
-      aria-labelledby="alicerces-titulo"
-      className="overflow-hidden rounded-xl border border-emerald-900/10 bg-white shadow-sm"
-      data-testid="alicerces-obra"
-    >
-      <div className="flex items-center gap-2.5 px-5 py-3.5">
-        <Landmark className="h-4 w-4 shrink-0 text-accent" aria-hidden="true" />
-        <h2 id="alicerces-titulo" className="font-serif text-lg font-semibold text-emerald-950">
-          Alicerces da Obra
-        </h2>
-        {vazia && <span className="text-sm text-stone-500">Nada registrado ainda</span>}
+    <Collapsible open={aberta} onOpenChange={setAberta} className="mt-3 first:mt-0">
+      <div
+        className="overflow-hidden rounded-xl border border-emerald-900/10 bg-white shadow-sm"
+        data-testid="alicerces-obra"
+      >
+        <CollapsibleTrigger asChild>
+          <button
+            type="button"
+            aria-controls="mesa-secao-alicerces"
+            aria-expanded={aberta}
+            className="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left transition-colors hover:bg-stone-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          >
+            <span className="flex items-baseline gap-2.5">
+              <span className="font-serif text-lg font-semibold text-emerald-950">
+                Alicerces da Obra
+              </span>
+              {vazia && <span className="text-sm text-stone-500">Nada registrado ainda</span>}
+            </span>
+            <ChevronDown
+              aria-hidden="true"
+              className={cn(
+                'h-4 w-4 shrink-0 text-stone-500 transition-transform duration-200 motion-reduce:transition-none',
+                aberta && 'rotate-180',
+              )}
+            />
+          </button>
+        </CollapsibleTrigger>
+        <CollapsibleContent id="mesa-secao-alicerces">
+          <div className="space-y-5 border-t border-emerald-900/10 px-5 py-4">
+            <Proposito registro={alicerces.proposito} />
+            <TabelaAnual chave="desafio" registros={alicerces.desafio} />
+            <TabelaAnual chave="codigo_nobreza" registros={alicerces.codigo_nobreza} />
+            <TabelaAnual chave="trama" registros={alicerces.trama} />
+          </div>
+        </CollapsibleContent>
       </div>
-      <div className="space-y-5 border-t border-emerald-900/10 px-5 py-4">
-        <Proposito registro={alicerces.proposito} />
-        <TabelaAnual chave="desafio" registros={alicerces.desafio} />
-        <TabelaAnual chave="codigo_nobreza" registros={alicerces.codigo_nobreza} />
-        <TabelaAnual chave="trama" registros={alicerces.trama} />
-      </div>
-    </section>
+    </Collapsible>
   )
 }

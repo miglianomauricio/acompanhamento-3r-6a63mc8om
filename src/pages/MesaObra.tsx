@@ -1,17 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import {
-  Building2,
-  CalendarDays,
-  ExternalLink,
-  GraduationCap,
-  History,
-  MapPin,
-  Phone,
-  ScrollText,
-  UserRound,
-} from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
+import { GraduationCap, Phone, UserRound } from 'lucide-react'
 import {
   MesaCabecalho,
   MesaSecao,
@@ -159,6 +148,7 @@ export default function MesaObra() {
         identidade={{
           id: ficha.id,
           nome: ficha.name,
+          cuidador: dados.cuidador?.name || '',
           situacaoRotulo: ROTULO_SITUACAO_CADASTRO[situacao.cadastro] || undefined,
           situacaoTono:
             situacao.cadastro === 'ativa'
@@ -172,16 +162,6 @@ export default function MesaObra() {
         territorio="Patrimônio · Obras"
         extra={
           <div className="mt-4 flex flex-wrap items-center gap-2 text-sm text-stone-700">
-            <span className="inline-flex items-center gap-1.5">
-              <UserRound className="h-4 w-4 text-stone-400" aria-hidden="true" />
-              {dados.cuidador ? (
-                <span>
-                  Cuidador: <span className="font-medium">{dados.cuidador.name}</span>
-                </span>
-              ) : (
-                <MesaVazio />
-              )}
-            </span>
             {ficha.contact && (
               <span className="inline-flex items-center gap-1.5">
                 <Phone className="h-4 w-4 text-stone-400" aria-hidden="true" />

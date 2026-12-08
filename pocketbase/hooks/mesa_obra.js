@@ -20,11 +20,16 @@
  *                         (status, educador_id canônico, data_inicio)
  *   programs            — nome do programa de cada processo educativo
  *   educational_artifacts — alicerces da obra (Bloco 3.4c): propósito
- *                         (type 'outro' + metadata.alicerce='proposito'),
+ *                         (type 'proposito' — valor do select ainda sem
+ *                         migração autorizada; a coleção está vazia e a
+ *                         consulta devolve estado vazio real, sem quebrar),
  *                         desafio da obra ('desafio_empresa'), código de
  *                         nobreza ('codigo_nobreza') e trama ('trama'),
  *                         ligados por company_id — todo o histórico de
  *                         versões é devolvido, nada é sobrescrito.
+ *                         O ano de referência vem do JSON em metadata
+ *                         (getString() + JSON.parse — padrão do projeto);
+ *                         NUNCA de created nem version. Sem ano, "".
  *
  * TRÊS situações distintas e separadas (nada fundido, nada inventado):
  *   1. situação CADASTRAL da obra     — mesma derivação da listagem
@@ -208,9 +213,10 @@ routerAdd(
 
       // ── Alicerces da Obra (educational_artifacts por company_id; Bloco 3.4c).
       //    Somente consulta: nenhum registro é criado ou alterado aqui.
-      //    Propósito = type 'outro' com metadata {alicerce:'proposito'} e
-      //    is_current=true (um único vigente por obra). Os demais alicerces
-      //    devolvem TODAS as versões, do mais recente para o mais antigo. ──
+      //    Propósito = type 'proposito' (valor ainda sem migração no select;
+      //    coleção vazia ⇒ estado vazio real, sem quebrar) com is_current=true
+      //    (um único vigente por obra). Os demais alicerces devolvem TODAS as
+      //    versões, do mais recente para o mais antigo. ──
       const alicerces = {
         proposito: null,
         desafio: [],
@@ -221,7 +227,7 @@ routerAdd(
         const arts = $app.findRecordsByFilter(
           'educational_artifacts',
           'company_id = "' + id.replace(/"/g, '') + '"',
-          '-created,-version',
+          '-created',
           0,
           0,
         )
@@ -236,6 +242,16 @@ routerAdd(
           const criado = a.getString('created')
           // content é editor (HTML) — convertido para texto puro; o HTML
           // NUNCA é renderizado na página, só o texto extraído.
+          // Ano de referência: do JSON em metadata (chave 'ano'; aceita
+          // 'reference_year' legível), NUNCA de created nem version.
+          let anoReferencia = ''
+          if (meta && typeof meta === 'object') {
+            const bruto =
+              meta.ano !== undefined && meta.ano !== null ? meta.ano : meta.reference_year
+            if (bruto !== undefined && bruto !== null && bruto !== '') {
+              anoReferencia = String(bruto)
+            }
+          }
           const conteudo = a
             .getString('content')
             .replace(/<br\s*\/?>/gi, '\n')
@@ -245,7 +261,7 @@ routerAdd(
             .trim()
           const reg = {
             id: a.id,
-            ano: criado ? criado.substring(0, 4) : '',
+            ano: anoReferencia,
             titulo: a.getString('title'),
             conteudo: conteudo,
             versao: a.getInt('version'),
@@ -253,7 +269,7 @@ routerAdd(
             changelog: a.getString('changelog'),
             created: criado,
           }
-          if (tipo === 'outro' && meta && meta.alicerce === 'proposito') {
+          if (tipo === 'proposito') {
             if (reg.vigente && !alicerces.proposito) alicerces.proposito = reg
           } else if (tipo === 'desafio_empresa') {
             alicerces.desafio.push(reg)
