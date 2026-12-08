@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Navigate, useParams, Link } from 'react-router-dom'
 import { useAuth } from '@/hooks/use-auth'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -54,6 +54,22 @@ export default function MesaPessoa() {
   const ehMaster = user?.role === 'admin'
   const { id } = useParams<{ id: string }>()
   const [estado, setEstado] = useState<MesaPessoaEstado>({ kind: 'carregando' })
+
+  // Derivado antes de qualquer early return: os hooks abaixo dependem dele e
+  // precisam existir em TODOS os renders, com a mesma ordem e quantidade.
+  const perfil = estado.kind === 'dados' ? estado.dados.perfil : null
+
+  // ── Bloco 3.4d: atribuição de perfil Metanoia (Master-only) ──
+  // Hooks sempre no topo do componente, nunca após early returns nem em
+  // blocos condicionais (regra dos Hooks do React).
+  const [dialogPerfilAberto, setDialogPerfilAberto] = useState(false)
+  const [perfilLocal, setPerfilLocal] = useState<PerfilMetanoiaOpcao | null>(perfil)
+
+  useEffect(() => {
+    setPerfilLocal(perfil)
+  }, [perfil])
+
+  const abrirDialogPerfil = useCallback(() => setDialogPerfilAberto(true), [])
 
   useEffect(() => {
     document.title = 'Mesa da Pessoa | Metanoia'
@@ -119,7 +135,7 @@ export default function MesaPessoa() {
     )
   }
 
-  const { ficha, perfil, cuidador, vinculos, processos } = estado.dados
+  const { ficha, cuidador, vinculos, processos } = estado.dados
   const primario = vinculos.find((v) => v.is_primary)
   const situacaoRotulo =
     ROTULO_SITUACAO[ficha.status] || ROTULO_REGISTRO[ficha.registry_status] || ''
@@ -140,16 +156,6 @@ export default function MesaPessoa() {
     month: '2-digit',
     year: 'numeric',
   })
-
-  // ── Bloco 3.4d: atribuição de perfil Metanoia (Master-only) ──
-  const [dialogPerfilAberto, setDialogPerfilAberto] = useState(false)
-  const [perfilLocal, setPerfilLocal] = useState<PerfilMetanoiaOpcao | null>(perfil)
-
-  useEffect(() => {
-    setPerfilLocal(perfil)
-  }, [perfil])
-
-  const abrirDialogPerfil = useCallback(() => setDialogPerfilAberto(true), [])
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 pb-12 pt-6 md:px-6">
