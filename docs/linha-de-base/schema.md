@@ -1,13 +1,20 @@
-# Linha de Base 0C — Schema do backend (dados REAIS lidos do backend vivo)
+# Linha de Base 0C.1 — Schema do backend (dados REAIS lidos do backend vivo)
 
-- **Data:** 2026-12-13
+- **MARCO:** commit base `4216a30` (v0.0.337), lido em **2026-12-13**. O commit que ADICIONA estes documentos em `docs/linha-de-base/` é o registro formal do marco (seu SHA aparece no histórico de commits do projeto; este arquivo é a âncora de conteúdo).
 - **Fonte:** leitura direta do backend PocketBase conectado (describe de todas as coleções, na data acima).
-- **AUTHZ_ENABLED = false** (o sistema de autorização por grants não está ativo em runtime; a API rules abaixo são as vigentes no PocketBase).
-- Nenhuma regra abaixo foi inventada: todas foram lidas do backend na data. Regras não listadas por coleção = sem regra declarada (acesso via hook/rota dedicada).
+- **Transcrição literal de `AUTHZ_ENABLED`** — lida no arquivo `pocketbase/hooks/authorization_adapters.js`, linha 37:
+
+  ```js
+  var AUTHZ_ENABLED = false // inerte até a aprovação da ativação (Fase 3.2+)
+  ```
+
+  (consumida por `authzAdaptersEnabled()` no mesmo arquivo; redeclarada em comentários de `authorization_journey_gate.js` e `journey_educator_activity.js` apenas como referência à fonte única — não são definições).
+
+- Nenhuma regra abaixo foi inventada: todas foram lidas do backend na data. Regra de honestidade: um campo/coleção sem API rule NÃO é descrito como "sem restrição" nem como "protegido" — transcreve-se o que está escrito; se nada estiver escrito, declara-se "sem API rules declaradas".
 
 ## Resumo
 
-54 coleções. Total de migrações aplicadas: 235 (a última é a 0235 — `bloco35b_memoria_eventos`).
+54 coleções. Total de migrações aplicadas: 235 (a última é a 0235 — `bloco35b_memoria_eventos`; há também 2 migrações de marcação `2311040000`/`2311040001`).
 
 Padrões recorrentes de API rules:
 
@@ -135,7 +142,7 @@ Padrões recorrentes de API rules:
 ### dono_quiz_participations
 
 - Campos: respostas (json), desatencao, desalinhamento, desesperanca, dimensoes_destaque (select), status (iniciada|concluida req), canal_contato (whatsapp|email), contato, consentido, data_consentimento, utm_source/medium/campaign, session_token (req, índice único), status_relacionamento, email, indice, emails_enviados, nome.
-- Regras: **sem API rules declaradas** (acesso público controlado pelo hook/rota `dono_quiz`).
+- Regras: **sem API rules declaradas** (nenhuma linha de API rule foi lida para esta coleção na data; o acesso público é controlado em código pelo hook/rota `dono_quiz` — isso é comportamento de hook, NÃO é API rule do PocketBase).
 
 ### challenge_balances (Balanço do Desafio)
 
@@ -241,7 +248,7 @@ Padrões recorrentes de API rules:
 ### structured_participations
 
 - Campos: application_id (req), session_token (req), completed, completed_at. Índice único (application, session_token).
-- Regras: list/view — P-Educ (sem create/update/delete declaradas; escrita via rota pública).
+- Regras: list/view — P-Educ; **create/update/delete: sem API rules declaradas** (a escrita ocorre via rota pública do hook `structured-applications_pb` — comportamento de hook, NÃO é API rule do PocketBase).
 
 ### structured_answers
 
@@ -288,3 +295,14 @@ Padrões recorrentes de API rules:
 - Campos: title (req), description, event_date, territorio (Oportunidades|Construção|Consolidação|Cultivo), natureza (Conexão|Encontro|Construção|Desenvolvimento|Conquista|Reconhecimento|Balanço|Relacionamento), is_marco, pessoas→participants, obras→companies, participation_id→participant_programs, source_collection, source_id, modalidade (automatico|sugerido|intencional), estado (rascunho|validado|publicado), criado_por→users, origem.
 - Índice único parcial (source_collection, source_id, natureza) WHERE source_id != ''.
 - Regras: todas — P-Admin.
+
+---
+
+## FIM DA LISTA — contagem e honestidade
+
+- **Total: 54 coleções**, listadas acima (nenhuma coleção com API rule foi omitida da lista "API rules (collections with access rules set)" da leitura do backend).
+- Coleções **sem API rules declaradas** (nenhuma linha de API rule lida): `dono_quiz_participations` (nenhuma operação com regra), `structured_participations` (regras de list/view declaradas; **create/update/delete sem API rules declaradas**).
+- Para TODAS as demais coleções, pelo menos uma operação tem API rule declarada — o texto literal está nesta página, nos padrões P-Educ/P-Vinc/P-Admin/P-Auth-list ou na linha da própria coleção.
+- A leitura de API rules foi feita por `db_show_schema` do backend na data; a regra de honestidade acima vale para qualquer item que não tenha sido transcrito com o texto literal nesta página.
+- **Regra de NÃO AVANÇO** (replica a exigência do dono): enquanto não existir backup baixado, aberto e com contagem conferida (ver `procedimento-backup.md` e `contagens-esperadas.md`), fica proibido ativar `AUTHZ_ENABLED`, executar migração, importar dado ou realizar qualquer escrita em massa — mesmo que a etapa 1 de testes esteja concluída.
+- Hooks temporários `_linha_de_base_0c_backup.js` / `_linha_de_base_0c_backup` (rodada 0C anterior) podem ainda estar deployados no backend — **não alterados nesta rodada** (ordem do dono); recomendação de remoção registrada em `estado-atual.md`, para decisão do dono.
