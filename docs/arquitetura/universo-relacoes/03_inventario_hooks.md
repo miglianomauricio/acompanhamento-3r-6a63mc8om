@@ -44,12 +44,11 @@ Fonte: arquivos em `pocketbase/hooks/` (implantados no backend Skip Cloud). Hook
 
 ### Quiz Donodependência
 
-| Arquivo            | Rotas                              | Propósito                                                                         |
-| ------------------ | ---------------------------------- | --------------------------------------------------------------------------------- |
-| dono_quiz.js       | POST start / POST finish           | Iniciar e concluir o quiz público (coleta de leads, sem revelar os 3 sabotadores) |
-| dono_quiz.js       | POST contact                       | Registrar pedido de contato/consentimento                                         |
-| dono_quiz.js       | GET leads · POST leads/{id}/status | Painel admin: listar leads e atualizar status do relacionamento                   |
-| dono_quiz_purge.js | onBootstrap                        | Limpeza no boot da aplicação (após reload pós-deploy)                             |
+| Arquivo      | Rotas                              | Propósito                                                                         |
+| ------------ | ---------------------------------- | --------------------------------------------------------------------------------- |
+| dono_quiz.js | POST start / POST finish           | Iniciar e concluir o quiz público (coleta de leads, sem revelar os 3 sabotadores) |
+| dono_quiz.js | POST contact                       | Registrar pedido de contato/consentimento                                         |
+| dono_quiz.js | GET leads · POST leads/{id}/status | Painel admin: listar leads e atualizar status do relacionamento                   |
 
 ### Conteúdos, relatórios e dashboards
 
