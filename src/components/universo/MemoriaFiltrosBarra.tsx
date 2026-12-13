@@ -75,7 +75,7 @@ export function MemoriaFiltrosBarra({
   const chips: { rotulo: string; limpar: () => void }[] = []
   if (filtros.territorio) {
     chips.push({
-      rotulo: `Território: ${filtros.territorio}`,
+      rotulo: `Espaço: ${filtros.territorio}`,
       limpar: () => aplicar({ territorio: undefined }),
     })
   }
@@ -192,7 +192,7 @@ export function MemoriaFiltrosBarra({
               htmlFor="memoria-filtro-territorio"
               className="text-xs font-medium text-stone-600"
             >
-              Território
+              Espaço
             </Label>
             <Select
               value={filtros.territorio ?? 'todos'}

@@ -63,7 +63,7 @@ function IndisponivelHint() {
   return (
     <span
       className="ml-auto text-[10px] leading-none text-stone-400 border border-stone-200 rounded px-1 py-0.5 uppercase tracking-wide bg-stone-50 select-none"
-      title="Território em construção — disponível em breve"
+      title="Espaço em construção — disponível em breve"
     >
       Em breve
     </span>
@@ -89,7 +89,7 @@ function LeafButton({
         type="button"
         disabled
         aria-disabled="true"
-        title="Território em construção — disponível em breve"
+        title="Espaço em construção — disponível em breve"
         className={cn(base, 'text-stone-400 cursor-default text-left')}
       >
         <item.icon className="w-4 h-4 shrink-0" />

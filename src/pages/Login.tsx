@@ -110,7 +110,7 @@ export default function Login({ initialForgotPassword = false }: LoginProps) {
       <main className="order-1 lg:order-2 flex-1 lg:w-1/2 bg-[#F6F5EF] flex items-center justify-center px-6 py-12 sm:px-10 lg:py-16">
         <div className="w-full max-w-sm">
           <p className="text-[11px] font-semibold tracking-[0.25em] uppercase text-[#00473E]/60">
-            Seu ambiente Metanoia
+            Sua Casa Comum Metanoia
           </p>
 
           {!showForgotPassword ? (
@@ -286,7 +286,7 @@ export default function Login({ initialForgotPassword = false }: LoginProps) {
 
           {/* Linha divisória discreta */}
           <div className="mt-10 pt-5 border-t border-[#00473E]/10">
-            <p className="text-xs text-[#00473E]/50">Metanoia · Universo de Relações</p>
+            <p className="text-xs text-[#00473E]/50">Casa Comum · Universo de Relações</p>
           </div>
         </div>
       </main>

@@ -494,9 +494,9 @@ export default function MesaPessoa() {
           )}
         </MesaSecao>
 
-        {/* História da relação e pegadas — sem coleção/modelo nesta rodada */}
-        <MesaSecao id="historia" titulo="História da relação e pegadas" abertaPadrao={false}>
-          <MesaSecaoVazia mensagem="Em breve — ainda sem registros de pegadas nesta Mesa" />
+        {/* História da relação e registros — sem coleção/modelo nesta rodada */}
+        <MesaSecao id="historia" titulo="História da relação e registros" abertaPadrao={false}>
+          <MesaSecaoVazia mensagem="Em breve — ainda sem registros nesta Mesa" />
         </MesaSecao>
 
         {/* Dados cadastrais complementares — somente campos existentes */}

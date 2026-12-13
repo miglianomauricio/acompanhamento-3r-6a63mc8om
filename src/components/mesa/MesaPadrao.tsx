@@ -53,7 +53,7 @@ export function MesaCabecalho({
   identidade: MesaIdentidade
   voltoPara: string
   rotuloRetorno?: string
-  /** Território institucional de acesso — ex.: "Patrimônio · Pessoas". */
+  /** Espaço institucional de acesso — ex.: "Patrimônio · Pessoas". */
   territorio: string
   /** Campos adicionais do cabeçalho (além de Cuidador), rótulo + conteúdo. */
   campos?: { rotulo: string; conteudo: React.ReactNode }[]

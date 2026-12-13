@@ -60,7 +60,7 @@ export function ReportCover({
             </span>
             <span className="w-1.5 h-1.5 rounded-full bg-metanoia-orange-500 inline-block" />
             <span className="text-xs sm:text-sm font-semibold uppercase tracking-widest text-emerald-200/90 font-mono">
-              Acompanhamento 3R
+              Casa Comum
             </span>
           </div>
           <p className="text-xs text-white/70 max-w-sm">

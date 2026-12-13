@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import type { EventoMemoria, IndicadoresMemoria, OrdenacaoMemoria } from '@/services/memoria'
 import { cn } from '@/lib/utils'
 
-/** Vocabulário visual por território (cores suaves, mesmo tom institucional). */
+/** Vocabulário visual por espaço (cores suaves, mesmo tom institucional). */
 const CLASSE_TERRITORIO: Record<string, string> = {
   Oportunidades: 'border-amber-700/25 bg-amber-50 text-amber-900',
   Construção: 'border-sky-700/25 bg-sky-50 text-sky-900',

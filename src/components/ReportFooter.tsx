@@ -24,7 +24,7 @@ export function ReportFooter({
           </span>
           <span className="text-stone-300">•</span>
           <span className="font-semibold text-stone-700 text-xs">
-            Acompanhamento 3R (Realizações, Resultados e Região de Lucro)
+            Casa Comum (Realizações, Resultados e Região de Lucro)
           </span>
         </div>
 

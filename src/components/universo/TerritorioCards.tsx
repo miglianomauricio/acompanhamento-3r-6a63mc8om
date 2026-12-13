@@ -11,7 +11,7 @@ export interface UniversoTerritorio {
 }
 
 /**
- * Cartão de um território de atuação (ou de uma futura Mesa).
+ * Cartão de um espaço de atuação (ou de uma futura Mesa).
  * Quando `to` está indefinido a funcionalidade ainda não existe: o cartão é
  * renderizado como placeholder identificado (selo "Em construção") — sem
  * clique, sem navegação para rota inexistente.

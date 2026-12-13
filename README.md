@@ -1,6 +1,6 @@
-# Projeto Criado com o Skip
+# Casa Comum
 
-Este projeto foi criado de ponta a ponta com o [Skip](https://goskip.dev).
+Universo de Relações Metanoia — aplicação construída de ponta a ponta com o [Skip](https://goskip.dev).
 
 ## 🚀 Stack Tecnológica
 

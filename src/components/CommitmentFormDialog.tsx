@@ -159,7 +159,7 @@ export function CommitmentFormDialog({
               />
             </div>
             <Input
-              placeholder="Ex: Sessão de Acompanhamento 3R"
+              placeholder="Ex: Sessão de Casa Comum"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
             />

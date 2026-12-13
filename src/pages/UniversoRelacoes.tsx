@@ -225,8 +225,7 @@ export default function UniversoRelacoes() {
           </h1>
           <p className="mt-2 max-w-2xl text-base leading-relaxed text-stone-600">
             O mapa vivo de pessoas, obras e vínculos que a Metanoia constrói e cultiva. Quatro
-            territórios organizam a jornada — cada relação tem seu lugar, cada lugar tem seu
-            cuidado.
+            espaços organizam a jornada — cada relação tem seu lugar, cada lugar tem seu cuidado.
           </p>
         </section>
 
@@ -238,10 +237,10 @@ export default function UniversoRelacoes() {
           <IndicadoresPatrimonio />
         </section>
 
-        {/* ── Quatro territórios ─────────────────────────────────────── */}
-        <section aria-labelledby="territorios-titulo" className="mt-10">
-          <SecaoTitulo subtitulo="Cada território reúne relações com um mesmo cuidado.">
-            <span id="territorios-titulo">Territórios de atuação</span>
+        {/* ── Quatro espaços ─────────────────────────────────────── */}
+        <section aria-labelledby="espacos-titulo" className="mt-10">
+          <SecaoTitulo subtitulo="Cada espaço reúne relações com um mesmo cuidado.">
+            <span id="espacos-titulo">Espaços de atuação</span>
           </SecaoTitulo>
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {TERRITORIOS.map((t, i) => (
@@ -249,7 +248,7 @@ export default function UniversoRelacoes() {
                 key={t.id}
                 territorio={t}
                 placeholder
-                placeholderLabel={`Território ${i + 1} — em construção`}
+                placeholderLabel={`Espaço ${i + 1} — em construção`}
                 icone={[Sprout, Hammer, Users, Leaf][i]}
               />
             ))}
